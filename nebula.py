@@ -9,7 +9,6 @@ import io
 import json
 import math
 import os
-import random
 import re
 import socket
 import subprocess
@@ -99,6 +98,9 @@ def save_memory(facts):
     os.makedirs(os.path.dirname(MEMORY), exist_ok=True)
     with open(MEMORY, "w", encoding="utf-8") as f:
         json.dump(facts, f, ensure_ascii=False, indent=1)
+
+
+YOUTUBE_ID = re.compile(r"(?:v=|youtu\.be/|shorts/|embed/|live/)([\w-]{11})")
 
 
 def confirm(question):
@@ -250,6 +252,8 @@ def play_youtube(query: str) -> str:
     if found:
         url = "https://www.youtube.com/watch?v=" + found.group(1)
     webbrowser.open(url)
+    if found and ui:
+        ui.root.after(0, ui.set_video, url)
     return f"Playing {url}" if found else f"Opened YouTube search results for {query}"
 
 
@@ -805,9 +809,11 @@ class App:
         root.after(100, self.start)
         root.after(200, self.core.tick)
         root.after(1000, self.update_stats)
-        self.pictures, self.pic_i = [], 0
-        root.after(8000, self.next_picture)
-        for fn in (self.fetch_weather, self.fetch_news, self.find_pictures):
+        self.video = None  # (video id, thumbnail bytes, title)
+        saved = load_config().get("video")
+        if saved:
+            threading.Thread(target=self.load_video, args=(saved,), daemon=True).start()
+        for fn in (self.fetch_weather, self.fetch_news):
             threading.Thread(target=fn, daemon=True).start()
 
     # ----- design grid -----
@@ -879,6 +885,15 @@ class App:
         self.search.bind("<Return>", lambda e: self.google())
         self.search_item = cv.create_window(0, 0, window=self.search, anchor="w")
 
+        self.video_entry = self.entry(12)
+        self.video_entry.config(bg=FIELD)
+        self.video_entry.bind("<Return>", lambda e: self.set_video(self.video_entry.get()))
+        self.video_entry.bind("<FocusIn>", lambda e: self.video_hint(False))
+        self.video_entry.bind("<FocusOut>", lambda e: self.video_hint(True))
+        self.vph = False
+        self.video_hint(True)
+        self.video_item = cv.create_window(0, 0, window=self.video_entry, anchor="w")
+
         # API key setup, shown in the comms panel until NEBULA is connected
         self.setup = tk.Frame(cv, bg=PANEL)
         self.setup_title = tk.Label(self.setup, text="AUTHORIZATION REQUIRED", bg=PANEL, fg=ACC_HI, anchor="w")
@@ -942,6 +957,7 @@ class App:
             w.config(bg=PANEL, fg=TEXT, insertbackground=ACC)
         self.cmd.config(bg=PANEL, fg=MUTED if self.ph else TEXT, insertbackground=ACC)
         self.search.config(bg=FIELD, fg=TEXT, insertbackground=ACC)
+        self.video_entry.config(bg=FIELD, fg=MUTED if self.vph else TEXT, insertbackground=ACC)
         for w in (self.setup, self.setup_row, self.key_error, self.get_key):
             w.config(bg=PANEL)
         self.setup_title.config(bg=PANEL, fg=ACC_HI)
@@ -1067,18 +1083,19 @@ class App:
         self.search.config(font=(UI, -self.u(14)))
 
         # ---- centre ----
-        # pictures slideshow (from your Pictures folder) with media keys under it
+        # video: a YouTube link you paste (or the last one NEBULA played)
         p.frame(340, 52, 556, 178, cut=10)
-        self.pic_box = (346, 58, 550, 172)
-        self.ids["pic"] = cv.create_image(self.X(346), self.Y(58), anchor="nw", tags="hud")
-        self.t(448, 115, "NO PICTURES FOUND", MUTED, 11, HUD_SEMI, "center", key="pic_empty")
-        self.cv.tag_bind(self.ids["pic"], "<Button-1>", lambda e: self.open_picture())
-        for i, (glyph, key, family) in enumerate((("\uE892", "prevtrack", ICONS), ("\uE768", "playpause", ICONS),
-                                                  ("\uE893", "nexttrack", ICONS), ("\uE74F", "volumemute", ICONS),
-                                                  ("VOL\u2212", "volumedown", HUD_SEMI), ("VOL+", "volumeup", HUD_SEMI))):
-            item = self.t(356 + i * 30 + (8 if i > 3 else 0) + (14 if i > 4 else 0), 200, glyph, ACC_HI,
-                          14 if family == ICONS else 11, family, "center")
-            self.clickable(item, lambda k=key: pyautogui.press(k), color=ACC_HI, hover=TEXT)
+        self.vid_box = (346, 58, 550, 172)
+        self.ids["vid"] = cv.create_image(self.X(346), self.Y(58), anchor="nw", tags="hud")
+        self.t(448, 108, "NO VIDEO YET", MUTED, 11, HUD_SEMI, "center", key="vid_empty")
+        self.t(448, 126, "PASTE A YOUTUBE LINK BELOW", MUTED, 10, HUD, "center", key="vid_empty2")
+        self.t(354, 160, "", TEXT, 11, HUD_SEMI, key="vid_title", width=190)
+        for key in ("vid", "vid_title"):
+            self.clickable(self.ids[key], self.open_video, color=TEXT)
+        p.rect(340, 188, 556, 212, fill=FIELD, outline=LINE_HI)
+        self.t(348, 200, "\uE714", ACC_HI, 12, ICONS)
+        self.place(self.video_item, 370, 200, w=180)
+        self.video_entry.config(font=(UI, -self.u(12)))
 
         p.text(810, 96, "NEBULA", 92, ACC, spacing=8, stripes=True)
         p.line([(566, 96), (612, 96)], LINE_HI)
@@ -1253,7 +1270,7 @@ class App:
         cv.tag_raise(self.ids["arc_time"])  # the slanted clock overlaps the core's square
         self.refresh()
         self.refresh_news()
-        self.show_picture()
+        self.show_video()
 
     def style_text(self):
         f = lambda n, fam=UI: (fam, -self.u(n))
@@ -1320,46 +1337,75 @@ class App:
                 pass
             time.sleep(1800)
 
-    def find_pictures(self):
-        found = []
-        for base in (os.path.expanduser("~/Pictures"), os.path.expanduser("~/OneDrive/Pictures")):
-            for root, dirs, files in os.walk(base):
-                if root[len(base):].count(os.sep) >= 2:
-                    dirs[:] = []  # don't dig deeper than two folders
-                found += [os.path.join(root, f) for f in files if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
-                if len(found) > 500:
-                    break
-        random.shuffle(found)
-        self.pictures = found
-        self.root.after(0, self.show_picture)
+    def video_hint(self, show):
+        """'Paste a YouTube link' inside the empty link field."""
+        if show and not self.video_entry.get():
+            self.video_entry.insert(0, "Paste a YouTube link")
+            self.video_entry.config(fg=MUTED)
+            self.vph = True
+        elif not show and self.vph:
+            self.video_entry.delete(0, "end")
+            self.video_entry.config(fg=TEXT)
+            self.vph = False
 
-    def next_picture(self):
-        self.pic_i += 1
-        self.show_picture()
-        self.root.after(8000, self.next_picture)
-
-    def show_picture(self):
-        if "pic" not in self.ids or not self.pictures:
+    def set_video(self, link):
+        """Show a YouTube video from a pasted link (or one NEBULA just played)."""
+        found = YOUTUBE_ID.search(link or "")
+        self.video_entry.delete(0, "end")
+        self.vph = False
+        if self.root.focus_get() is not self.video_entry:
+            self.video_hint(True)
+        if not found:
+            self.write("error", "That doesn't look like a YouTube link")
             return
-        x0, y0, x1, y1 = self.pic_box
+        save_config(video=found.group(1))
+        threading.Thread(target=self.load_video, args=(found.group(1),), daemon=True).start()
+
+    def load_video(self, vid):
+        """Fetch the thumbnail and title off the UI thread."""
+        try:
+            with urllib.request.urlopen(f"https://i.ytimg.com/vi/{vid}/mqdefault.jpg", timeout=10) as r:
+                thumb = r.read()
+        except OSError:
+            thumb = None
+        try:
+            url = "https://www.youtube.com/oembed?format=json&url=" + urllib.parse.quote(f"https://youtu.be/{vid}")
+            with urllib.request.urlopen(url, timeout=10) as r:
+                title = json.loads(r.read()).get("title", "")
+        except (OSError, ValueError):
+            title = ""
+        self.video = (vid, thumb, title)
+        self.root.after(0, self.show_video)
+
+    def show_video(self):
+        if not self.video or "vid" not in self.ids:
+            return
+        vid, thumb, title = self.video
+        x0, y0, x1, y1 = self.vid_box
         w, h = self.u(x1 - x0), self.u(y1 - y0)
-        for _ in range(5):  # skip files that won't open
-            path = self.pictures[self.pic_i % len(self.pictures)]
-            try:
-                im = Image.open(path)
-                im.draft("RGB", (w * 2, h * 2))  # fast JPEG downscale while decoding
-                self.pic_photo = ImageTk.PhotoImage(ImageOps.fit(im.convert("RGB"), (w, h)))
-                break
-            except Exception:
-                self.pic_i += 1
-        else:
-            return
-        self.cv.itemconfig(self.ids["pic"], image=self.pic_photo)
-        self.cv.itemconfig(self.ids["pic_empty"], state="hidden")
+        try:
+            im = ImageOps.fit(Image.open(io.BytesIO(thumb)).convert("RGB"), (w, h)) if thumb else Image.new("RGB", (w, h), rgba(PANEL)[:3])
+        except Exception:
+            im = Image.new("RGB", (w, h), rgba(PANEL)[:3])
+        im = im.convert("RGBA")
+        shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(shade)
+        for i in range(h // 2):  # darken the bottom so the title reads
+            d.line([(0, h - i), (w, h - i)], fill=(0, 0, 0, round(190 * (1 - i / (h / 2)))))
+        r = h * 0.17
+        cx, cy = w / 2, h * 0.42
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 150), outline=rgba(ACC), width=max(1, round(r / 10)))
+        d.polygon([(cx - r * 0.35, cy - r * 0.5), (cx - r * 0.35, cy + r * 0.5), (cx + r * 0.55, cy)], fill=rgba(ACC_HI))
+        self.vid_photo = ImageTk.PhotoImage(Image.alpha_composite(im, shade).convert("RGB"))
+        self.cv.itemconfig(self.ids["vid"], image=self.vid_photo)
+        for key in ("vid_empty", "vid_empty2"):
+            self.cv.itemconfig(self.ids[key], state="hidden")
+        self.cv.itemconfig(self.ids["vid_title"], text=title if len(title) <= 34 else title[:32].rstrip() + "\u2026")
+        self.cv.tag_raise(self.ids["vid_title"])
 
-    def open_picture(self):
-        if self.pictures:
-            self.launch(self.pictures[self.pic_i % len(self.pictures)])
+    def open_video(self):
+        if self.video:
+            webbrowser.open(f"https://www.youtube.com/watch?v={self.video[0]}")
 
     def refresh_news(self):
         for i, item in enumerate(self.ids.get("news", [])):

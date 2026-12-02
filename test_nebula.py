@@ -33,6 +33,12 @@ with tempfile.TemporaryDirectory() as d:
     nebula.forget.call({"text": "celsius"})
     assert nebula.load_memory() == ["The user's name is Sam"]
 
+# YouTube links in their usual shapes all give the video id
+for link in ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42", "https://youtu.be/dQw4w9WgXcQ",
+             "https://youtube.com/shorts/dQw4w9WgXcQ", "youtube.com/embed/dQw4w9WgXcQ?si=x"):
+    assert nebula.YOUTUBE_ID.search(link).group(1) == "dQw4w9WgXcQ", link
+assert nebula.YOUTUBE_ID.search("https://example.com/video") is None
+
 # commands never run without approval (no window here, so confirm() says no)
 assert "declined" in nebula.run_command.call({"command": "Remove-Item C:\\\\important"})
 print("ok")
