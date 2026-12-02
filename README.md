@@ -1,40 +1,62 @@
-# ORION
+# NEBULA v0.5
 
-**O**perational **R**esponse & **I**ntelligence **N**etwork: a voice and chat assistant for Windows, powered by Claude.
+**N**eural **E**xecutive **B**utler for **U**nified **L**ocal **A**utomation: a voice and chat assistant for Windows, powered by Claude. (Earlier builds were called ORION.)
 
 ## Install
 
-1. Download **[ORION.exe](https://github.com/K-I-X/Orion/releases/latest/download/ORION.exe)**.
+1. Download **[NEBULA.exe](https://github.com/K-I-X/Orion/releases/latest/download/NEBULA.exe)**.
 2. Double-click it. Windows may show *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
-3. The first time it opens, ORION asks for your Claude API key right in its window. Paste it and click **Connect**. ORION checks the key and remembers it. You can change it later with **API KEY** above the conversation.
+3. The first time it opens, NEBULA asks for your Claude API key right in its window. Paste it and click **Connect**. NEBULA checks the key and remembers it. You can change it later with **API KEY** above the conversation. If you used ORION before, NEBULA picks up that key automatically.
 
 That's it. You don't need to install Python or type any commands.
 
-## What it does
+## The HUD
 
-ORION opens full screen as a blue HUD (F11 for true full screen, Esc to leave it):
+NEBULA opens full screen. Press **F11** for true full screen and **Esc** to leave it.
 
-- **Top:** this month's days with today lit, and the big ORION wordmark.
+- **Top:** this month's days with today lit, and the NEBULA wordmark.
 - **Left:** a date ring with the clock, your drives, an energy ring with uptime and processes, a network ring with your IP, Lock / Restart / Shut down (Restart and Shut down ask first), and a Google search box.
-- **Centre:** ORION's core, which spins faster while it listens, thinks and speaks. Beside it are live per-core CPU bars and a list of quick links.
+- **Centre:** NEBULA's core, which spins faster while it listens, thinks and speaks. Beside it are live per-core CPU bars and a list of quick links.
 - **Right:** a weather ring, a CPU / memory / swap box, the conversation with a **NOTES** tab (saved automatically), and the top Google News headlines.
 - **Bottom:** the command bar, download and upload totals, and a dock of big round app buttons.
 
+### Themes
+
+Click **THEME** above the conversation to cycle through them, or just say *"switch to the gold theme"*:
+
+| Theme | Look |
+| --- | --- |
+| Nebula (default) | violet |
+| Arc | electric blue |
+| Crimson | red |
+| Emerald | green |
+| Gold | amber |
+
+NEBULA remembers your choice.
+
+## What it can do
+
 - **Chat:** type in the command bar and press Enter.
-- **Voice:** click **Talk** (or press **Ctrl+Space**) and speak. ORION answers out loud in a British voice. Click **VOICE ON** above the conversation to switch spoken replies off.
-- **Screen control:** ORION can see your screen, click, type, press shortcuts, scroll, and open apps, websites and files.
-- **Phone calls:** say "call +44 7700 900123". ORION dials through **Phone Link**, so pair your phone in the Phone Link app first.
+- **Voice:** click **TALK** (or press **Ctrl+Space**) and speak. NEBULA answers out loud in a British voice. Click **VOICE ON** above the conversation to switch spoken replies off. It replies in whatever language you speak.
+- **Memory:** tell it things like *"remember my sister is called Mia"*. It keeps them between sessions. Say *"forget Mia"* to remove them.
+- **Web search:** ask about news, prices, weather, sports scores or anything current.
+- **PC controls:** *"volume up"*, *"mute"*, *"next song"*, *"brightness 40"* (laptop screens), *"show the desktop"*, *"lock the PC"*.
+- **YouTube:** *"play lo-fi beats"* opens the top result.
+- **Reminders:** *"remind me in 20 minutes to take the pizza out"*. NEBULA speaks up and brings its window forward. Reminders are lost if you close NEBULA before they fire.
+- **Commands:** NEBULA can run PowerShell for things like finding files or checking system info. **It shows you every command and waits for your OK first.**
+- **Screen control:** it can see your screen, click, type, press shortcuts, scroll, and open apps, websites and files.
+- **Phone calls:** say *"call +44 7700 900123"*. NEBULA dials through **Phone Link**, so pair your phone in the Phone Link app first.
 
-Try things like:
-- "What's on my screen?"
-- "Open YouTube and search for lo-fi music"
-- "Open notepad and write a shopping list"
-- "Call mum on +44 7700 900123"
+**Emergency stop:** push the mouse into any corner of the screen. That stops NEBULA in the middle of any action.
 
-**Emergency stop:** push the mouse into any corner of the screen. That stops ORION in the middle of any action.
+## Your data
 
-Your API key is saved only on your PC, in `%APPDATA%\ORION\config.json`.
+Your API key, theme, memories (`memory.json`) and notes (`notes.txt`) are saved only on your PC, in `%APPDATA%\NEBULA`. The weather comes from wttr.in, which finds your town from your internet connection, and the headlines come from Google News.
+
+## Credits
+
+Feature ideas such as memory, web search, PC controls, YouTube playback, reminders and the reply style were inspired by **[FatihMakes](https://www.youtube.com/@FatihMakes)'s JARVIS "Mark XXX"**. NEBULA's code is written from scratch and doesn't include theirs (their project is CC BY-NC 4.0).
 
 ## How the .exe gets built
 
-Every push to `main` makes GitHub Actions build `ORION.exe` on Windows and attach it to the [latest release](https://github.com/K-I-X/Orion/releases/tag/latest). See `.github/workflows/build.yml`.
+Every push to `main` makes GitHub Actions run the tests, build `NEBULA.exe` on Windows and attach it to the [latest release](https://github.com/K-I-X/Orion/releases/tag/latest). See `.github/workflows/build.yml`.
