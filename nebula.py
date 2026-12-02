@@ -1,4 +1,4 @@
-"""ORION - Operational Response & Intelligence Network.
+"""NEBULA - Neural Executive Butler for Unified Local Automation.
 A voice + chat desktop assistant for Windows, powered by Claude.
 """
 import asyncio
@@ -9,6 +9,7 @@ import io
 import json
 import math
 import os
+import re
 import socket
 import subprocess
 import time
@@ -29,17 +30,30 @@ import psutil
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageTk
 
 VOICE = "en-GB-RyanNeural"  # calm British male voice from Microsoft Edge TTS
+VERSION = "0.5"
 MODEL = "claude-opus-5-5"
 SHOT_WIDTH = 1280  # screenshots are shrunk to this width before sending to Claude
 
-SYSTEM = """You are ORION (Operational Response & Intelligence Network), a calm, witty,
+SYSTEM = """You are NEBULA (Neural Executive Butler for Unified Local Automation), a calm, witty,
 impeccably polite British AI assistant running on the user's Windows PC. Address the user as "sir".
-Your replies are spoken aloud, so keep them short and conversational: no markdown, no lists, no emoji.
-You can see and control the screen with your tools. To act on the screen, take a screenshot first,
-then click or type using coordinates from the most recent screenshot, and take another screenshot to
-check the result. To place a phone call, use call_phone; Windows Phone Link dials through the user's
-paired phone, and you may need to screenshot and click its Call button. Ask before anything destructive
-(deleting files, sending messages or emails, purchases)."""
+
+Your replies are spoken aloud: keep them to one or two short sentences unless you are reporting data,
+with no markdown, lists or emoji. Reply in the language the user spoke, but write tool inputs in English.
+Don't announce what you are about to do; call the tool, then report the result briefly. Call each tool
+once and never repeat an action that already worked. Make a sensible assumption rather than asking.
+
+Choosing tools:
+- Volume, media keys, brightness, lock, show desktop: system_control.
+- Playing a song or video: play_youtube. Opening apps, sites, files or folders: open_item.
+- Facts, news, prices, weather or anything current: web_search.
+- Anything else on screen: take a screenshot first, then click or type using coordinates from the most
+  recent screenshot, and take another screenshot to check the result.
+- Files, folders, settings or system info that need a command: run_command (PowerShell; the user
+  approves every command).
+- When the user tells you something worth keeping (name, preferences, people, routines), save it with
+  remember. Use forget when they ask you to.
+- Phone calls: call_phone dials through Windows Phone Link; you may need to screenshot and click Call.
+Ask before anything destructive (deleting files, sending messages or emails, purchases)."""
 
 try:  # use real pixel coordinates on scaled (high-DPI) displays, or clicks land in the wrong place
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
@@ -47,6 +61,57 @@ except Exception:
     pass
 
 scale = 1.0  # real screen pixels per screenshot pixel, set by take_screenshot
+
+APPDATA = os.environ.get("APPDATA", os.path.expanduser("~"))
+CONFIG = os.path.join(APPDATA, "NEBULA", "config.json")
+OLD_CONFIG = os.path.join(APPDATA, "ORION", "config.json")  # carried over from the ORION builds
+MEMORY = os.path.join(APPDATA, "NEBULA", "memory.json")
+ui = None  # the running App, so tools can reach the window (themes, reminders, confirmations)
+
+
+def load_config():
+    for path in (CONFIG, OLD_CONFIG):
+        try:
+            with open(path) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            continue
+    return {}
+
+
+def save_config(**changes):
+    cfg = {**load_config(), **changes}
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    with open(CONFIG, "w") as f:
+        json.dump(cfg, f)
+
+
+def load_memory():
+    try:
+        with open(MEMORY, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return []
+
+
+def save_memory(facts):
+    os.makedirs(os.path.dirname(MEMORY), exist_ok=True)
+    with open(MEMORY, "w", encoding="utf-8") as f:
+        json.dump(facts, f, ensure_ascii=False, indent=1)
+
+
+def confirm(question):
+    """Ask the user yes/no in a dialog from a worker thread; False if there is no window."""
+    if not ui:
+        return False
+    done, answer = threading.Event(), []
+
+    def show():
+        answer.append(messagebox.askyesno("NEBULA", question, parent=ui.root))
+        done.set()
+    ui.root.after(0, show)
+    done.wait()
+    return answer[0]
 
 
 # ---------- tools Claude can call ----------
@@ -140,10 +205,127 @@ def call_phone(number: str) -> str:
     return "Phone Link opened with the number. Take a screenshot to confirm or press Call if needed."
 
 
-TOOLS = [take_screenshot, click, type_text, press_keys, scroll, open_item, call_phone]
+@beta_tool
+def system_control(action: str, amount: int = 1) -> str:
+    """Control the PC: volume, media playback, brightness, lock or show the desktop.
+
+    Args:
+        action: One of volume_up, volume_down, mute, play_pause, next_track, previous_track,
+            brightness, lock, show_desktop.
+        amount: Steps for volume (each about 2%), or 0-100 for brightness.
+    """
+    keys = {"volume_up": "volumeup", "volume_down": "volumedown", "mute": "volumemute",
+            "play_pause": "playpause", "next_track": "nexttrack", "previous_track": "prevtrack"}
+    if action in keys:
+        pyautogui.press(keys[action], presses=max(1, min(amount, 50)) if action.startswith("volume_") else 1)
+    elif action == "brightness":
+        level = max(0, min(amount, 100))
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        f"(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods)"
+                        f".WmiSetBrightness(1,{level})"], check=True, capture_output=True, timeout=15)
+    elif action == "lock":
+        ctypes.windll.user32.LockWorkStation()
+    elif action == "show_desktop":
+        pyautogui.hotkey("win", "d")
+    else:
+        raise ValueError(f"unknown action {action}")
+    return "done"
+
+
+@beta_tool
+def play_youtube(query: str) -> str:
+    """Play the top YouTube result for a search, e.g. a song or video name.
+
+    Args:
+        query: What to search for on YouTube.
+    """
+    url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(query)
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            found = re.search(r'"videoId":"([\w-]{11})"', r.read().decode("utf-8", "ignore"))
+    except OSError:
+        found = None
+    if found:
+        url = "https://www.youtube.com/watch?v=" + found.group(1)
+    webbrowser.open(url)
+    return f"Playing {url}" if found else f"Opened YouTube search results for {query}"
+
+
+@beta_tool
+def set_reminder(minutes: float, message: str) -> str:
+    """Remind the user after a delay: NEBULA speaks the message and brings its window forward.
+
+    Args:
+        minutes: How many minutes from now.
+        message: What to remind the user about.
+    """
+    # shortcut: reminders live in memory only and are lost if NEBULA closes; persist them if needed
+    threading.Timer(max(0.0, minutes) * 60, lambda: ui and ui.remind(message)).start()
+    return f"Reminder set for {minutes:g} minutes from now"
+
+
+@beta_tool
+def run_command(command: str) -> str:
+    """Run a PowerShell command on the PC and return its output. The user approves every command first.
+
+    Args:
+        command: The PowerShell command to run.
+    """
+    if not confirm(f"NEBULA wants to run this PowerShell command:\n\n{command}\n\nAllow it?"):
+        return "The user declined to run this command."
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True,
+                       timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    out = (r.stdout + r.stderr).strip() or f"(no output, exit code {r.returncode})"
+    return out[-4000:]
+
+
+@beta_tool
+def remember(fact: str) -> str:
+    """Save a fact about the user to long-term memory, kept between sessions.
+
+    Args:
+        fact: A short fact, e.g. "The user's name is Sam" or "Prefers Celsius".
+    """
+    facts = load_memory()
+    if fact not in facts:
+        save_memory(facts + [fact])
+    return "Saved to memory"
+
+
+@beta_tool
+def forget(text: str) -> str:
+    """Remove memories that contain this text.
+
+    Args:
+        text: Words that appear in the memories to remove.
+    """
+    facts = load_memory()
+    kept = [f for f in facts if text.lower() not in f.lower()]
+    save_memory(kept)
+    return f"Forgot {len(facts) - len(kept)} item(s)"
+
+
+@beta_tool
+def set_theme(name: str) -> str:
+    """Change NEBULA's color theme.
+
+    Args:
+        name: One of nebula, arc, crimson, emerald, gold.
+    """
+    name = name.lower()
+    if name not in THEMES:
+        raise ValueError(f"unknown theme {name}; choose from {', '.join(THEMES)}")
+    if ui:
+        ui.root.after(0, ui.set_theme, name)
+    return f"Theme set to {name}"
+
+
+TOOLS = [take_screenshot, click, type_text, press_keys, scroll, open_item, call_phone, system_control,
+         play_youtube, set_reminder, run_command, remember, forget, set_theme]
 BY_NAME = {t.name: t for t in TOOLS}
 
-# plain-English lines shown in the chat while ORION works
+# plain-English lines shown in the chat while NEBULA works
 DESCRIBE = {
     "take_screenshot": lambda a: "Looking at the screen",
     "click": lambda a: f"Clicking at {a.get('x')}, {a.get('y')}",
@@ -152,31 +334,41 @@ DESCRIBE = {
     "scroll": lambda a: "Scrolling",
     "open_item": lambda a: f"Opening {a.get('target')}",
     "call_phone": lambda a: f"Calling {a.get('number')}",
+    "system_control": lambda a: f"{a.get('action', '').replace('_', ' ').capitalize()}",
+    "play_youtube": lambda a: f"Playing {a.get('query')} on YouTube",
+    "set_reminder": lambda a: f"Reminder in {a.get('minutes')} min: {a.get('message')}",
+    "run_command": lambda a: f"PowerShell: {a.get('command', '')[:60]}",
+    "remember": lambda a: f"Remembering: {a.get('fact')}",
+    "forget": lambda a: f"Forgetting: {a.get('text')}",
+    "set_theme": lambda a: f"Switching to the {a.get('name')} theme",
 }
 
 
 # ---------- brain ----------
 
-CONFIG = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "ORION", "config.json")
 client = None
 history = []  # shortcut: keeps every screenshot forever; restart the app if long chats get slow/costly
 
 
 def load_key():
-    try:
-        with open(CONFIG) as f:
-            return json.load(f)["api_key"]
-    except (OSError, ValueError, KeyError):
-        return os.environ.get("ANTHROPIC_API_KEY")
+    return load_config().get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
 
 
 def set_key(key: str, save: bool = True) -> None:
     global client
     if save:
-        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-        with open(CONFIG, "w") as f:
-            json.dump({"api_key": key}, f)
+        save_config(api_key=key)
     client = anthropic.Anthropic(api_key=key)
+
+
+WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search"}  # runs on Anthropic's side
+
+
+def system_prompt():
+    facts = load_memory()
+    if not facts:
+        return SYSTEM
+    return SYSTEM + "\n\nWhat you remember about the user:\n" + "\n".join(f"- {f}" for f in facts)
 
 
 def ask(text: str, log=print) -> str:
@@ -185,8 +377,8 @@ def ask(text: str, log=print) -> str:
         resp = client.beta.messages.create(
             model=MODEL,
             max_tokens=16000,
-            system=SYSTEM,
-            tools=[t.to_dict() for t in TOOLS],
+            system=system_prompt(),
+            tools=[t.to_dict() for t in TOOLS] + [WEB_SEARCH],
             messages=history,
             output_config={"effort": "medium"},
             betas=["server-side-fallback-2026-07-01"],
@@ -195,6 +387,9 @@ def ask(text: str, log=print) -> str:
         history.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason == "refusal":
             return "I'm afraid I can't help with that one, sir."
+        for b in resp.content:
+            if b.type == "server_tool_use":
+                log(f"Searching the web: {(b.input or {}).get('query', '')}")
         calls = [b for b in resp.content if b.type == "tool_use"]
         if resp.stop_reason == "pause_turn":
             continue
@@ -228,7 +423,7 @@ def listen() -> str:
 def speak(text: str) -> None:
     import edge_tts
     import pygame
-    path = os.path.join(tempfile.gettempdir(), "orion_reply.mp3")
+    path = os.path.join(tempfile.gettempdir(), "nebula_reply.mp3")
     pygame.mixer.init()
     pygame.mixer.music.unload()  # release the previous file so it can be overwritten
     asyncio.run(edge_tts.Communicate(text, VOICE, rate="+5%", pitch="-4Hz").save(path))
@@ -241,14 +436,31 @@ def speak(text: str) -> None:
 # ---------- window: HUD ----------
 # Everything is laid out on a 1920x1080 design grid and scaled to the window.
 
-BG, BG_GLOW, PANEL, FIELD = "#010812", "#06213d", "#03111f", "#061c33"
-LINE, LINE_HI = "#0a3a5c", "#1663a0"
-BLUE, BLUE_HI, BLUE_DIM = "#1aa3ff", "#8fdcff", "#0d5d94"
-TEXT, TEXT2, MUTED = "#d4efff", "#7fb8dd", "#3f7096"
+THEME_KEYS = ("BG", "BG_GLOW", "PANEL", "FIELD", "LINE", "LINE_HI", "ACC", "ACC_HI", "ACC_DIM", "TEXT", "TEXT2", "MUTED")
+THEMES = {
+    "nebula":  ("#07040f", "#26103f", "#0d0820", "#170e33", "#2a1b52", "#4b2f8f",
+                "#b06bff", "#e2c4ff", "#6a3fb0", "#f0e8ff", "#b7a5dd", "#6e5c99"),
+    "arc":     ("#010812", "#06213d", "#03111f", "#061c33", "#0a3a5c", "#1663a0",
+                "#1aa3ff", "#8fdcff", "#0d5d94", "#d4efff", "#7fb8dd", "#3f7096"),
+    "crimson": ("#0c0305", "#3a0a12", "#170609", "#240b10", "#4a1520", "#8a2335",
+                "#ff3b4e", "#ffb3bb", "#a3202f", "#ffe9ec", "#d9a0a8", "#8f5a62"),
+    "emerald": ("#020a07", "#0a3324", "#05140e", "#0a2219", "#0f3d2c", "#1b6e4f",
+                "#2ee6a0", "#b0ffe0", "#178a60", "#e4fff4", "#93d1b9", "#4f8a74"),
+    "gold":    ("#0a0803", "#33260a", "#141006", "#221b0b", "#3d3212", "#7a6224",
+                "#ffc13b", "#ffe6a8", "#a67c1f", "#fff6e0", "#d6c294", "#8c7a52"),
+}
 HOT = "#ff7a45"  # errors
+
+
+def apply_theme(name):
+    """Switch the color globals every drawing function reads."""
+    globals().update(zip(THEME_KEYS, THEMES.get(name, THEMES["nebula"])))
+
+
+BG, BG_GLOW, PANEL, FIELD, LINE, LINE_HI, ACC, ACC_HI, ACC_DIM, TEXT, TEXT2, MUTED = THEMES["nebula"]
 HUD, HUD_SEMI, HUD_COND = "Bahnschrift", "Bahnschrift SemiBold", "Bahnschrift SemiBold Condensed"  # built into Windows
 UI, MONO, ICONS = "Segoe UI", "Consolas", "Segoe MDL2 Assets"
-NOTES = os.path.join(os.path.dirname(CONFIG), "notes.txt")
+NOTES = os.path.join(APPDATA, "NEBULA", "notes.txt")
 
 # bottom dock: (glyph in Windows' icon font, name, what to open)
 DOCK = [("", "Browser", "https://www.google.com"), ("", "YouTube", "https://www.youtube.com"),
@@ -301,17 +513,28 @@ def wordmark_font(size):
 
 
 def make_icon(size=256):
-    """App icon: a glowing ring around Orion's three belt stars on a dark tile."""
+    """App icon: a glowing ring around a small spiral of stars on a dark tile."""
     k = 4
     n = size * k
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     d.rounded_rectangle((0, 0, n - 1, n - 1), round(n * 0.22), fill=rgba(PANEL))
-    d.arc(box(n / 2, n * 0.36), 0, 360, fill=rgba(BLUE), width=round(n * 0.05))
-    r = n * 0.055
-    for cx, cy in ((0.36, 0.58), (0.5, 0.5), (0.64, 0.42)):
-        d.ellipse((cx * n - r, cy * n - r, cx * n + r, cy * n + r), fill=rgba(BLUE_HI))
+    d.arc(box(n / 2, n * 0.36), 0, 360, fill=rgba(ACC), width=round(n * 0.05))
+    for i, (sx, sy) in enumerate(spiral(7)):
+        r = n * (0.06 - i * 0.006)
+        cx, cy = n / 2 + sx * n * 0.22, n / 2 + sy * n * 0.22
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=rgba(ACC_HI))
     return img.resize((size, size), Image.LANCZOS)
+
+
+def spiral(n):
+    """Points on a two-arm spiral, the NEBULA mark: list of (x, y) within about -1..1."""
+    pts = []
+    for i in range(n):
+        t = i / max(1, n - 1)
+        a = t * 3.6 + (math.pi if i % 2 else 0)
+        pts.append((math.cos(a) * t, math.sin(a) * t * 0.8))
+    return pts
 
 
 def dark_title_bar(root):
@@ -319,7 +542,8 @@ def dark_title_bar(root):
     try:
         root.update()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
-        for attr, value in ((20, 1), (35, 0x00120801)):  # dark mode; caption color BG as 0x00BBGGRR
+        r, g, b = rgba(BG)[:3]
+        for attr, value in ((20, 1), (35, b << 16 | g << 8 | r)):  # dark mode; caption color BG as 0x00BBGGRR
             v = ctypes.c_int(value)
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
     except Exception:  # not Windows, or Windows 10 without caption colors
@@ -394,9 +618,9 @@ class Painter:
         self.df.polygon([self.p(*q) for q in pts], fill=rgba(PANEL))
         self.line(pts + [pts[0]], LINE_HI)
         b = 18
-        self.line([(x0, y0 + b), (x0, y0), (x0 + b, y0)], BLUE, 2, lit=True)
-        self.line([(x1 - b, y1), (x1, y1), (x1, y1 - b)], BLUE, 2, lit=True)
-        self.line([(x1 - cut, y0), (x1, y0 + cut)], BLUE, 2, lit=True)
+        self.line([(x0, y0 + b), (x0, y0), (x0 + b, y0)], ACC, 2, lit=True)
+        self.line([(x1 - b, y1), (x1, y1), (x1, y1 - b)], ACC, 2, lit=True)
+        self.line([(x1 - cut, y0), (x1, y0 + cut)], ACC, 2, lit=True)
 
     def text(self, x, y, txt, size, color, spacing=0, stripes=False):
         """Glowing display text, centred on (x, y); optional horizontal scan-line stripes."""
@@ -436,13 +660,13 @@ class Painter:
 
 
 class Core:
-    """The animated ring core. Spins faster while ORION listens, thinks or speaks."""
+    """The animated ring core. Spins faster while NEBULA listens, thinks or speaks."""
     SPEED = {"idle": 1.0, "listening": 1.0, "thinking": 2.0, "speaking": 0.8}  # per frame; idle runs at 10 fps
 
     def __init__(self, canvas):
         self.cv, self.state, self.t, self.size = canvas, "idle", 0.0, 0
         self.item = canvas.create_image(0, 0)
-        self.label = canvas.create_text(0, 0, text="IDLE", fill=BLUE_HI)
+        self.label = canvas.create_text(0, 0, text="IDLE")
 
     def build(self, size, bg, U):
         """bg: the HUD background behind the core, so frames can be opaque (much faster for Tk)."""
@@ -454,30 +678,30 @@ class Core:
                 inner = 0.88 if i % 10 == 0 else 0.92
                 d.line([(c + math.cos(a) * c * 0.97, c + math.sin(a) * c * 0.97),
                         (c + math.cos(a) * c * inner, c + math.sin(a) * c * inner)],
-                       fill=rgba(BLUE_DIM, 230 if i % 10 == 0 else 150), width=k * (2 if i % 10 == 0 else 1))
+                       fill=rgba(ACC_DIM, 230 if i % 10 == 0 else 150), width=k * (2 if i % 10 == 0 else 1))
 
         def segments(d, c, k):
             for a0, a1 in ((0, 52), (64, 140), (152, 170), (196, 292), (306, 346)):
-                d.arc(box(c, c * 0.83), a0, a1, fill=rgba(BLUE, 235), width=round(c * 0.035))
+                d.arc(box(c, c * 0.83), a0, a1, fill=rgba(ACC, 235), width=round(c * 0.035))
 
         def dashes(d, c, k):
             for i in range(90):
-                d.arc(box(c, c * 0.73), i * 4, i * 4 + 1.6, fill=rgba(BLUE_DIM, 220), width=round(c * 0.012))
+                d.arc(box(c, c * 0.73), i * 4, i * 4 + 1.6, fill=rgba(ACC_DIM, 220), width=round(c * 0.012))
             for a0, a1 in ((10, 40), (130, 150), (250, 262)):
-                d.arc(box(c, c * 0.68), a0, a1, fill=rgba(BLUE_HI), width=round(c * 0.018))
+                d.arc(box(c, c * 0.68), a0, a1, fill=rgba(ACC_HI), width=round(c * 0.018))
 
         def reactor(alpha):
             def draw(d, c, k):
                 for i in range(12):
-                    d.arc(box(c, c * 0.55), i * 30 + 3, i * 30 + 27, fill=rgba(BLUE, alpha), width=round(c * 0.07))
+                    d.arc(box(c, c * 0.55), i * 30 + 3, i * 30 + 27, fill=rgba(ACC, alpha), width=round(c * 0.07))
             return draw
 
         def center(d, c, k):
             d.ellipse(box(c, c * 0.42), fill=(2, 10, 22, 240), outline=rgba(LINE_HI), width=k)
-            d.arc(box(c, c * 0.36), 0, 360, fill=rgba(BLUE_DIM, 140), width=k)
-            for dx, dy in ((-0.12, 0.05), (0, 0), (0.12, -0.05)):  # Orion's Belt
-                x, y = c + dx * c, c + dy * c - c * 0.06
-                d.ellipse((x - c * 0.028, y - c * 0.028, x + c * 0.028, y + c * 0.028), fill=rgba("#e9fbff"))
+            d.arc(box(c, c * 0.36), 0, 360, fill=rgba(ACC_DIM, 140), width=k)
+            for i, (sx, sy) in enumerate(spiral(9)):  # the NEBULA spiral
+                x, y, r = c + sx * c * 0.2, c + sy * c * 0.2 - c * 0.06, c * (0.03 - i * 0.002)
+                d.ellipse((x - r, y - r, x + r, y + r), fill=rgba(ACC_HI if i else "#ffffff"))
 
         blur = max(2, round(5 * U))
         self.layers = [(layer(size, ticks), 0.4), (layer(size, segments, blur), -1.2), (layer(size, dashes, blur), 2.2)]
@@ -485,7 +709,7 @@ class Core:
         self.center = layer(size, center)
         self.photo = ImageTk.PhotoImage("RGB", (size, size))
         self.cv.itemconfig(self.item, image=self.photo)
-        self.cv.itemconfig(self.label, font=(HUD_SEMI, -max(8, round(15 * U))))
+        self.cv.itemconfig(self.label, font=(HUD_SEMI, -max(8, round(15 * U))), fill=ACC_HI)
 
     def place(self, x, y):
         self.cv.coords(self.item, x, y)
@@ -517,14 +741,18 @@ class App:
     PLACEHOLDER = "Speak or type a command"
 
     def __init__(self, root: tk.Tk):
-        self.root, self.busy, self.greeted = root, False, False
+        global ui
+        ui = self
+        self.theme = load_config().get("theme", "nebula")
+        apply_theme(self.theme)
+        self.root, self.busy, self.greeted, self.ph = root, False, False, False
         self.voice_on = tk.BooleanVar(value=True)
         self.weather, self.news, self.tab = ("", "", ""), [], "comms"
         self.net_last = psutil.net_io_counters()
         self.net_rate = (0, 0)
         self.ip = local_ip()
         self.ids, self.day = {}, time.localtime().tm_mday
-        root.title("ORION")
+        root.title(f"NEBULA v{VERSION}")
         root.geometry("1280x720")
         root.minsize(1024, 600)
         root.configure(bg=BG)
@@ -566,14 +794,16 @@ class App:
     def font(self, size, family=HUD):
         return (family, -max(7, round(size * self.U)))
 
-    def t(self, x, y, txt="", color=TEXT, size=14, family=HUD, anchor="w", key=None, angle=0, width=0):
+    def t(self, x, y, txt="", color=None, size=14, family=HUD, anchor="w", key=None, angle=0, width=0):
+        color = color or TEXT
         item = self.cv.create_text(self.X(x), self.Y(y), text=txt, fill=color, font=self.font(size, family),
                                    anchor=anchor, angle=angle, width=self.u(width) if width else 0, tags="hud")
         if key:
             self.ids[key] = item
         return item
 
-    def clickable(self, item, fn, color=TEXT2, hover=BLUE_HI):
+    def clickable(self, item, fn, color=None, hover=None):
+        color, hover = color or TEXT2, hover or ACC_HI
         self.cv.tag_bind(item, "<Button-1>", lambda e: fn())
         self.cv.tag_bind(item, "<Enter>", lambda e: (self.cv.itemconfig(item, fill=hover), self.cv.config(cursor="hand2")))
         self.cv.tag_bind(item, "<Leave>", lambda e: (self.cv.itemconfig(item, fill=color), self.cv.config(cursor="")))
@@ -588,7 +818,7 @@ class App:
     # ----- widgets that sit on the canvas -----
 
     def entry(self, size, **kw):
-        return tk.Entry(self.cv, bg=PANEL, fg=TEXT, insertbackground=BLUE, bd=0, highlightthickness=0,
+        return tk.Entry(self.cv, bg=PANEL, fg=TEXT, insertbackground=ACC, bd=0, highlightthickness=0,
                         font=(UI, -size), **kw)
 
     def build_widgets(self):
@@ -596,7 +826,7 @@ class App:
         self.log = tk.Text(cv, wrap="word", bg=PANEL, fg=TEXT, bd=0, padx=0, pady=0, state="disabled",
                            highlightthickness=0, cursor="arrow", takefocus=0)
         self.notes = tk.Text(cv, wrap="word", bg=PANEL, fg=TEXT, bd=0, padx=0, pady=0, highlightthickness=0,
-                             insertbackground=BLUE, undo=True)
+                             insertbackground=ACC, undo=True)
         try:
             with open(NOTES, encoding="utf-8") as f:
                 self.notes.insert("1.0", f.read())
@@ -619,20 +849,20 @@ class App:
         self.search.bind("<Return>", lambda e: self.google())
         self.search_item = cv.create_window(0, 0, window=self.search, anchor="w")
 
-        # API key setup, shown in the comms panel until ORION is connected
+        # API key setup, shown in the comms panel until NEBULA is connected
         self.setup = tk.Frame(cv, bg=PANEL)
-        self.setup_title = tk.Label(self.setup, text="AUTHORIZATION REQUIRED", bg=PANEL, fg=BLUE_HI, anchor="w")
+        self.setup_title = tk.Label(self.setup, text="AUTHORIZATION REQUIRED", bg=PANEL, fg=ACC_HI, anchor="w")
         self.setup_title.pack(fill="x")
-        self.setup_text = tk.Label(self.setup, text="Paste your Anthropic API key to bring ORION online. "
+        self.setup_text = tk.Label(self.setup, text="Paste your Anthropic API key to bring NEBULA online. "
                                    "It is saved only on this PC.", bg=PANEL, fg=TEXT2, anchor="w", justify="left")
         self.setup_text.pack(fill="x", pady=(8, 14))
-        self.key_entry = tk.Entry(self.setup, show="•", bg=FIELD, fg=TEXT, insertbackground=BLUE, bd=0,
-                                  highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=BLUE)
+        self.key_entry = tk.Entry(self.setup, show="•", bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
+                                  highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=ACC)
         self.key_entry.pack(fill="x", ipady=7)
         self.key_entry.bind("<Return>", lambda e: self.connect())
         self.key_error = tk.Label(self.setup, text="", bg=PANEL, fg=HOT, anchor="w")
         self.key_error.pack(fill="x", pady=(4, 10))
-        row = tk.Frame(self.setup, bg=PANEL)
+        row = self.setup_row = tk.Frame(self.setup, bg=PANEL)
         row.pack(fill="x")
         self.connect_btn = self.flat_button(row, "CONNECT", self.connect, primary=True)
         self.connect_btn.pack(side="left")
@@ -643,15 +873,72 @@ class App:
         self.get_key.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
         self.setup_item = cv.create_window(0, 0, window=self.setup, anchor="nw", state="hidden")
 
+    @staticmethod
+    def button_colors(primary):
+        return (ACC, BG, ACC_HI) if primary else (FIELD, TEXT, LINE)  # fill, text, hover
+
     def flat_button(self, parent, text, command, primary=False):
-        bg, fg, hover = (BLUE, BG, BLUE_HI) if primary else (FIELD, TEXT, LINE)
-        b = tk.Label(parent, text=text, bg=bg, fg=fg, padx=14, pady=6, cursor="hand2", takefocus=1,
-                     highlightthickness=1, highlightbackground=bg, highlightcolor=TEXT)
+        b = tk.Label(parent, text=text, padx=14, pady=6, cursor="hand2", takefocus=1, highlightthickness=1)
+        b.primary = primary
         for ev in ("<Button-1>", "<Return>", "<space>"):
             b.bind(ev, lambda e: command())
-        b.bind("<Enter>", lambda e: b.config(bg=hover))
-        b.bind("<Leave>", lambda e: b.config(bg=bg))
+        b.bind("<Enter>", lambda e: b.config(bg=self.button_colors(b.primary)[2]))
+        b.bind("<Leave>", lambda e: b.config(bg=self.button_colors(b.primary)[0]))
+        self.style_button(b)
         return b
+
+    def style_button(self, b):
+        fill, fg, _ = self.button_colors(b.primary)
+        b.config(bg=fill, fg=fg, highlightbackground=fill, highlightcolor=TEXT)
+
+    # ----- themes -----
+
+    def set_theme(self, name):
+        self.theme = name
+        apply_theme(name)
+        save_config(theme=name)
+        self.restyle()
+        self.layout()
+
+    def next_theme(self):
+        names = list(THEMES)
+        self.set_theme(names[(names.index(self.theme) + 1) % len(names)] if self.theme in names else "nebula")
+
+    def restyle(self):
+        """Recolor the Tk widgets; the canvas art is redrawn by layout()."""
+        self.root.configure(bg=BG)
+        self.cv.configure(bg=BG)
+        for w in (self.log, self.notes):
+            w.config(bg=PANEL, fg=TEXT, insertbackground=ACC)
+        self.cmd.config(bg=PANEL, fg=MUTED if self.ph else TEXT, insertbackground=ACC)
+        self.search.config(bg=FIELD, fg=TEXT, insertbackground=ACC)
+        for w in (self.setup, self.setup_row, self.key_error, self.get_key):
+            w.config(bg=PANEL)
+        self.setup_title.config(bg=PANEL, fg=ACC_HI)
+        self.setup_text.config(bg=PANEL, fg=TEXT2)
+        self.get_key.config(fg=TEXT2)
+        self.key_entry.config(bg=FIELD, fg=TEXT, insertbackground=ACC, highlightbackground=LINE_HI, highlightcolor=ACC)
+        for b in (self.connect_btn, self.cancel_btn):
+            self.style_button(b)
+        self.icons = [ImageTk.PhotoImage(make_icon(n)) for n in (64, 32, 16)]
+        self.root.iconphoto(True, *self.icons)
+        dark_title_bar(self.root)
+
+    def remind(self, message):
+        """Called from a timer thread when a reminder is due."""
+        def show():
+            self.write("nebula", f"Reminder, sir: {message}")
+            self.root.deiconify()
+            self.root.lift()
+            self.root.attributes("-topmost", True)
+            self.root.after(800, lambda: self.root.attributes("-topmost", False))
+            self.root.bell()
+        self.root.after(0, show)
+        if self.voice_on.get():
+            try:
+                speak(f"Reminder, sir: {message}")
+            except Exception:
+                pass
 
     # ----- layout -----
 
@@ -679,14 +966,14 @@ class App:
             x = 34 + 1852 * (d - 1) / (days - 1)
             today = d == now.tm_mday
             if today:
-                p.rect(x - 22, 6, x + 22, 38, outline=BLUE, width=2, lit=True)
-                p.line([(x - 22, 42), (x + 22, 42)], BLUE, 3, lit=True)
-            self.t(x, 22, f"{d:02d}", TEXT if today else BLUE, 22, HUD_COND, "center")
+                p.rect(x - 22, 6, x + 22, 38, outline=ACC, width=2, lit=True)
+                p.line([(x - 22, 42), (x + 22, 42)], ACC, 3, lit=True)
+            self.t(x, 22, f"{d:02d}", TEXT if today else ACC, 22, HUD_COND, "center")
 
         # ---- left column ----
         # date ring
-        p.ring(120, 150, 82, 8, BLUE)
-        p.ticks(120, 150, 64, 70, 60, BLUE_DIM, major=5)
+        p.ring(120, 150, 82, 8, ACC)
+        p.ticks(120, 150, 64, 70, 60, ACC_DIM, major=5)
         p.ring(120, 150, 92, 1, LINE_HI, lit=False)
         self.t(120, 112, time.strftime("%B", now).upper(), TEXT2, 18, HUD_SEMI, "center")
         self.t(120, 162, f"{now.tm_mday:02d}", TEXT, 64, HUD_COND, "center")
@@ -696,17 +983,17 @@ class App:
 
         # drives
         p.frame(20, 250, 322, 370)
-        self.t(36, 266, "STORAGE", BLUE_HI, 12, HUD_SEMI)
+        self.t(36, 266, "STORAGE", ACC_HI, 12, HUD_SEMI)
         self.drives = []
         parts = [x for x in psutil.disk_partitions(all=False) if "cdrom" not in x.opts][:2]
         for i, part in enumerate(parts):
             y = 302 + i * 44
             name = part.device.rstrip("\\")[:2] if os.name == "nt" else part.mountpoint[:6]
-            self.t(36, y, name, BLUE, 26, HUD_COND)
+            self.t(36, y, name, ACC, 26, HUD_COND)
             total = self.t(96, y - 10, "", TEXT2, 12)
             free = self.t(96, y + 10, "", TEXT, 12)
             p.rect(206, y - 3, 306, y + 3, fill=LINE)
-            bar = cv.create_rectangle(0, 0, 0, 0, fill=BLUE, outline="", tags="hud")
+            bar = cv.create_rectangle(0, 0, 0, 0, fill=ACC, outline="", tags="hud")
             self.drives.append((part.mountpoint, total, free, bar, (206, y - 3, 306, y + 3)))
 
         # energy ring (filled live) with uptime and processes
@@ -721,63 +1008,64 @@ class App:
             self.t(184, 442 + i * 52, "", TEXT, 20, HUD_COND, key=key)
 
         # network ring
-        p.ring(150, 590, 66, 6, BLUE)
-        p.ticks(150, 590, 74, 80, 48, BLUE_DIM, major=4)
-        p.ring(150, 590, 52, 1, BLUE_DIM, lit=False)
+        p.ring(150, 590, 66, 6, ACC)
+        p.ticks(150, 590, 74, 80, 48, ACC_DIM, major=4)
+        p.ring(150, 590, 52, 1, ACC_DIM, lit=False)
         for i, (label, key) in enumerate((("UP", "up"), ("DOWN", "down"))):
             self.t(150, 562 + i * 30, label, TEXT2, 11, HUD_SEMI, "center")
             self.t(150, 578 + i * 30, "", TEXT, 16, HUD_COND, "center", key=key)
-        self.t(36, 590, "NET", BLUE, 14, HUD_SEMI, "center", angle=90)
-        self.t(36, 684, "IP", BLUE, 16, HUD_SEMI)
+        self.t(36, 590, "NET", ACC, 14, HUD_SEMI, "center", angle=90)
+        self.t(36, 684, "IP", ACC, 16, HUD_SEMI)
         self.t(64, 684, self.ip, TEXT, 18, HUD_COND)
 
         # power actions
         for i, (glyph, label, fn) in enumerate((("", "LOCK", self.lock), ("", "RESTART", self.restart),
                                                 ("", "SHUT DOWN", self.shutdown))):
             y = 724 + i * 30
-            p.ring(44, y, 11, 1.5, BLUE)
-            icon = self.t(44, y, glyph, BLUE_HI, 11, ICONS, "center")
+            p.ring(44, y, 11, 1.5, ACC)
+            icon = self.t(44, y, glyph, ACC_HI, 11, ICONS, "center")
             label_item = self.t(66, y, label, TEXT2, 14, HUD_SEMI)
             self.clickable(label_item, fn)
             self.cv.tag_bind(icon, "<Button-1>", lambda e, f=fn: f())
 
         # search box
         p.frame(20, 818, 322, 884, cut=10)
-        p.rect(20, 818, 322, 838, fill="#062844")
+        p.rect(20, 818, 322, 838, fill=LINE)
         self.t(171, 828, "SEARCH GOOGLE", TEXT, 13, HUD_SEMI, "center")
         p.rect(32, 848, 310, 876, fill=FIELD, outline=LINE_HI)
         self.place(self.search_item, 40, 862, w=262)
         self.search.config(font=(UI, -self.u(14)))
 
         # ---- centre ----
-        p.text(810, 104, "ORION", 92, BLUE, spacing=10, stripes=True)
-        p.line([(350, 104), (600, 104)], LINE_HI)
-        p.line([(1020, 104), (1290, 104)], LINE_HI)
-        self.t(810, 160, "OPERATIONAL RESPONSE & INTELLIGENCE NETWORK", TEXT2, 12, HUD_SEMI, "center")
+        p.text(810, 104, "NEBULA", 92, ACC, spacing=8, stripes=True)
+        p.line([(350, 104), (580, 104)], LINE_HI)
+        p.line([(1040, 104), (1290, 104)], LINE_HI)
+        self.t(810, 160, f"NEURAL EXECUTIVE BUTLER FOR UNIFIED LOCAL AUTOMATION  \u00b7  v{VERSION}", TEXT2, 12,
+               HUD_SEMI, "center")
 
         core_x, core_y, core_size = 810, 460, 460
-        p.ring(core_x, core_y, 262, 3, BLUE, 196, 344)
-        p.ticks(core_x, core_y, 268, 280, 74, BLUE_DIM, 196, 344, major=10, lit=True, alpha=210)
+        p.ring(core_x, core_y, 262, 3, ACC, 196, 344)
+        p.ticks(core_x, core_y, 268, 280, 74, ACC_DIM, 196, 344, major=10, lit=True, alpha=210)
         p.ring(core_x, core_y, 296, 1.5, LINE_HI, 150, 220, lit=False)
         p.ring(core_x, core_y, 296, 1.5, LINE_HI, 320, 390, lit=False)
-        p.ring(core_x, core_y, 252, 10, BLUE, 30, 70, alpha=200)
-        p.ring(core_x, core_y, 252, 10, BLUE, 110, 150, alpha=200)
+        p.ring(core_x, core_y, 252, 10, ACC, 30, 70, alpha=200)
+        p.ring(core_x, core_y, 252, 10, ACC, 110, 150, alpha=200)
         self.t(core_x - 172, core_y - 246, "", TEXT, 30, HUD_COND, "center", key="arc_time", angle=35)
 
         # left wedge: per-core CPU load
         wedge = [(420, 300), (536, 262), (556, 652), (440, 684)]
         p.df.polygon([p.p(*q) for q in wedge], fill=rgba(PANEL, 235))
         p.line(wedge + [wedge[0]], LINE_HI)
-        p.line([wedge[0], wedge[1]], BLUE, 2, lit=True)
-        p.line([wedge[2], wedge[3]], BLUE, 2, lit=True)
-        self.t(432, 480, "SYSTEM DIAGNOSTICS", BLUE_HI, 13, HUD_SEMI, "center", angle=87)
+        p.line([wedge[0], wedge[1]], ACC, 2, lit=True)
+        p.line([wedge[2], wedge[3]], ACC, 2, lit=True)
+        self.t(432, 480, "SYSTEM DIAGNOSTICS", ACC_HI, 13, HUD_SEMI, "center", angle=87)
         self.cores = []
         n = min(psutil.cpu_count() or 4, 16)
         bw = 74 / n
         for i in range(n):
             x0 = 458 + i * bw
-            p.rect(x0, 330, x0 + bw * 0.6, 620, fill="#06223a")
-            self.cores.append((cv.create_rectangle(0, 0, 0, 0, fill=BLUE, outline="", tags="hud"),
+            p.rect(x0, 330, x0 + bw * 0.6, 620, fill=FIELD)
+            self.cores.append((cv.create_rectangle(0, 0, 0, 0, fill=ACC, outline="", tags="hud"),
                                (x0, 330, x0 + bw * 0.6, 620)))
         self.t(496, 642, "CPU CORES", TEXT2, 10, HUD_SEMI, "center")
 
@@ -785,24 +1073,24 @@ class App:
         for i, (name, url) in enumerate(LINKS):
             y = 300 + i * 30
             p.line([(1052, y), (1090, y)], LINE_HI)
-            p.ring(1276, y, 6, 1.5, BLUE)
-            p.disc(1276, y, 3, BLUE_HI, lit=True)
+            p.ring(1276, y, 6, 1.5, ACC)
+            p.disc(1276, y, 3, ACC_HI, lit=True)
             self.clickable(self.t(1098, y, name, TEXT2, 15, HUD_SEMI), lambda u=url: webbrowser.open(u))
         p.line([(1090, 290), (1090, 640)], LINE_HI)
 
         # command bar
         bar = [(420, 742), (1184, 742), (1200, 758), (1200, 798), (436, 798), (420, 782)]
         p.df.polygon([p.p(*q) for q in bar], fill=rgba(PANEL))
-        p.line(bar + [bar[0]], BLUE, 1.5, lit=True)
+        p.line(bar + [bar[0]], ACC, 1.5, lit=True)
         self.place(self.cmd_item, 440, 770, w=520)
         self.cmd.config(font=(UI, -self.u(17)))
         for i, (label, fn, primary) in enumerate((("TALK", self.talk, True), ("SEND", self.send, False))):
             x1 = 1188 - i * 108
             x0 = x1 - 100
             if primary:
-                p.rect(x0, 752, x1, 788, fill=BLUE)
+                p.rect(x0, 752, x1, 788, fill=ACC)
             else:
-                p.rect(x0, 752, x1, 788, outline=BLUE, width=1.5, lit=True)
+                p.rect(x0, 752, x1, 788, outline=ACC, width=1.5, lit=True)
             item = self.t((x0 + x1) / 2, 770, label, BG if primary else TEXT, 15, HUD_SEMI, "center")
             self.cv.tag_bind(item, "<Button-1>", lambda e, f=fn: f())
 
@@ -810,23 +1098,23 @@ class App:
         for i, (label, key) in enumerate((("DOWNLOAD", "dl"), ("UPLOAD", "ul"))):
             y = 832 + i * 40
             p.line([(420, y + 10), (900, y + 10)], LINE_HI)
-            p.line([(700, y - 8), (700, y + 10)], BLUE, 1.5, lit=True)
+            p.line([(700, y - 8), (700, y + 10)], ACC, 1.5, lit=True)
             self.t(420, y, label, TEXT2, 12, HUD_SEMI)
             self.t(690, y, "", TEXT, 12, HUD, "e", key=key + "_rate")
             self.t(900, y, "", TEXT, 12, HUD, "e", key=key + "_total")
 
         # ---- right column ----
-        p.ring(1500, 150, 64, 6, BLUE)
-        p.ring(1500, 150, 74, 1.5, BLUE_DIM, 200, 340)
-        p.ticks(1500, 150, 50, 54, 36, BLUE_DIM)
-        p.line([(1424, 150), (1436, 150)], BLUE, 1.5, lit=True)
+        p.ring(1500, 150, 64, 6, ACC)
+        p.ring(1500, 150, 74, 1.5, ACC_DIM, 200, 340)
+        p.ticks(1500, 150, 50, 54, 36, ACC_DIM)
+        p.line([(1424, 150), (1436, 150)], ACC, 1.5, lit=True)
         self.t(1500, 152, "", TEXT, 40, HUD_COND, "center", key="temp")
         self.t(1418, 126, "", TEXT, 18, HUD_SEMI, "e", key="city")
         self.t(1418, 150, "", TEXT2, 13, HUD, "e", key="sky")
         self.t(1418, 172, "WEATHER", MUTED, 11, HUD_SEMI, "e")
 
         p.frame(1620, 84, 1900, 210, cut=12)
-        self.t(1760, 102, "SYSTEM", BLUE_HI, 13, HUD_SEMI, "center")
+        self.t(1760, 102, "SYSTEM", ACC_HI, 13, HUD_SEMI, "center")
         p.line([(1640, 116), (1880, 116)], LINE_HI)
         for i, (label, key) in enumerate((("CPU", "s_cpu"), ("MEMORY", "s_ram"), ("SWAP", "s_swap"))):
             y = 138 + i * 24
@@ -837,12 +1125,13 @@ class App:
         p.frame(1320, 236, 1900, 622)
         p.line([(1340, 272), (1880, 272)], LINE_HI)
         for key, label, x in (("tab_comms", "COMMS", 1340), ("tab_notes", "NOTES", 1420)):
-            item = self.t(x, 254, label, BLUE_HI if self.tab == key[4:] else TEXT2, 13, HUD_SEMI, key=key)
+            item = self.t(x, 254, label, ACC_HI if self.tab == key[4:] else TEXT2, 13, HUD_SEMI, key=key)
             self.cv.tag_bind(item, "<Button-1>", lambda e, k=key[4:]: self.show_tab(k))
             self.cv.tag_bind(item, "<Enter>", lambda e: self.cv.config(cursor="hand2"))
             self.cv.tag_bind(item, "<Leave>", lambda e: self.cv.config(cursor=""))
         self.clickable(self.t(1872, 254, "API KEY", TEXT2, 12, HUD_SEMI, "e", key="key"), lambda: self.show_setup())
         self.clickable(self.t(1780, 254, "", TEXT2, 12, HUD_SEMI, "e", key="voice"), self.toggle_voice)
+        self.clickable(self.t(1686, 254, f"THEME: {self.theme.upper()}", TEXT2, 12, HUD_SEMI, "e"), self.next_theme)
         for item in (self.log_item, self.notes_item):
             self.place(item, 1340, 284, w=540, h=326)
         self.place(self.setup_item, 1344, 300, w=520)
@@ -850,7 +1139,7 @@ class App:
 
         # news
         p.frame(1320, 640, 1900, 884)
-        self.t(1340, 658, "NEWS", BLUE_HI, 13, HUD_SEMI)
+        self.t(1340, 658, "NEWS", ACC_HI, 13, HUD_SEMI)
         self.t(1880, 658, "GOOGLE NEWS", MUTED, 11, HUD_SEMI, "e")
         p.line([(1340, 674), (1880, 674)], LINE_HI)
         self.ids["news"] = []
@@ -863,19 +1152,19 @@ class App:
         # bottom dock
         for i, (glyph, name, target) in enumerate(DOCK):
             x = 70 + 1780 * i / (len(DOCK) - 1)
-            p.ring(x, 970, 56, 5, BLUE)
-            p.ring(x, 970, 44, 1.5, BLUE_DIM)
-            p.ticks(x, 970, 62, 66, 24, BLUE_DIM, 200, 340)
-            icon = self.t(x, 970, glyph, BLUE_HI, 34, ICONS, "center")
+            p.ring(x, 970, 56, 5, ACC)
+            p.ring(x, 970, 44, 1.5, ACC_DIM)
+            p.ticks(x, 970, 62, 66, 24, ACC_DIM, 200, 340)
+            icon = self.t(x, 970, glyph, ACC_HI, 34, ICONS, "center")
             label = self.t(x, 1046, name.upper(), MUTED, 11, HUD_SEMI, "center")
             hit = cv.create_oval(self.X(x - 56), self.Y(914), self.X(x + 56), self.Y(1026), outline="", fill="",
                                  tags="hud")
             for item in (hit, icon):
                 self.cv.tag_bind(item, "<Button-1>", lambda e, t=target: self.launch(t))
                 self.cv.tag_bind(item, "<Enter>", lambda e, a=icon, b=label: (
-                    self.cv.itemconfig(a, fill=TEXT), self.cv.itemconfig(b, fill=BLUE_HI), self.cv.config(cursor="hand2")))
+                    self.cv.itemconfig(a, fill=TEXT), self.cv.itemconfig(b, fill=ACC_HI), self.cv.config(cursor="hand2")))
                 self.cv.tag_bind(item, "<Leave>", lambda e, a=icon, b=label: (
-                    self.cv.itemconfig(a, fill=BLUE_HI), self.cv.itemconfig(b, fill=MUTED), self.cv.config(cursor="")))
+                    self.cv.itemconfig(a, fill=ACC_HI), self.cv.itemconfig(b, fill=MUTED), self.cv.config(cursor="")))
 
         # paint the background, then the core on top of its patch of it
         self.bg = p.render((self.X(core_x), self.Y(core_y)))
@@ -886,6 +1175,7 @@ class App:
         x0, y0 = round(self.X(core_x) - size / 2), round(self.Y(core_y) - size / 2)
         self.core.build(size, self.bg.crop((x0, y0, x0 + size, y0 + size)), self.U)
         self.core.place(x0 + size / 2, y0 + size / 2)
+        cv.tag_raise(self.ids["arc_time"])  # the slanted clock overlaps the core's square
         self.refresh()
         self.refresh_news()
 
@@ -893,7 +1183,7 @@ class App:
         f = lambda n, fam=UI: (fam, -self.u(n))
         self.log.config(font=f(15))
         self.notes.config(font=f(15))
-        self.log.tag_config("orion_name", foreground=BLUE, font=f(13, HUD_SEMI), spacing1=self.u(14))
+        self.log.tag_config("nebula_name", foreground=ACC, font=f(13, HUD_SEMI), spacing1=self.u(14))
         self.log.tag_config("you_name", foreground=TEXT2, font=f(13, HUD_SEMI), spacing1=self.u(14))
         self.log.tag_config("text", spacing1=self.u(3), spacing2=self.u(2))
         self.log.tag_config("you_text", foreground=TEXT2, spacing1=self.u(3), spacing2=self.u(2))
@@ -914,7 +1204,7 @@ class App:
 
         def draw(d, c, k):
             if pct > 0:
-                d.arc(box(c, rr * k), -90, -90 + 360 * min(pct, 100) / 100, fill=rgba(BLUE), width=max(1, round(width * self.U * k)))
+                d.arc(box(c, rr * k), -90, -90 + 360 * min(pct, 100) / 100, fill=rgba(ACC), width=max(1, round(width * self.U * k)))
         frame = self.bg.crop((x0, y0, x0 + size, y0 + size))
         frame.alpha_composite(layer(size, draw, blur=max(2, round(5 * self.U))))
         photo = ImageTk.PhotoImage(frame.convert("RGB"))
@@ -1044,11 +1334,11 @@ class App:
             self.write("error", f"Couldn't lock: {e}")
 
     def restart(self):
-        if messagebox.askyesno("ORION", "Restart the computer now?", parent=self.root):
+        if messagebox.askyesno("NEBULA", "Restart the computer now?", parent=self.root):
             subprocess.run(["shutdown", "/r", "/t", "0"])
 
     def shutdown(self):
-        if messagebox.askyesno("ORION", "Shut down the computer now?", parent=self.root):
+        if messagebox.askyesno("NEBULA", "Shut down the computer now?", parent=self.root):
             subprocess.run(["shutdown", "/s", "/t", "0"])
 
     def save_notes_soon(self):
@@ -1072,7 +1362,7 @@ class App:
         self.cv.itemconfig(self.notes_item, state="normal" if tab == "notes" else "hidden")
         for key in ("comms", "notes"):
             if "tab_" + key in self.ids:  # drawn once the first layout has run
-                self.cv.itemconfig(self.ids["tab_" + key], fill=BLUE_HI if key == tab else TEXT2)
+                self.cv.itemconfig(self.ids["tab_" + key], fill=ACC_HI if key == tab else TEXT2)
         (self.notes if tab == "notes" else self.cmd).focus()
 
     # ----- setup -----
@@ -1095,7 +1385,7 @@ class App:
         self.show_tab("comms")
         if not self.greeted:
             self.greeted = True
-            self.run(lambda: "ORION online. All systems nominal. How may I help you, sir?")
+            self.run(lambda: f"NEBULA version {VERSION} online. All systems nominal. How may I help you, sir?")
 
     def start(self):
         key = load_key()
@@ -1135,30 +1425,32 @@ class App:
     # ----- chat -----
 
     def placeholder_on(self):
-        return self.cmd.cget("fg") == MUTED
+        return self.ph
 
     def show_placeholder(self):
         if not self.cmd.get():
             self.cmd.insert(0, self.PLACEHOLDER)
             self.cmd.config(fg=MUTED)
             self.cmd.icursor(0)
+            self.ph = True
 
     def clear_placeholder(self, e):
-        if self.placeholder_on() and e.char and e.char.isprintable():  # first real keystroke
+        if self.ph and e.char and e.char.isprintable():  # first real keystroke
             self.cmd.delete(0, "end")
             self.cmd.config(fg=TEXT)
+            self.ph = False
 
     def toggle_voice(self):
         self.voice_on.set(not self.voice_on.get())
         self.refresh()
 
     def write(self, kind, text):
-        """kind: orion, you, info or error. Safe to call from any thread."""
+        """kind: nebula, you, info or error. Safe to call from any thread."""
         def do():
             self.log.config(state="normal")
-            if kind in ("orion", "you"):
-                self.log.insert("end", "ORION\n" if kind == "orion" else "YOU\n", kind + "_name")
-                self.log.insert("end", text + "\n", "text" if kind == "orion" else "you_text")
+            if kind in ("nebula", "you"):
+                self.log.insert("end", "NEBULA\n" if kind == "nebula" else "YOU\n", kind + "_name")
+                self.log.insert("end", text + "\n", "text" if kind == "nebula" else "you_text")
             else:
                 self.log.insert("end", ("› " if kind == "info" else "") + text + "\n", kind)
             self.log.config(state="disabled")
@@ -1180,7 +1472,7 @@ class App:
         if self.tab != "comms":
             self.show_tab("comms")
         self.write("you", text)
-        if text.lower() in ("exit", "quit", "goodbye", "goodbye orion"):
+        if text.lower() in ("exit", "quit", "goodbye", "goodbye nebula"):
             self.run(lambda: "Goodbye, sir.", then=self.root.destroy)
         else:
             self.run(lambda: ask(text, log=lambda s: self.write("info", s)))
@@ -1220,7 +1512,7 @@ class App:
                 reply = "I can't reach my servers, sir. Please check the internet connection."
             except anthropic.APIStatusError as e:
                 reply = f"The service returned an error, sir: {e.message}"
-            self.write("orion", reply)
+            self.write("nebula", reply)
             if self.voice_on.get():
                 self.set_status("Speaking")
                 try:
