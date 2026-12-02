@@ -14,9 +14,9 @@ That's it. You don't need to install Python or type any commands.
 
 NEBULA opens full screen. Press **F11** for true full screen and **Esc** to leave it.
 
-- **Top:** this month's days with today lit, and the NEBULA wordmark.
+- **Top:** this month's days with today lit, a slideshow of your Pictures folder with music controls (previous, play/pause, next, mute, volume), the NEBULA wordmark and the NEBULA SYSTEMS badge.
 - **Left:** a date ring with the clock, your drives, an energy ring with uptime and processes, a network ring with your IP, Lock / Restart / Shut down (Restart and Shut down ask first), and a Google search box.
-- **Centre:** NEBULA's core, which spins faster while it listens, thinks and speaks. Beside it are live per-core CPU bars and a list of quick links.
+- **Centre:** NEBULA's core, which spins faster while it listens, thinks and speaks, with three fan panels around it: SYSTEM DIAGNOSTICS (a bar for each CPU core), MEMORY STATUS (memory, swap and CPU) and DISK STATUS (how full each drive is). To its right is a list of quick links.
 - **Right:** a weather ring, a CPU / memory / swap box, the conversation with a **NOTES** tab (saved automatically), and the top Google News headlines.
 - **Bottom:** the command bar, download and upload totals, and a dock of big round app buttons.
 

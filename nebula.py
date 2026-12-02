@@ -9,6 +9,7 @@ import io
 import json
 import math
 import os
+import random
 import re
 import socket
 import subprocess
@@ -27,7 +28,7 @@ import anthropic
 import pyautogui
 from anthropic import beta_tool
 import psutil
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageTk
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk
 
 VOICE = "en-GB-RyanNeural"  # calm British male voice from Microsoft Edge TTS
 VERSION = "0.5"
@@ -567,6 +568,18 @@ def size_gb(b):
     return f"{b / 2**30:.0f} GB" if b < 2**40 else f"{b / 2**40:.1f} TB"
 
 
+def polar(cx, cy, r, a):
+    """Point at radius r and angle a (degrees, clockwise from 3 o'clock, like PIL)."""
+    return cx + math.cos(math.radians(a)) * r, cy + math.sin(math.radians(a)) * r
+
+
+def radial_bar(cx, cy, r0, length, a, width_deg):
+    """Corners of a bar pointing away from (cx, cy), in design units."""
+    a0, a1 = a - width_deg / 2, a + width_deg / 2
+    return [*polar(cx, cy, r0, a0), *polar(cx, cy, r0 + length, a0), *polar(cx, cy, r0 + length, a1),
+            *polar(cx, cy, r0, a1)]
+
+
 class Painter:
     """Draws the static HUD art in design units onto two anti-aliased layers: flat and glowing."""
     K = 2
@@ -611,6 +624,21 @@ class Painter:
             self.line([(cx + math.cos(a) * inner, cy + math.sin(a) * inner),
                        (cx + math.cos(a) * r2, cy + math.sin(a) * r2)], color, width * (2 if major and i % major == 0 else 1),
                       lit, alpha)
+
+    def sector(self, cx, cy, r0, r1, a0, a1):
+        """Fan-shaped panel between two radii and two angles, with glowing edges."""
+        steps = 24
+        outer = [polar(cx, cy, r1, a0 + (a1 - a0) * i / steps) for i in range(steps + 1)]
+        inner = [polar(cx, cy, r0, a1 - (a1 - a0) * i / steps) for i in range(steps + 1)]
+        self.df.polygon([self.p(*q) for q in outer + inner], fill=rgba(PANEL, 235))
+        self.line(outer + inner + [outer[0]], LINE_HI)
+        self.line(outer, ACC, 2, lit=True)
+        self.line([inner[-1], outer[0]], ACC, 2, lit=True)
+        self.line([outer[-1], inner[0]], ACC, 2, lit=True)
+
+    def radial(self, cx, cy, r0, r1, a, width_deg, color):
+        pts = radial_bar(cx, cy, r0, r1 - r0, a, width_deg)
+        self.df.polygon([self.p(pts[i], pts[i + 1]) for i in range(0, 8, 2)], fill=rgba(color))
 
     def frame(self, x0, y0, x1, y1, cut=16):
         """Panel: dark fill, steel outline with a cut corner, glowing corner brackets."""
@@ -777,7 +805,9 @@ class App:
         root.after(100, self.start)
         root.after(200, self.core.tick)
         root.after(1000, self.update_stats)
-        for fn in (self.fetch_weather, self.fetch_news):
+        self.pictures, self.pic_i = [], 0
+        root.after(8000, self.next_picture)
+        for fn in (self.fetch_weather, self.fetch_news, self.find_pictures):
             threading.Thread(target=fn, daemon=True).start()
 
     # ----- design grid -----
@@ -1037,46 +1067,79 @@ class App:
         self.search.config(font=(UI, -self.u(14)))
 
         # ---- centre ----
-        p.text(810, 104, "NEBULA", 92, ACC, spacing=8, stripes=True)
-        p.line([(350, 104), (580, 104)], LINE_HI)
-        p.line([(1040, 104), (1290, 104)], LINE_HI)
-        self.t(810, 160, f"NEURAL EXECUTIVE BUTLER FOR UNIFIED LOCAL AUTOMATION  \u00b7  v{VERSION}", TEXT2, 12,
+        # pictures slideshow (from your Pictures folder) with media keys under it
+        p.frame(340, 52, 556, 178, cut=10)
+        self.pic_box = (346, 58, 550, 172)
+        self.ids["pic"] = cv.create_image(self.X(346), self.Y(58), anchor="nw", tags="hud")
+        self.t(448, 115, "NO PICTURES FOUND", MUTED, 11, HUD_SEMI, "center", key="pic_empty")
+        self.cv.tag_bind(self.ids["pic"], "<Button-1>", lambda e: self.open_picture())
+        for i, (glyph, key, family) in enumerate((("\uE892", "prevtrack", ICONS), ("\uE768", "playpause", ICONS),
+                                                  ("\uE893", "nexttrack", ICONS), ("\uE74F", "volumemute", ICONS),
+                                                  ("VOL\u2212", "volumedown", HUD_SEMI), ("VOL+", "volumeup", HUD_SEMI))):
+            item = self.t(356 + i * 30 + (8 if i > 3 else 0) + (14 if i > 4 else 0), 200, glyph, ACC_HI,
+                          14 if family == ICONS else 11, family, "center")
+            self.clickable(item, lambda k=key: pyautogui.press(k), color=ACC_HI, hover=TEXT)
+
+        p.text(810, 96, "NEBULA", 92, ACC, spacing=8, stripes=True)
+        p.line([(566, 96), (612, 96)], LINE_HI)
+        p.line([(1008, 96), (1290, 96)], LINE_HI)
+        self.t(810, 146, f"NEURAL EXECUTIVE BUTLER FOR UNIFIED LOCAL AUTOMATION  \u00b7  v{VERSION}", TEXT2, 12,
                HUD_SEMI, "center")
 
-        core_x, core_y, core_size = 810, 460, 460
+        core_x, core_y, core_size = 810, 470, 460
         p.ring(core_x, core_y, 262, 3, ACC, 196, 344)
         p.ticks(core_x, core_y, 268, 280, 74, ACC_DIM, 196, 344, major=10, lit=True, alpha=210)
         p.ring(core_x, core_y, 296, 1.5, LINE_HI, 150, 220, lit=False)
         p.ring(core_x, core_y, 296, 1.5, LINE_HI, 320, 390, lit=False)
         p.ring(core_x, core_y, 252, 10, ACC, 30, 70, alpha=200)
         p.ring(core_x, core_y, 252, 10, ACC, 110, 150, alpha=200)
-        self.t(core_x - 172, core_y - 246, "", TEXT, 30, HUD_COND, "center", key="arc_time", angle=35)
+        tx, ty = polar(core_x, core_y, 306, 255)
+        self.t(tx, ty, "", TEXT, 30, HUD_COND, "center", key="arc_time", angle=15)
 
-        # left wedge: per-core CPU load
-        wedge = [(420, 300), (536, 262), (556, 652), (440, 684)]
-        p.df.polygon([p.p(*q) for q in wedge], fill=rgba(PANEL, 235))
-        p.line(wedge + [wedge[0]], LINE_HI)
-        p.line([wedge[0], wedge[1]], ACC, 2, lit=True)
-        p.line([wedge[2], wedge[3]], ACC, 2, lit=True)
-        self.t(432, 480, "SYSTEM DIAGNOSTICS", ACC_HI, 13, HUD_SEMI, "center", angle=87)
-        self.cores = []
-        n = min(psutil.cpu_count() or 4, 16)
-        bw = 74 / n
+        # the "bow tie": three fan panels radiating from the core
+        self.cores, self.bands = [], []
+        p.sector(core_x, core_y, 300, 392, 190, 225)  # upper left: one radial bar per CPU core
+        lx, ly = polar(core_x, core_y, 410, 207.5)
+        self.t(lx, ly, "SYSTEM DIAGNOSTICS", ACC_HI, 13, HUD_SEMI, "center", angle=62.5)
+        n = min(psutil.cpu_count() or 4, 24)
+        step = 33 / n
         for i in range(n):
-            x0 = 458 + i * bw
-            p.rect(x0, 330, x0 + bw * 0.6, 620, fill=FIELD)
-            self.cores.append((cv.create_rectangle(0, 0, 0, 0, fill=ACC, outline="", tags="hud"),
-                               (x0, 330, x0 + bw * 0.6, 620)))
-        self.t(496, 642, "CPU CORES", TEXT2, 10, HUD_SEMI, "center")
+            a = 191 + step * (i + 0.5)
+            p.radial(core_x, core_y, 306, 386, a, step * 0.55, FIELD)
+            self.cores.append((cv.create_polygon(0, 0, 0, 0, fill=ACC, outline="", tags="hud"),
+                               (core_x, core_y, 306, 80, a, step * 0.55)))
 
-        # right: quick links with leader lines from the core
+        def bands(a0, a1, rows, legend_x, legend_anchor):
+            for j, (label, key) in enumerate(rows):
+                r = 316 + j * 22
+                p.ring(core_x, core_y, r, 14, FIELD, a0, a1, lit=False)
+                arc = cv.create_arc(self.X(core_x - r), self.Y(core_y - r), self.X(core_x + r), self.Y(core_y + r),
+                                    start=-a0, extent=0, style="arc", outline=ACC, width=self.u(14), tags="hud")
+                self.bands.append((arc, a0, a1 - a0, key))
+                y = 590 + j * 36
+                self.t(legend_x, y - 8, label, TEXT2, 11, HUD_SEMI, legend_anchor)
+                self.t(legend_x, y + 9, "", TEXT, 15, HUD_COND, legend_anchor, key="band_" + key)
+
+        p.sector(core_x, core_y, 300, 372, 140, 172)  # lower left: memory
+        lx, ly = polar(core_x, core_y, 388, 156)
+        self.t(lx, ly, "MEMORY STATUS", ACC_HI, 13, HUD_SEMI, "center", angle=-66)
+        bands(140, 172, (("MEMORY", "mem"), ("SWAP", "swap"), ("CPU", "cpu")), 336, "w")
+
+        p.sector(core_x, core_y, 300, 372, 8, 40)  # lower right: drives
+        lx, ly = polar(core_x, core_y, 388, 24)
+        self.t(lx, ly, "DISK STATUS", ACC_HI, 13, HUD_SEMI, "center", angle=66)
+        drive_rows = [(m.device.rstrip("\\")[:2] if os.name == "nt" else m.mountpoint[:8], "drive:" + m.mountpoint)
+                      for m in psutil.disk_partitions(all=False) if "cdrom" not in m.opts][:3]
+        bands(8, 40, drive_rows, 1196, "w")
+
+        # right of the core: quick links with leader lines
         for i, (name, url) in enumerate(LINKS):
-            y = 300 + i * 30
+            y = 228 + i * 24
             p.line([(1052, y), (1090, y)], LINE_HI)
             p.ring(1276, y, 6, 1.5, ACC)
             p.disc(1276, y, 3, ACC_HI, lit=True)
-            self.clickable(self.t(1098, y, name, TEXT2, 15, HUD_SEMI), lambda u=url: webbrowser.open(u))
-        p.line([(1090, 290), (1090, 640)], LINE_HI)
+            self.clickable(self.t(1098, y, name, TEXT2, 14, HUD_SEMI), lambda u=url: webbrowser.open(u))
+        p.line([(1090, 220), (1090, 500)], LINE_HI)
 
         # command bar
         bar = [(420, 742), (1184, 742), (1200, 758), (1200, 798), (436, 798), (420, 782)]
@@ -1113,11 +1176,13 @@ class App:
         self.t(1418, 150, "", TEXT2, 13, HUD, "e", key="sky")
         self.t(1418, 172, "WEATHER", MUTED, 11, HUD_SEMI, "e")
 
-        p.frame(1620, 84, 1900, 210, cut=12)
-        self.t(1760, 102, "SYSTEM", ACC_HI, 13, HUD_SEMI, "center")
-        p.line([(1640, 116), (1880, 116)], LINE_HI)
+        self.t(1890, 66, "NEBULA  SYSTEMS", ACC, 20, HUD_COND, "e")
+        p.line([(1620, 80), (1900, 80)], ACC, 1.5, lit=True)
+        p.frame(1620, 92, 1900, 214, cut=12)
+        self.t(1760, 108, "SYSTEM", ACC_HI, 13, HUD_SEMI, "center")
+        p.line([(1640, 122), (1880, 122)], LINE_HI)
         for i, (label, key) in enumerate((("CPU", "s_cpu"), ("MEMORY", "s_ram"), ("SWAP", "s_swap"))):
-            y = 138 + i * 24
+            y = 144 + i * 24
             self.t(1640, y, label, TEXT2, 12, HUD_SEMI)
             self.t(1880, y, "", TEXT, 13, HUD, "e", key=key)
 
@@ -1153,8 +1218,18 @@ class App:
         for i, (glyph, name, target) in enumerate(DOCK):
             x = 70 + 1780 * i / (len(DOCK) - 1)
             p.ring(x, 970, 56, 5, ACC)
-            p.ring(x, 970, 44, 1.5, ACC_DIM)
-            p.ticks(x, 970, 62, 66, 24, ACC_DIM, 200, 340)
+            style = i % 3
+            if style == 0:  # inner ring with three bright segments
+                p.ring(x, 970, 44, 1.5, ACC_DIM)
+                for a in (0, 120, 240):
+                    p.ring(x, 970, 49, 4, ACC, a + 10, a + 70)
+            elif style == 1:  # gear teeth all round
+                p.ticks(x, 970, 60, 68, 30, ACC, width=3, lit=True)
+                p.ring(x, 970, 42, 1.5, ACC_DIM)
+            else:  # double ring with an outer arc
+                p.ring(x, 970, 46, 3, ACC_DIM)
+                p.ticks(x, 970, 62, 66, 24, ACC_DIM, 200, 340)
+                p.ring(x, 970, 66, 2, ACC, 20, 160)
             icon = self.t(x, 970, glyph, ACC_HI, 34, ICONS, "center")
             label = self.t(x, 1046, name.upper(), MUTED, 11, HUD_SEMI, "center")
             hit = cv.create_oval(self.X(x - 56), self.Y(914), self.X(x + 56), self.Y(1026), outline="", fill="",
@@ -1178,6 +1253,7 @@ class App:
         cv.tag_raise(self.ids["arc_time"])  # the slanted clock overlaps the core's square
         self.refresh()
         self.refresh_news()
+        self.show_picture()
 
     def style_text(self):
         f = lambda n, fam=UI: (fam, -self.u(n))
@@ -1244,6 +1320,47 @@ class App:
                 pass
             time.sleep(1800)
 
+    def find_pictures(self):
+        found = []
+        for base in (os.path.expanduser("~/Pictures"), os.path.expanduser("~/OneDrive/Pictures")):
+            for root, dirs, files in os.walk(base):
+                if root[len(base):].count(os.sep) >= 2:
+                    dirs[:] = []  # don't dig deeper than two folders
+                found += [os.path.join(root, f) for f in files if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
+                if len(found) > 500:
+                    break
+        random.shuffle(found)
+        self.pictures = found
+        self.root.after(0, self.show_picture)
+
+    def next_picture(self):
+        self.pic_i += 1
+        self.show_picture()
+        self.root.after(8000, self.next_picture)
+
+    def show_picture(self):
+        if "pic" not in self.ids or not self.pictures:
+            return
+        x0, y0, x1, y1 = self.pic_box
+        w, h = self.u(x1 - x0), self.u(y1 - y0)
+        for _ in range(5):  # skip files that won't open
+            path = self.pictures[self.pic_i % len(self.pictures)]
+            try:
+                im = Image.open(path)
+                im.draft("RGB", (w * 2, h * 2))  # fast JPEG downscale while decoding
+                self.pic_photo = ImageTk.PhotoImage(ImageOps.fit(im.convert("RGB"), (w, h)))
+                break
+            except Exception:
+                self.pic_i += 1
+        else:
+            return
+        self.cv.itemconfig(self.ids["pic"], image=self.pic_photo)
+        self.cv.itemconfig(self.ids["pic_empty"], state="hidden")
+
+    def open_picture(self):
+        if self.pictures:
+            self.launch(self.pictures[self.pic_i % len(self.pictures)])
+
     def refresh_news(self):
         for i, item in enumerate(self.ids.get("news", [])):
             title = self.news[i][0] if i < len(self.news) else ""
@@ -1276,8 +1393,21 @@ class App:
         set_text("s_cpu", f"{cpu:.0f}%")
         set_text("s_ram", f"{mem.percent:.0f}%")
         set_text("s_swap", f"{swap.percent:.0f}%")
-        for (item, (x0, y0, x1, y1)), pct in zip(self.cores, psutil.cpu_percent(percpu=True)):
-            cv.coords(item, self.X(x0), self.Y(y1 - (y1 - y0) * pct / 100), self.X(x1), self.Y(y1))
+        for (item, (cx, cy, r0, length, a, w)), pct in zip(self.cores, psutil.cpu_percent(percpu=True)):
+            pts = radial_bar(cx, cy, r0, max(1, length * pct / 100), a, w)
+            cv.coords(item, *[self.X(v) if i % 2 == 0 else self.Y(v) for i, v in enumerate(pts)])
+        for arc, a0, span, key in self.bands:
+            if key.startswith("drive:"):
+                try:
+                    du = psutil.disk_usage(key[6:])
+                except OSError:
+                    continue
+                pct, label = du.percent, f"{du.percent:.0f}% USED"
+            else:
+                pct = {"mem": mem.percent, "swap": swap.percent, "cpu": cpu}[key]
+                label = f"{pct:.0f}%"
+            cv.itemconfig(arc, start=-(a0 + span * pct / 100), extent=max(0.1, span * pct / 100))
+            set_text("band_" + key, label)
 
         for mount, total, free, bar, (x0, y0, x1, y1) in self.drives:
             try:
