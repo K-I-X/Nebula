@@ -11,11 +11,13 @@ import tempfile
 import threading
 import tkinter as tk
 import webbrowser
+from tkinter import font as tkfont
 
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import anthropic
 import pyautogui
 from anthropic import beta_tool
+from PIL import Image, ImageDraw, ImageTk
 
 VOICE = "en-GB-RyanNeural"  # calm British male voice from Microsoft Edge TTS
 MODEL = "claude-opus-5-5"
@@ -230,65 +232,182 @@ def speak(text: str) -> None:
 # ---------- window ----------
 
 # Night-observatory palette: near-black ink greys, one brass accent
-DEEP, CARD, RAISED, RAISED_HOVER = "#0b0d12", "#11141b", "#1a1e27", "#232834"
-HAIR = "#242833"  # primary text at ~8% over the card
+DEEP, CARD, RAISED, RAISED_2, RAISED_3 = "#0b0d12", "#11141b", "#1a1e27", "#232834", "#2b303d"
+HAIR, HAIR_FOCUS = "#242833", "#3d4352"
 TEXT, TEXT2, MUTED, DIM = "#eceef3", "#a3a9b8", "#7a8296", "#363b47"
 BRASS, BRASS_HOVER, ERROR = "#d4a65a", "#e0b76f", "#e5484d"
 UI, UI_SEMI, MONO, ICONS = "Segoe UI", "Segoe UI Semibold", "Consolas", "Segoe MDL2 Assets"
 MIC = ""  # microphone glyph in Windows' own icon font
 
-
-def button(parent, text, command, primary=False, icon=None):
-    """Flat button: brass for the one primary action, raised grey with a hairline for the rest."""
-    bg, hover, fg = (BRASS, BRASS_HOVER, DEEP) if primary else (RAISED, RAISED_HOVER, TEXT)
-    box = tk.Frame(parent, bg=bg, cursor="hand2", highlightthickness=0 if primary else 1,
-                   highlightbackground=HAIR, padx=16, pady=8)
-    parts = [box]
-    if icon:
-        parts.append(tk.Label(box, text=icon, font=(ICONS, 11), bg=bg, fg=fg))
-        parts[-1].pack(side="left", padx=(0, 8))
-    parts.append(tk.Label(box, text=text, font=(UI_SEMI, 10), bg=bg, fg=fg))
-    parts[-1].pack(side="left")
-    for w in parts:
-        w.bind("<Button-1>", lambda e: command())
-        w.bind("<Enter>", lambda e: [p.config(bg=hover) for p in parts])
-        w.bind("<Leave>", lambda e: [p.config(bg=bg) for p in parts])
-    box.label = parts[-1]
-    return box
+S = 1.0  # display scale (1.5 on a 150% screen), set when the window opens
 
 
-def field(parent, **kw):
-    return tk.Entry(parent, bg=RAISED, fg=TEXT, insertbackground=TEXT, bd=0, font=(UI, 11),
-                    highlightthickness=1, highlightbackground=HAIR, highlightcolor=BRASS, **kw)
+def px(n):
+    return round(n * S)
+
+
+def rounded(w, h, r, fill, outline=None):
+    """Anti-aliased rounded rectangle as a Tk image (Tk's own canvas shapes have jagged corners)."""
+    k = 4 if w * h < 100_000 else 2  # supersample, less for big panels so resizing stays smooth
+    img = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle((0, 0, w * k - 1, h * k - 1), r * k, fill=fill,
+                                          outline=outline, width=k if outline else 0)
+    return ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+
+
+def stars_image(stars, w, h, lines=()):
+    """Draw stars [(x, y, radius, color)] and joining lines, in design units, anti-aliased."""
+    k = 4
+    img = Image.new("RGBA", (px(w) * k, px(h) * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    sc = S * k
+    for a, b in lines:
+        d.line([(stars[a][0] * sc, stars[a][1] * sc), (stars[b][0] * sc, stars[b][1] * sc)], fill=DIM, width=round(sc))
+    for x, y, r, c in stars:
+        d.ellipse((x * sc - r * sc, y * sc - r * sc, x * sc + r * sc, y * sc + r * sc), fill=c)
+    return ImageTk.PhotoImage(img.resize((px(w), px(h)), Image.LANCZOS))
+
+
+BELT = [(4, 8), (12, 6), (20, 4)]  # Orion's Belt on a slight tilt: ORION's mark and status light
+
+# Orion as it appears in the sky; Betelgeuse burns orange, Rigel blue-white, the belt in brass
+ORION_STARS = [(80, 8, 2.5, TEXT2), (48, 30, 4.5, "#e8975a"), (114, 36, 3, TEXT), (70, 66, 3, BRASS),
+               (82, 62, 3, BRASS), (94, 58, 3, BRASS), (56, 106, 3, TEXT), (120, 102, 4.5, "#b9d2ff")]
+ORION_LINES = [(0, 1), (0, 2), (1, 3), (2, 5), (3, 4), (4, 5), (3, 6), (5, 7)]
+
+
+def make_icon(size=256):
+    """App icon: the three belt stars on a dark tile."""
+    k = 4
+    n = size * k
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, n - 1, n - 1), round(n * 0.22), fill=CARD)
+    r = n * 0.085
+    for cx, cy in ((0.27, 0.62), (0.5, 0.5), (0.73, 0.38)):
+        d.ellipse((cx * n - r, cy * n - r, cx * n + r, cy * n + r), fill=BRASS)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def dark_title_bar(root):
+    """Dark Windows title bar in the page color, instead of the default white one."""
+    try:
+        root.update()
+        hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
+        for attr, value in ((20, 1), (35, 0x00120D0B)):  # dark mode; caption color #0b0d12 as 0x00BBGGRR
+            v = ctypes.c_int(value)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v))
+    except Exception:  # not Windows, or Windows 10 without caption colors
+        pass
+
+
+class Panel(tk.Canvas):
+    """Rounded surface that redraws to its size; put content in .inner."""
+
+    def __init__(self, parent, fill, radius, outline=HAIR, pad=0, **kw):
+        super().__init__(parent, bg=parent["bg"], highlightthickness=0, bd=0, **kw)
+        self.fill, self.r, self.outline, self.pad = fill, radius, outline, pad
+        self.inner = tk.Frame(self, bg=fill)
+        self.bg_item = self.create_image(0, 0, anchor="nw")
+        self.win = self.create_window(pad, pad, window=self.inner, anchor="nw")
+        self.bind("<Configure>", self.draw)
+
+    def fit(self):
+        """Size the panel to its content."""
+        self.inner.update_idletasks()
+        self.config(width=self.inner.winfo_reqwidth() + 2 * self.pad,
+                    height=self.inner.winfo_reqheight() + 2 * self.pad)
+
+    def set_outline(self, outline):
+        self.outline = outline
+        self.draw()
+
+    def draw(self, e=None):
+        w, h = self.winfo_width(), self.winfo_height()
+        if w < 4 or h < 4:
+            return
+        self.img = rounded(w, h, self.r, self.fill, self.outline)
+        self.itemconfig(self.bg_item, image=self.img)
+        self.itemconfig(self.win, width=w - 2 * self.pad, height=h - 2 * self.pad)
+
+
+class Button(tk.Canvas):
+    """Rounded button. Brass for the one primary action, a raised grey for the rest.
+    Reachable with Tab; Enter or Space presses it."""
+
+    def __init__(self, parent, text, command, primary=False, icon=None):
+        bg = parent["bg"]
+        label_font, icon_font = tkfont.Font(family=UI_SEMI, size=10), tkfont.Font(family=ICONS, size=11)
+        icon_w = icon_font.measure(icon) + px(8) if icon else 0
+        w, h = label_font.measure(text) + icon_w + px(32), px(36)
+        super().__init__(parent, width=w, height=h, bg=bg, highlightthickness=0, bd=0, takefocus=1, cursor="hand2")
+        if primary:
+            fill, hover, fg, edge, ring = BRASS, BRASS_HOVER, DEEP, None, TEXT
+        else:
+            fill, hover = (RAISED_2, RAISED_3) if bg == RAISED else (RAISED, RAISED_2)
+            fg, edge, ring = TEXT, HAIR, BRASS
+        r = px(8)
+        self.imgs = {"": rounded(w, h, r, fill, edge), "h": rounded(w, h, r, hover, edge),
+                     "f": rounded(w, h, r, fill, ring), "fh": rounded(w, h, r, hover, ring)}
+        self.bg_item = self.create_image(0, 0, anchor="nw", image=self.imgs[""])
+        x = px(16)
+        if icon:
+            self.create_text(x, h / 2, text=icon, font=icon_font, fill=fg, anchor="w")
+            x += icon_w
+        self.create_text(x, h / 2, text=text, font=label_font, fill=fg, anchor="w")
+        self.state = {"f": False, "h": False}
+        for ev, key, on in (("<Enter>", "h", True), ("<Leave>", "h", False),
+                            ("<FocusIn>", "f", True), ("<FocusOut>", "f", False)):
+            self.bind(ev, lambda e, k=key, v=on: self.set_state(k, v))
+        for ev in ("<Button-1>", "<Return>", "<space>"):
+            self.bind(ev, lambda e: command())
+
+    def set_state(self, key, on):
+        self.state[key] = on
+        self.itemconfig(self.bg_item, image=self.imgs[("f" if self.state["f"] else "") + ("h" if self.state["h"] else "")])
+
+
+def link(parent, text, command):
+    lbl = tk.Label(parent, text=text, font=(UI, 9), bg=parent["bg"], fg=TEXT2, cursor="hand2", takefocus=1)
+    lbl.bind("<Button-1>", lambda e: command())
+    lbl.bind("<Return>", lambda e: command())
+    lbl.bind("<Enter>", lambda e: lbl.config(fg=TEXT))
+    lbl.bind("<Leave>", lambda e: lbl.config(fg=TEXT2))
+    return lbl
 
 
 class App:
     PLACEHOLDER = "Message ORION"
 
     def __init__(self, root: tk.Tk):
+        global S
+        S = root.winfo_fpixels("1i") / 96
         self.root, self.busy, self.greeted = root, False, False
         root.title("ORION")
-        root.geometry("560x680")
-        root.minsize(420, 480)
+        root.geometry(f"{px(560)}x{px(680)}")
+        root.minsize(px(420), px(480))
         root.configure(bg=DEEP)
+        self.icons = [ImageTk.PhotoImage(make_icon(n)) for n in (64, 32, 16)]
+        root.iconphoto(True, *self.icons)
+        dark_title_bar(root)
 
-        # header: name on the left; Orion's Belt status and the API key link on the right
+        # header: name on the left; Orion's Belt status, voice toggle and API key on the right
         head = tk.Frame(root, bg=DEEP)
-        head.pack(fill="x", padx=16, pady=(16, 12))
+        head.pack(fill="x", padx=px(24), pady=(px(16), px(8)))
         tk.Label(head, text="ORION", font=(UI_SEMI, 13), bg=DEEP, fg=TEXT).pack(side="left")
-        key_link = tk.Label(head, text="API key", font=(UI, 9), bg=DEEP, fg=TEXT2, cursor="hand2")
-        key_link.pack(side="right")
-        key_link.bind("<Button-1>", lambda e: self.show_setup())
+        link(head, "API key", lambda: self.show_setup()).pack(side="right")
+        self.voice_on = tk.BooleanVar(value=True)
+        self.voice_link = link(head, "Voice on", self.toggle_voice)
+        self.voice_link.pack(side="right", padx=(0, px(16)))
         self.status = tk.Label(head, text="Idle", font=(UI, 9), bg=DEEP, fg=MUTED)
-        self.status.pack(side="right", padx=(0, 16))
-        self.belt = tk.Canvas(head, width=24, height=12, bg=DEEP, highlightthickness=0)
-        self.belt.pack(side="right", padx=(0, 8))
-        # three stars on a slight tilt, like the real belt
-        self.stars = [self.belt.create_oval(x - 2.5, y - 2.5, x + 2.5, y + 2.5, fill=DIM, outline="")
-                      for x, y in ((4, 8), (12, 6), (20, 4))]
+        self.status.pack(side="right", padx=(0, px(16)))
+        self.belt_imgs = {on: stars_image([(x, y, 2.5, BRASS if on else DIM) for x, y in BELT], 24, 12)
+                          for on in (False, True)}
+        self.belt = tk.Label(head, image=self.belt_imgs[False], bg=DEEP)
+        self.belt.pack(side="right", padx=(0, px(8)))
 
         self.body = tk.Frame(root, bg=DEEP)
-        self.body.pack(fill="both", expand=True, padx=16, pady=(0, 16))
+        self.body.pack(fill="both", expand=True, padx=px(24), pady=(0, px(24)))
         self.chat_view = self.build_chat(self.body)
         self.setup_view = self.build_setup(self.body)
         root.bind("<Control-space>", lambda e: self.talk())
@@ -298,65 +417,68 @@ class App:
 
     def build_chat(self, parent):
         view = tk.Frame(parent, bg=DEEP)
-        self.log = tk.Text(view, wrap="word", bg=CARD, fg=TEXT, bd=0, padx=16, pady=4, font=(UI, 11),
-                           state="disabled", highlightthickness=1, highlightbackground=HAIR,
-                           highlightcolor=HAIR, cursor="arrow")
+        composer = Panel(view, RAISED, px(12), pad=px(8), height=px(52))
+        composer.pack(side="bottom", fill="x", pady=(px(12), 0))
+        self.log = tk.Text(view, wrap="word", bg=DEEP, fg=TEXT, bd=0, padx=0, pady=0, font=(UI, 11),
+                           state="disabled", highlightthickness=0, cursor="arrow", takefocus=0)
         self.log.pack(fill="both", expand=True)
-        self.log.tag_config("orion_name", foreground=BRASS, font=(UI_SEMI, 9), spacing1=16)
-        self.log.tag_config("you_name", foreground=MUTED, font=(UI_SEMI, 9), spacing1=16)
-        self.log.tag_config("text", spacing1=4, spacing2=2)
-        self.log.tag_config("you_text", foreground=TEXT2, spacing1=4, spacing2=2)
-        self.log.tag_config("info", foreground=MUTED, font=(MONO, 9), spacing1=4)
-        self.log.tag_config("error", foreground=ERROR, font=(UI, 9), spacing1=4)
+        self.log.tag_config("orion_name", foreground=BRASS, font=(UI_SEMI, 9), spacing1=px(20))
+        self.log.tag_config("you_name", foreground=MUTED, font=(UI_SEMI, 9), spacing1=px(20))
+        self.log.tag_config("text", spacing1=px(4), spacing2=px(2))
+        self.log.tag_config("you_text", foreground=TEXT2, spacing1=px(4), spacing2=px(2))
+        self.log.tag_config("info", foreground=MUTED, font=(MONO, 9), spacing1=px(4))
+        self.log.tag_config("error", foreground=ERROR, font=(UI, 9), spacing1=px(4))
 
-        bar = tk.Frame(view, bg=DEEP)
-        bar.pack(fill="x", pady=(12, 0))
-        self.entry = field(bar)
-        self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
+        bar = composer.inner
+        self.entry = tk.Entry(bar, bg=RAISED, fg=TEXT, insertbackground=TEXT, bd=0, font=(UI, 11),
+                              highlightthickness=0)
+        self.entry.pack(side="left", fill="x", expand=True, padx=(px(8), px(8)))
         self.entry.bind("<Return>", lambda e: self.send())
-        self.entry.bind("<FocusIn>", lambda e: self.placeholder(False))
-        self.entry.bind("<FocusOut>", lambda e: self.placeholder(True))
-        self.placeholder(True)
-        button(bar, "Send", self.send).pack(side="left", fill="y", padx=(0, 8))
-        button(bar, "Talk", self.talk, primary=True, icon=MIC).pack(side="left", fill="y")
-
-        self.voice_on = tk.BooleanVar(value=True)
-        tk.Checkbutton(view, text="Speak replies", variable=self.voice_on, font=(UI, 9), bg=DEEP, fg=TEXT2,
-                       selectcolor=RAISED, activebackground=DEEP, activeforeground=TEXT, bd=0,
-                       highlightthickness=0).pack(anchor="w", pady=(8, 0))
+        self.entry.bind("<Key>", self.clear_placeholder)
+        self.entry.bind("<FocusIn>", lambda e: composer.set_outline(HAIR_FOCUS))
+        self.entry.bind("<FocusOut>", lambda e: (composer.set_outline(HAIR), self.show_placeholder()))
+        Button(bar, "Talk", self.talk, primary=True, icon=MIC).pack(side="right")
+        Button(bar, "Send", self.send).pack(side="right", padx=(0, px(8)))
+        self.show_placeholder()
         return view
 
     def build_setup(self, parent):
-        view = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=HAIR)
-        inner = tk.Frame(view, bg=CARD)
-        inner.pack(fill="x", padx=24, pady=(0, 48), expand=True)  # sits a little above the middle
-        tk.Label(inner, text="Connect ORION to Claude", font=(UI_SEMI, 14), bg=CARD, fg=TEXT,
+        view = tk.Frame(parent, bg=DEEP)
+        card = Panel(view, CARD, px(16), pad=px(32))
+        col = card.inner
+        self.orion_img = stars_image(ORION_STARS, 128, 112, ORION_LINES)
+        tk.Label(col, image=self.orion_img, bg=CARD).pack(anchor="w", pady=(0, px(24)))
+        tk.Label(col, text="Connect ORION to Claude", font=(UI_SEMI, 14), bg=CARD, fg=TEXT,
                  anchor="w").pack(fill="x")
-        tk.Label(inner, text="Paste your Anthropic API key. It is saved only on this PC.", font=(UI, 10),
-                 bg=CARD, fg=TEXT2, anchor="w", justify="left", wraplength=440).pack(fill="x", pady=(4, 20))
-        self.key_entry = field(inner, show="•")
-        self.key_entry.pack(fill="x", ipady=8)
+        tk.Label(col, text="Paste your Anthropic API key. It is saved only on this PC.", font=(UI, 10),
+                 bg=CARD, fg=TEXT2, anchor="w", justify="left", wraplength=px(360)).pack(fill="x", pady=(px(4), px(20)))
+        field = Panel(col, RAISED, px(8), pad=px(10), width=px(360), height=px(40))
+        field.pack(anchor="w")
+        self.key_entry = tk.Entry(field.inner, show="•", bg=RAISED, fg=TEXT, insertbackground=TEXT, bd=0,
+                                  font=(UI, 11), highlightthickness=0)
+        self.key_entry.pack(fill="both", expand=True)
         self.key_entry.bind("<Return>", lambda e: self.connect())
-        self.key_error = tk.Label(inner, text="", font=(UI, 9), bg=CARD, fg=ERROR, anchor="w")
-        self.key_error.pack(fill="x", pady=(4, 12))
-        row = tk.Frame(inner, bg=CARD)
+        self.key_entry.bind("<FocusIn>", lambda e: field.set_outline(HAIR_FOCUS))
+        self.key_entry.bind("<FocusOut>", lambda e: field.set_outline(HAIR))
+        self.key_error = tk.Label(col, text="", font=(UI, 9), bg=CARD, fg=ERROR, anchor="w")
+        self.key_error.pack(fill="x", pady=(px(4), px(12)))
+        row = tk.Frame(col, bg=CARD)
         row.pack(fill="x")
-        self.connect_btn = button(row, "Connect", self.connect, primary=True)
-        self.connect_btn.pack(side="left")
-        self.cancel_btn = button(row, "Cancel", self.show_chat)
-        link = tk.Label(row, text="Get a key at console.anthropic.com", font=(UI, 9), bg=CARD, fg=TEXT2,
-                        cursor="hand2")
-        link.pack(side="right")
-        link.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
+        Button(row, "Connect", self.connect, primary=True).pack(side="left")
+        self.cancel_btn = Button(row, "Cancel", self.show_chat)
+        link(col, "Get a key at console.anthropic.com",
+             lambda: webbrowser.open("https://console.anthropic.com/settings/keys")).pack(anchor="w", pady=(px(20), 0))
+        card.fit()
+        card.place(relx=0.5, rely=0.45, anchor="center")
         return view
 
     def show_setup(self, error=""):
         self.chat_view.pack_forget()
         self.setup_view.pack(fill="both", expand=True)
         self.key_entry.delete(0, "end")
-        self.key_error.config(text=error)
+        self.key_error.config(text=error, fg=ERROR)
         if client:  # already connected: allow going back
-            self.cancel_btn.pack(side="left", padx=(8, 0))
+            self.cancel_btn.pack(side="left", padx=(px(8), 0))
         else:
             self.cancel_btn.pack_forget()
         self.key_entry.focus()
@@ -380,10 +502,9 @@ class App:
     def connect(self):
         key = self.key_entry.get().strip()
         if not key:
-            self.key_error.config(text="Paste a key first")
+            self.key_error.config(text="Paste a key first", fg=ERROR)
             return
-        self.key_error.config(text="")
-        self.connect_btn.label.config(text="Checking…")
+        self.key_error.config(text="Checking the key…", fg=MUTED)
 
         def work():
             error = ""
@@ -397,9 +518,8 @@ class App:
                 error = e.message
 
             def done():
-                self.connect_btn.label.config(text="Connect")
                 if error:
-                    self.key_error.config(text=error)
+                    self.key_error.config(text=error, fg=ERROR)
                 else:
                     set_key(key)
                     self.show_chat()
@@ -408,13 +528,23 @@ class App:
 
     # ----- chat -----
 
-    def placeholder(self, show):
-        if show and not self.entry.get():
+    def placeholder_on(self):
+        return self.entry.cget("fg") == MUTED
+
+    def show_placeholder(self):
+        if not self.entry.get():
             self.entry.insert(0, self.PLACEHOLDER)
             self.entry.config(fg=MUTED)
-        elif not show and self.entry.cget("fg") == MUTED:
+            self.entry.icursor(0)
+
+    def clear_placeholder(self, e):
+        if self.placeholder_on() and e.char and e.char.isprintable():  # first real keystroke
             self.entry.delete(0, "end")
             self.entry.config(fg=TEXT)
+
+    def toggle_voice(self):
+        self.voice_on.set(not self.voice_on.get())
+        self.voice_link.config(text="Voice on" if self.voice_on.get() else "Voice off")
 
     def write(self, kind, text):
         """kind: orion, you, info or error. Safe to call from any thread."""
@@ -432,17 +562,18 @@ class App:
     def set_status(self, text, active=False):
         def do():
             self.status.config(text=text, fg=TEXT2 if active else MUTED)
-            for s in self.stars:
-                self.belt.itemconfig(s, fill=BRASS if active else DIM)
+            self.belt.config(image=self.belt_imgs[active])
         self.root.after(0, do)
 
     def send(self, text=None):
         if text is None:
-            text = "" if self.entry.cget("fg") == MUTED else self.entry.get()
+            text = "" if self.placeholder_on() else self.entry.get()
         text = text.strip()
         if not text or self.busy:
             return
-        self.entry.delete(0, "end")
+        if not self.placeholder_on():
+            self.entry.delete(0, "end")
+            self.show_placeholder()
         self.write("you", text)
         if text.lower() in ("exit", "quit", "goodbye", "goodbye orion"):
             self.run(lambda: "Goodbye, sir.", then=self.root.destroy)

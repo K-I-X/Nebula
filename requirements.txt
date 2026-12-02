@@ -4,3 +4,4 @@ SpeechRecognition
 pyaudio
 edge-tts
 pygame
+Pillow

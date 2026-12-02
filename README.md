@@ -12,8 +12,8 @@ That's it. You don't need to install Python or type any commands.
 
 ## What it does
 
-- **Chat:** type in the box and press Enter.
-- **Voice:** click **Talk** (or press **Ctrl+Space**) and speak. ORION answers out loud in a British voice. Untick *Speak replies* to keep it silent.
+- **Chat:** type in the box at the bottom and press Enter. The Tab key moves between the buttons.
+- **Voice:** click **Talk** (or press **Ctrl+Space**) and speak. ORION answers out loud in a British voice. Click **Voice on** at the top to switch spoken replies off.
 - **Screen control:** ORION can see your screen, click, type, press shortcuts, scroll, and open apps, websites and files.
 - **Phone calls:** say "call +44 7700 900123". ORION dials through **Phone Link**, so pair your phone in the Phone Link app first.
 
