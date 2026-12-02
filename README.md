@@ -6,7 +6,7 @@
 
 1. Download **[NEBULA.exe](https://github.com/K-I-X/Orion/releases/latest/download/NEBULA.exe)**.
 2. Double-click it. Windows may show *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
-3. The first time it opens, NEBULA asks which AI to run on, **Claude**, **ChatGPT** or **Gemini**, and for that service's API key, right in its window. Paste the key and click **Connect**. NEBULA checks the key and remembers it. If you used ORION before, NEBULA picks up your Claude key automatically.
+3. The first time it opens, NEBULA fills the screen with its key setup; nothing else works until a key is connected. It asks which AI to run on, **Claude**, **ChatGPT** or **Gemini**, and for that service's API key, right in its window. Paste the key and click **Connect**. NEBULA checks the key and remembers it. If you used ORION before, NEBULA picks up your Claude key automatically.
 
 That's it. You don't need to install Python or type any commands.
 

@@ -1040,6 +1040,7 @@ class App:
         self.theme = load_config().get("theme", "nebula")
         apply_theme(self.theme)
         self.root, self.busy, self.greeted, self.ph = root, False, False, False
+        self.gated = False  # True while NEBULA has no working API key: the key setup fills the screen
         self.voice_on = tk.BooleanVar(value=True)
         self.weather, self.news, self.tab = ("", "", ""), [], "comms"
         self.net_last = psutil.net_io_counters()
@@ -1737,7 +1738,10 @@ class App:
         self.clickable(self.t(1666, 254, f"THEME: {self.theme.upper()}", TEXT2, 12, HUD_SEMI, "e"), self.next_theme)
         for item in (self.log_item, self.notes_item, self.call_item):
             self.place(item, 1340, 284, w=540, h=326)
-        self.place(self.setup_item, 1344, 290, w=520)
+        if self.gated:
+            self.place(self.setup_item, 700, 360, w=520)
+        else:
+            self.place(self.setup_item, 1344, 290, w=520)
         self.style_text()
 
         # news
@@ -1792,6 +1796,27 @@ class App:
         self.refresh()
         self.refresh_news()
         self.show_video()
+        if self.gated:
+            self.draw_gate()
+
+    def draw_gate(self):
+        """Cover the whole HUD until an API key works; only the setup card (a window item) shows above it."""
+        cv = self.cv
+        cv.create_rectangle(0, 0, cv.winfo_width(), cv.winfo_height(), fill=BG, outline="", tags=("hud", "gate"))
+        for item in (self.t(960, 220, "NEBULA", ACC, 96, HUD_COND, "center"),
+                     self.t(960, 290, "AN API KEY IS REQUIRED BEFORE NEBULA CAN START", TEXT2, 16, HUD_SEMI, "center"),
+                     self.t(960, 320, "Connect Claude, ChatGPT or Gemini below. The key is saved only on this PC.",
+                            MUTED, 14, UI, "center")):
+            cv.itemconfig(item, tags=("hud", "gate"))
+        cv.tag_raise("gate")
+        cv.tag_bind("gate", "<Button-1>", lambda e: self.key_entry.focus())
+
+    def set_gate(self, on):
+        self.gated = on
+        for item in (self.cmd_item, self.search_item, self.video_item):
+            self.cv.itemconfig(item, state="hidden" if on else "normal")
+        self.cv.delete("gate")
+        self.layout()
 
     def style_text(self):
         f = lambda n, fam=UI: (fam, -self.u(n))
@@ -2077,7 +2102,7 @@ class App:
         self.cv.itemconfig(self.setup_item, state="normal")
         self.pick_provider(provider)
         self.key_error.config(text=error, fg=HOT)
-        if client:  # already connected: allow going back
+        if client and not self.gated:  # already connected: allow going back
             self.cancel_btn.pack(side="left", padx=(8, 0))
         else:
             self.cancel_btn.pack_forget()
@@ -2111,6 +2136,7 @@ class App:
             connect_ai(prov, key, mdl, save=False)
             self.show_chat()
         else:
+            self.set_gate(True)
             self.show_setup()
 
     def connect(self):
@@ -2138,8 +2164,10 @@ class App:
                 if error:
                     self.key_error.config(text=error, fg=HOT)
                     return
-                switched = client is not None
+                switched = client is not None and not self.gated
                 connect_ai(prov, key, chosen)
+                if self.gated:
+                    self.set_gate(False)
                 self.show_chat()
                 self.refresh()
                 if switched:
@@ -2189,7 +2217,7 @@ class App:
         if text is None:
             text = "" if self.placeholder_on() else self.cmd.get()
         text = text.strip()
-        if not text or self.busy or not client:
+        if not text or self.busy or not client or self.gated:
             return
         if not self.placeholder_on():
             self.cmd.delete(0, "end")
@@ -2203,7 +2231,7 @@ class App:
             self.run(lambda: ask(text, log=lambda s: self.write("info", s)))
 
     def talk(self):
-        if self.busy or not client:
+        if self.busy or not client or self.gated:
             return
         self.busy = True
 
@@ -2232,7 +2260,8 @@ class App:
                 reply = job()
             except AUTH_ERRORS:
                 reply = "That API key was rejected, sir. Please enter a valid one."
-                self.root.after(0, self.show_setup, "That key was rejected. Check it and try again")
+                self.root.after(0, lambda: (self.set_gate(True),
+                                            self.show_setup("That key was rejected. Check it and try again")))
             except CONNECTION_ERRORS:
                 reply = "I can't reach my servers, sir. Please check the internet connection."
             except STATUS_ERRORS as e:
