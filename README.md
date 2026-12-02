@@ -57,13 +57,33 @@ NEBULA remembers your choice.
 - **Reminders:** *"remind me in 20 minutes to take the pizza out"*. NEBULA speaks up and brings its window forward. Reminders are lost if you close NEBULA before they fire.
 - **Commands:** NEBULA can run PowerShell for things like finding files or checking system info. **It shows you every command and waits for your OK first.**
 - **Screen control:** it can see your screen, click, type, press shortcuts, scroll, and open apps, websites and files.
-- **Phone calls:** say *"call +44 7700 900123"*. NEBULA dials through **Phone Link**, so pair your phone in the Phone Link app first.
+- **Its own phone number:** see below.
+
+## NEBULA's own phone number
+
+NEBULA can have a real phone number of its own, rented from **Twilio** (about $1–2 a month, plus a few cents per minute or text). With it, NEBULA can:
+
+- **Call someone and speak for you:** *"call Mum and tell her I'll be 10 minutes late"*. NEBULA rings Mum and says it twice in its British voice.
+- **Connect you:** *"call Mum"* rings **your mobile** first. Pick up, and NEBULA connects you to Mum, who sees NEBULA's number.
+- **Text:** *"text Sam I'm on my way"*. Texts people send to NEBULA's number appear under **TEXTS RECEIVED** and pop up in the conversation.
+- **Hang up** and keep **contacts**: *"save Mum as +44 7700 900123"*.
+
+**Setting it up (once):**
+1. Make an account at [twilio.com](https://www.twilio.com) and buy a phone number with voice and SMS.
+2. In NEBULA, open the **CALL** tab (or click the round **Phone** button in the dock).
+3. Paste the **Account SID** and **Auth Token** from the [Twilio console](https://console.twilio.com), NEBULA's new number, and your own mobile number, all with the country code (like +44 or +1). Click **SAVE NUMBER**; NEBULA checks them with Twilio.
+
+The CALL tab also works without voice: type a name or number in **To**, type a **Message**, and click **SPEAK CALL**, **CONNECT ME**, **TEXT** or **HANG UP**. Double-click a contact to put it in **To**.
+
+> **Twilio trial accounts** can only call and text numbers you've verified in the Twilio console, and they play a short trial notice at the start of each call. Upgrading the account removes both limits.
+>
+> Calls *to* NEBULA's number are handled by whatever you set in the Twilio console (for example, forward them to your mobile). Without a Twilio number, "call …" falls back to opening Phone Link on your PC.
 
 **Emergency stop:** push the mouse into any corner of the screen. That stops NEBULA in the middle of any action.
 
 ## Your data
 
-Your API keys, theme, memories (`memory.json`) and notes (`notes.txt`) are saved only on your PC, in `%APPDATA%\NEBULA`. The weather comes from wttr.in, which finds your town from your internet connection, and the headlines come from Google News.
+Your API keys, Twilio details, theme, memories (`memory.json`), contacts (`contacts.json`) and notes (`notes.txt`) are saved only on your PC, in `%APPDATA%\NEBULA`. The weather comes from wttr.in, which finds your town from your internet connection, and the headlines come from Google News.
 
 ## Credits
 

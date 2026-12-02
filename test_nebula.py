@@ -73,6 +73,40 @@ assert sent[0]["messages"][0]["role"] == "system" and "web_search" in sent[0]["m
 assert all("parameters" not in t["function"] or "title" not in str(t["function"]["parameters"]) for t in sent[0]["tools"])
 nebula.provider = "claude"
 
+# phone: contacts, numbers, and the exact requests sent to Twilio (no real calls)
+import json as _json, urllib.parse as _up
+with tempfile.TemporaryDirectory() as d:
+    nebula.CONTACTS, nebula.CONFIG = os.path.join(d, "contacts.json"), os.path.join(d, "config.json")
+    nebula.OLD_CONFIG = os.path.join(d, "none.json")
+    nebula.save_contact.call({"name": "Mum", "number": "+44 7700 900123"})
+    assert nebula.resolve_number("mum") == "+447700900123"
+    assert nebula.resolve_number("+1 (415) 555-0123") == "+14155550123"
+    for bad in ("Dave", "07700 900123"):  # unknown contact; number without country code
+        try:
+            nebula.resolve_number(bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+
+    requests = []
+    def fake_urlopen(req, timeout=None):
+        requests.append((req.full_url, _up.parse_qs((req.data or b"").decode())))
+        body = {"sid": "CA123"} if req.full_url.endswith("Calls.json") else {"messages": [
+            {"sid": "SM1", "from": "+447700900123", "body": "hi", "direction": "inbound"},
+            {"sid": "SM2", "from": "+15550100", "body": "sent by us", "direction": "outbound-api"}]}
+        return mock.MagicMock(__enter__=lambda s: mock.Mock(read=lambda: _json.dumps(body).encode()))
+    nebula.save_config(twilio_sid="ACx", twilio_token="t", twilio_number="+15550100", my_phone="+15550199")
+    with mock.patch("urllib.request.urlopen", fake_urlopen):
+        assert "Calling +447700900123" in nebula.call_phone.call({"who": "Mum", "message": "Late <10 min> & sorry"})
+        url, form = requests[-1]
+        assert url.endswith("/Accounts/ACx/Calls.json") and form["To"] == ["+447700900123"] and form["From"] == ["+15550100"]
+        assert "Late &lt;10 min&gt; &amp; sorry" in form["Twiml"][0] and "Polly.Brian" in form["Twiml"][0]
+        nebula.call_phone.call({"who": "Mum"})  # connect: rings my phone, then dials Mum
+        url, form = requests[-1]
+        assert form["To"] == ["+15550199"] and "<Dial" in form["Twiml"][0] and "+447700900123" in form["Twiml"][0]
+        assert nebula.read_texts.call({}) == "Mum: hi"
+        assert nebula.hang_up.call({}) == "Call ended" and requests[-1][0].endswith("Calls/CA123.json")
+
 # commands never run without approval (no window here, so confirm() says no)
 assert "declined" in nebula.run_command.call({"command": "Remove-Item C:\\\\important"})
 print("ok")
