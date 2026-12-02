@@ -1,0 +1,28 @@
+name: Build ORION.exe
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: python test_orion.py
+      - run: pyinstaller --onefile --windowed --name ORION --collect-data speech_recognition orion.py
+      - name: Publish to the "latest" release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ORION (latest build)" --notes "Download ORION.exe below and double-click it."
+          gh release upload latest dist/ORION.exe --clobber

@@ -1,0 +1,6 @@
+anthropic>=2.16
+pyautogui
+SpeechRecognition
+pyaudio
+edge-tts
+pygame
