@@ -10,7 +10,7 @@ import os
 import tempfile
 import threading
 import tkinter as tk
-from tkinter import simpledialog
+import webbrowser
 
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import anthropic
@@ -132,6 +132,17 @@ def call_phone(number: str) -> str:
 TOOLS = [take_screenshot, click, type_text, press_keys, scroll, open_item, call_phone]
 BY_NAME = {t.name: t for t in TOOLS}
 
+# plain-English lines shown in the chat while ORION works
+DESCRIBE = {
+    "take_screenshot": lambda a: "Looking at the screen",
+    "click": lambda a: f"Clicking at {a.get('x')}, {a.get('y')}",
+    "type_text": lambda a: f"Typing \u201c{a.get('text', '')[:40]}\u201d",
+    "press_keys": lambda a: f"Pressing {a.get('keys')}",
+    "scroll": lambda a: "Scrolling",
+    "open_item": lambda a: f"Opening {a.get('target')}",
+    "call_phone": lambda a: f"Calling {a.get('number')}",
+}
+
 
 # ---------- brain ----------
 
@@ -148,11 +159,12 @@ def load_key():
         return os.environ.get("ANTHROPIC_API_KEY")
 
 
-def set_key(key: str) -> None:
+def set_key(key: str, save: bool = True) -> None:
     global client
-    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
-    with open(CONFIG, "w") as f:
-        json.dump({"api_key": key}, f)
+    if save:
+        os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+        with open(CONFIG, "w") as f:
+            json.dump({"api_key": key}, f)
     client = anthropic.Anthropic(api_key=key)
 
 
@@ -179,7 +191,7 @@ def ask(text: str, log=print) -> str:
             return " ".join(b.text for b in resp.content if b.type == "text").strip()
         results = []
         for c in calls:
-            log(f"{c.name} {json.dumps(c.input)[:80] if c.input else ''}")
+            log(DESCRIBE.get(c.name, lambda a: c.name)(c.input or {}))
             try:
                 out = BY_NAME[c.name].call(c.input)
                 results.append({"type": "tool_result", "tool_use_id": c.id, "content": out})
@@ -217,127 +229,270 @@ def speak(text: str) -> None:
 
 # ---------- window ----------
 
-BG, PANEL, FG, ACCENT, DIM = "#0a0f1a", "#121a2b", "#d6e9ff", "#3fb6ff", "#6b7c99"
+# Night-observatory palette: near-black ink greys, one brass accent
+DEEP, CARD, RAISED, RAISED_HOVER = "#0b0d12", "#11141b", "#1a1e27", "#232834"
+HAIR = "#242833"  # primary text at ~8% over the card
+TEXT, TEXT2, MUTED, DIM = "#eceef3", "#a3a9b8", "#7a8296", "#363b47"
+BRASS, BRASS_HOVER, ERROR = "#d4a65a", "#e0b76f", "#e5484d"
+UI, UI_SEMI, MONO, ICONS = "Segoe UI", "Segoe UI Semibold", "Consolas", "Segoe MDL2 Assets"
+MIC = ""  # microphone glyph in Windows' own icon font
+
+
+def button(parent, text, command, primary=False, icon=None):
+    """Flat button: brass for the one primary action, raised grey with a hairline for the rest."""
+    bg, hover, fg = (BRASS, BRASS_HOVER, DEEP) if primary else (RAISED, RAISED_HOVER, TEXT)
+    box = tk.Frame(parent, bg=bg, cursor="hand2", highlightthickness=0 if primary else 1,
+                   highlightbackground=HAIR, padx=16, pady=8)
+    parts = [box]
+    if icon:
+        parts.append(tk.Label(box, text=icon, font=(ICONS, 11), bg=bg, fg=fg))
+        parts[-1].pack(side="left", padx=(0, 8))
+    parts.append(tk.Label(box, text=text, font=(UI_SEMI, 10), bg=bg, fg=fg))
+    parts[-1].pack(side="left")
+    for w in parts:
+        w.bind("<Button-1>", lambda e: command())
+        w.bind("<Enter>", lambda e: [p.config(bg=hover) for p in parts])
+        w.bind("<Leave>", lambda e: [p.config(bg=bg) for p in parts])
+    box.label = parts[-1]
+    return box
+
+
+def field(parent, **kw):
+    return tk.Entry(parent, bg=RAISED, fg=TEXT, insertbackground=TEXT, bd=0, font=(UI, 11),
+                    highlightthickness=1, highlightbackground=HAIR, highlightcolor=BRASS, **kw)
 
 
 class App:
+    PLACEHOLDER = "Message ORION"
+
     def __init__(self, root: tk.Tk):
-        self.root, self.busy = root, False
+        self.root, self.busy, self.greeted = root, False, False
         root.title("ORION")
         root.geometry("560x680")
-        root.minsize(400, 400)
-        root.configure(bg=BG)
+        root.minsize(420, 480)
+        root.configure(bg=DEEP)
 
-        tk.Label(root, text="O R I O N", bg=BG, fg=ACCENT, font=("Segoe UI Light", 22)).pack(pady=(14, 0))
-        self.status = tk.Label(root, text="Online", bg=BG, fg=DIM, font=("Segoe UI", 9))
-        self.status.pack()
+        # header: name on the left; Orion's Belt status and the API key link on the right
+        head = tk.Frame(root, bg=DEEP)
+        head.pack(fill="x", padx=16, pady=(16, 12))
+        tk.Label(head, text="ORION", font=(UI_SEMI, 13), bg=DEEP, fg=TEXT).pack(side="left")
+        key_link = tk.Label(head, text="API key", font=(UI, 9), bg=DEEP, fg=TEXT2, cursor="hand2")
+        key_link.pack(side="right")
+        key_link.bind("<Button-1>", lambda e: self.show_setup())
+        self.status = tk.Label(head, text="Idle", font=(UI, 9), bg=DEEP, fg=MUTED)
+        self.status.pack(side="right", padx=(0, 16))
+        self.belt = tk.Canvas(head, width=24, height=12, bg=DEEP, highlightthickness=0)
+        self.belt.pack(side="right", padx=(0, 8))
+        # three stars on a slight tilt, like the real belt
+        self.stars = [self.belt.create_oval(x - 2.5, y - 2.5, x + 2.5, y + 2.5, fill=DIM, outline="")
+                      for x, y in ((4, 8), (12, 6), (20, 4))]
 
-        self.log = tk.Text(root, wrap="word", bg=PANEL, fg=FG, bd=0, padx=14, pady=12,
-                           font=("Segoe UI", 11), state="disabled", highlightthickness=0)
-        self.log.pack(fill="both", expand=True, padx=14, pady=10)
-        self.log.tag_config("orion", foreground=ACCENT)
-        self.log.tag_config("info", foreground=DIM, font=("Consolas", 9))
-
-        bar = tk.Frame(root, bg=BG)
-        bar.pack(fill="x", padx=14, pady=(0, 14))
-        self.entry = tk.Entry(bar, bg=PANEL, fg=FG, insertbackground=FG, bd=0, font=("Segoe UI", 12))
-        self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
-        self.entry.bind("<Return>", lambda e: self.send())
-        self.entry.focus()
-        btn = dict(bg=ACCENT, fg=BG, activebackground=FG, bd=0, font=("Segoe UI Semibold", 11), padx=14, cursor="hand2")
-        tk.Button(bar, text="Send", command=self.send, **btn).pack(side="left", fill="y", padx=(0, 6))
-        tk.Button(bar, text="🎤 Talk", command=self.talk, **btn).pack(side="left", fill="y")
-        self.voice_on = tk.BooleanVar(value=True)
-        tk.Checkbutton(root, text="Speak replies", variable=self.voice_on, bg=BG, fg=DIM, selectcolor=PANEL,
-                       activebackground=BG, activeforeground=FG).pack(anchor="w", padx=14, pady=(0, 8))
-
+        self.body = tk.Frame(root, bg=DEEP)
+        self.body.pack(fill="both", expand=True, padx=16, pady=(0, 16))
+        self.chat_view = self.build_chat(self.body)
+        self.setup_view = self.build_setup(self.body)
+        root.bind("<Control-space>", lambda e: self.talk())
         root.after(100, self.start)
 
-    # thread-safe UI helpers
-    def write(self, who, text, tag=""):
-        def do():
-            self.log.config(state="normal")
-            self.log.insert("end", f"{who}  " if who else "", tag)
-            self.log.insert("end", text + "\n\n", tag if not who else "")
-            self.log.config(state="disabled")
-            self.log.see("end")
-        self.root.after(0, do)
+    # ----- views -----
 
-    def set_status(self, text):
-        self.root.after(0, lambda: self.status.config(text=text))
+    def build_chat(self, parent):
+        view = tk.Frame(parent, bg=DEEP)
+        self.log = tk.Text(view, wrap="word", bg=CARD, fg=TEXT, bd=0, padx=16, pady=4, font=(UI, 11),
+                           state="disabled", highlightthickness=1, highlightbackground=HAIR,
+                           highlightcolor=HAIR, cursor="arrow")
+        self.log.pack(fill="both", expand=True)
+        self.log.tag_config("orion_name", foreground=BRASS, font=(UI_SEMI, 9), spacing1=16)
+        self.log.tag_config("you_name", foreground=MUTED, font=(UI_SEMI, 9), spacing1=16)
+        self.log.tag_config("text", spacing1=4, spacing2=2)
+        self.log.tag_config("you_text", foreground=TEXT2, spacing1=4, spacing2=2)
+        self.log.tag_config("info", foreground=MUTED, font=(MONO, 9), spacing1=4)
+        self.log.tag_config("error", foreground=ERROR, font=(UI, 9), spacing1=4)
 
-    def ask_key(self):
-        key = simpledialog.askstring("ORION setup", "Paste your Claude API key\n(get one at console.anthropic.com):",
-                                     parent=self.root, show="•")
-        if not key:
-            self.root.destroy()
-            return False
-        set_key(key.strip())
-        return True
+        bar = tk.Frame(view, bg=DEEP)
+        bar.pack(fill="x", pady=(12, 0))
+        self.entry = field(bar)
+        self.entry.pack(side="left", fill="x", expand=True, ipady=8, padx=(0, 8))
+        self.entry.bind("<Return>", lambda e: self.send())
+        self.entry.bind("<FocusIn>", lambda e: self.placeholder(False))
+        self.entry.bind("<FocusOut>", lambda e: self.placeholder(True))
+        self.placeholder(True)
+        button(bar, "Send", self.send).pack(side="left", fill="y", padx=(0, 8))
+        button(bar, "Talk", self.talk, primary=True, icon=MIC).pack(side="left", fill="y")
+
+        self.voice_on = tk.BooleanVar(value=True)
+        tk.Checkbutton(view, text="Speak replies", variable=self.voice_on, font=(UI, 9), bg=DEEP, fg=TEXT2,
+                       selectcolor=RAISED, activebackground=DEEP, activeforeground=TEXT, bd=0,
+                       highlightthickness=0).pack(anchor="w", pady=(8, 0))
+        return view
+
+    def build_setup(self, parent):
+        view = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=HAIR)
+        inner = tk.Frame(view, bg=CARD)
+        inner.pack(fill="x", padx=24, pady=(0, 48), expand=True)  # sits a little above the middle
+        tk.Label(inner, text="Connect ORION to Claude", font=(UI_SEMI, 14), bg=CARD, fg=TEXT,
+                 anchor="w").pack(fill="x")
+        tk.Label(inner, text="Paste your Anthropic API key. It is saved only on this PC.", font=(UI, 10),
+                 bg=CARD, fg=TEXT2, anchor="w", justify="left", wraplength=440).pack(fill="x", pady=(4, 20))
+        self.key_entry = field(inner, show="•")
+        self.key_entry.pack(fill="x", ipady=8)
+        self.key_entry.bind("<Return>", lambda e: self.connect())
+        self.key_error = tk.Label(inner, text="", font=(UI, 9), bg=CARD, fg=ERROR, anchor="w")
+        self.key_error.pack(fill="x", pady=(4, 12))
+        row = tk.Frame(inner, bg=CARD)
+        row.pack(fill="x")
+        self.connect_btn = button(row, "Connect", self.connect, primary=True)
+        self.connect_btn.pack(side="left")
+        self.cancel_btn = button(row, "Cancel", self.show_chat)
+        link = tk.Label(row, text="Get a key at console.anthropic.com", font=(UI, 9), bg=CARD, fg=TEXT2,
+                        cursor="hand2")
+        link.pack(side="right")
+        link.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
+        return view
+
+    def show_setup(self, error=""):
+        self.chat_view.pack_forget()
+        self.setup_view.pack(fill="both", expand=True)
+        self.key_entry.delete(0, "end")
+        self.key_error.config(text=error)
+        if client:  # already connected: allow going back
+            self.cancel_btn.pack(side="left", padx=(8, 0))
+        else:
+            self.cancel_btn.pack_forget()
+        self.key_entry.focus()
+
+    def show_chat(self):
+        self.setup_view.pack_forget()
+        self.chat_view.pack(fill="both", expand=True)
+        self.entry.focus()
+        if not self.greeted:
+            self.greeted = True
+            self.run(lambda: "ORION online. How may I help you, sir?")
 
     def start(self):
         key = load_key()
         if key:
-            set_key(key)
-        elif not self.ask_key():
+            set_key(key, save=False)
+            self.show_chat()
+        else:
+            self.show_setup()
+
+    def connect(self):
+        key = self.key_entry.get().strip()
+        if not key:
+            self.key_error.config(text="Paste a key first")
             return
-        self.run(lambda: "ORION online. How may I help you, sir?")
+        self.key_error.config(text="")
+        self.connect_btn.label.config(text="Checking…")
+
+        def work():
+            error = ""
+            try:
+                anthropic.Anthropic(api_key=key).models.list(limit=1)  # cheap call that proves the key works
+            except anthropic.AuthenticationError:
+                error = "That key was rejected. Check it and try again"
+            except anthropic.APIConnectionError:
+                error = "Can't reach Anthropic. Check the internet connection"
+            except anthropic.APIStatusError as e:
+                error = e.message
+
+            def done():
+                self.connect_btn.label.config(text="Connect")
+                if error:
+                    self.key_error.config(text=error)
+                else:
+                    set_key(key)
+                    self.show_chat()
+            self.root.after(0, done)
+        threading.Thread(target=work, daemon=True).start()
+
+    # ----- chat -----
+
+    def placeholder(self, show):
+        if show and not self.entry.get():
+            self.entry.insert(0, self.PLACEHOLDER)
+            self.entry.config(fg=MUTED)
+        elif not show and self.entry.cget("fg") == MUTED:
+            self.entry.delete(0, "end")
+            self.entry.config(fg=TEXT)
+
+    def write(self, kind, text):
+        """kind: orion, you, info or error. Safe to call from any thread."""
+        def do():
+            self.log.config(state="normal")
+            if kind in ("orion", "you"):
+                self.log.insert("end", "ORION\n" if kind == "orion" else "You\n", kind + "_name")
+                self.log.insert("end", text + "\n", "text" if kind == "orion" else "you_text")
+            else:
+                self.log.insert("end", text + "\n", kind)
+            self.log.config(state="disabled")
+            self.log.see("end")
+        self.root.after(0, do)
+
+    def set_status(self, text, active=False):
+        def do():
+            self.status.config(text=text, fg=TEXT2 if active else MUTED)
+            for s in self.stars:
+                self.belt.itemconfig(s, fill=BRASS if active else DIM)
+        self.root.after(0, do)
 
     def send(self, text=None):
-        text = (text or self.entry.get()).strip()
+        if text is None:
+            text = "" if self.entry.cget("fg") == MUTED else self.entry.get()
+        text = text.strip()
         if not text or self.busy:
             return
         self.entry.delete(0, "end")
-        self.write("You", text)
+        self.write("you", text)
         if text.lower() in ("exit", "quit", "goodbye", "goodbye orion"):
             self.run(lambda: "Goodbye, sir.", then=self.root.destroy)
         else:
-            self.run(lambda: ask(text, log=lambda s: self.write("", "⚙ " + s, "info")))
+            self.run(lambda: ask(text, log=lambda s: self.write("info", s)))
 
     def talk(self):
-        if self.busy:
+        if self.busy or not client:
             return
         self.busy = True
 
         def work():
-            self.set_status("Listening…")
+            self.set_status("Listening", active=True)
             try:
                 text = listen()
             except Exception as e:
                 text = ""
-                self.write("", f"Microphone error: {e}", "info")
+                self.write("error", f"Microphone error: {e}")
             self.busy = False
-            self.set_status("Online")
+            self.set_status("Idle")
             if text:
                 self.root.after(0, self.send, text)
             else:
-                self.write("", "Didn't catch that.", "info")
+                self.write("info", "Didn't catch that")
         threading.Thread(target=work, daemon=True).start()
 
     def run(self, job, then=None):
         """Run job() off the UI thread, then show and speak its reply."""
         self.busy = True
-        self.set_status("Thinking…")
+        self.set_status("Thinking", active=True)
 
         def work():
             try:
                 reply = job()
             except anthropic.AuthenticationError:
                 reply = "That API key was rejected, sir. Please enter a valid one."
-                self.root.after(0, self.ask_key)
+                self.root.after(0, self.show_setup, "That key was rejected. Check it and try again")
             except anthropic.APIConnectionError:
                 reply = "I can't reach my servers, sir. Please check the internet connection."
             except anthropic.APIStatusError as e:
                 reply = f"The service returned an error, sir: {e.message}"
-            self.write("ORION", reply, "orion")
+            self.write("orion", reply)
             if self.voice_on.get():
-                self.set_status("Speaking…")
+                self.set_status("Speaking", active=True)
                 try:
                     speak(reply)
                 except Exception as e:  # no speakers / no internet: keep chatting in text
-                    self.write("", f"Voice unavailable: {e}", "info")
+                    self.write("error", f"Voice unavailable: {e}")
             self.busy = False
-            self.set_status("Online")
+            self.set_status("Idle")
             if then:
                 self.root.after(0, then)
         threading.Thread(target=work, daemon=True).start()
