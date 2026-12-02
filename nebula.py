@@ -24,6 +24,7 @@ from tkinter import messagebox
 
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import anthropic
+import openai
 import pyautogui
 from anthropic import beta_tool
 import psutil
@@ -351,19 +352,77 @@ DESCRIBE = {
 
 # ---------- brain ----------
 
+# Three AI services NEBULA can run on: (name shown, where to get a key, OpenAI-compatible base URL)
+PROVIDERS = {
+    "claude": ("CLAUDE", "https://console.anthropic.com/settings/keys", None),
+    "chatgpt": ("CHATGPT", "https://platform.openai.com/api-keys", None),
+    "gemini": ("GEMINI", "https://aistudio.google.com/apikey", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+}
+KEY_FIELD = {"claude": "api_key", "chatgpt": "openai_key", "gemini": "gemini_key"}  # config.json names
+AUTH_ERRORS = (anthropic.AuthenticationError, openai.AuthenticationError)
+CONNECTION_ERRORS = (anthropic.APIConnectionError, openai.APIConnectionError)
+STATUS_ERRORS = (anthropic.APIStatusError, openai.APIStatusError)
+
 client = None
+provider, model = "claude", MODEL
 history = []  # shortcut: keeps every screenshot forever; restart the app if long chats get slow/costly
 
 
-def load_key():
-    return load_config().get("api_key") or os.environ.get("ANTHROPIC_API_KEY")
+def saved_ai():
+    """(provider, key, model) from config, falling back to an ANTHROPIC_API_KEY in the environment."""
+    cfg = load_config()
+    prov = cfg.get("provider", "claude")
+    key = cfg.get(KEY_FIELD.get(prov, "api_key")) or (os.environ.get("ANTHROPIC_API_KEY") if prov == "claude" else None)
+    return prov, key, cfg.get("model_" + prov, MODEL if prov == "claude" else None)
 
 
-def set_key(key: str, save: bool = True) -> None:
-    global client
+def make_client(prov, key):
+    if prov == "claude":
+        return anthropic.Anthropic(api_key=key)
+    return openai.OpenAI(api_key=key, base_url=PROVIDERS[prov][2])
+
+
+def pick_model(prov, models):
+    """Newest general chat model from a models.list() result, so no model name is hard-coded."""
+    if prov == "chatgpt":
+        skip = ("mini", "nano", "audio", "realtime", "transcribe", "tts", "image", "search", "codex", "instruct",
+                "oss", "preview", "deep-research", "chat-latest")
+        ok = [m for m in models if m.id.startswith("gpt-") and not any(w in m.id for w in skip)]
+        # newest first; among equals prefer the plain alias over a dated snapshot like gpt-x-2026-01-01
+        ok.sort(key=lambda m: (getattr(m, "created", 0) or 0, not re.search(r"\d{4}-\d{2}-\d{2}", m.id)))
+    else:
+        skip = ("lite", "image", "tts", "live", "audio", "embedding", "exp", "thinking", "robotics", "computer")
+        ok = [m for m in models if "gemini-" in m.id and "flash" in m.id and not any(w in m.id for w in skip)]
+
+        def version(i):
+            v = re.search(r"gemini-(\d+)(?:\.(\d+))?", i)
+            return (int(v.group(1)), int(v.group(2) or 0)) if v else (0, 0)
+        ok.sort(key=lambda m: (version(m.id), "preview" not in m.id))
+    if not ok:
+        raise ValueError("No suitable chat model found on this account. Type a model name instead")
+    return ok[-1].id.removeprefix("models/")
+
+
+def verify_ai(prov, key, typed_model=""):
+    """Check the key (and model) with a cheap call; returns the model to use. Raises the API's errors."""
+    c = make_client(prov, key)
+    if prov == "claude":
+        c.models.list(limit=1)
+        return typed_model or MODEL
+    models = list(c.models.list())
+    if typed_model:
+        if typed_model not in {m.id.removeprefix("models/") for m in models}:
+            raise ValueError(f"{typed_model} isn't available on this key")
+        return typed_model
+    return pick_model(prov, models)
+
+
+def connect_ai(prov, key, chosen_model, save=True):
+    global client, provider, model
     if save:
-        save_config(api_key=key)
-    client = anthropic.Anthropic(api_key=key)
+        save_config(provider=prov, **{KEY_FIELD[prov]: key, "model_" + prov: chosen_model})
+    client, provider, model = make_client(prov, key), prov, chosen_model
+    history.clear()  # each service keeps the conversation in its own format
 
 
 WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search"}  # runs on Anthropic's side
@@ -371,16 +430,23 @@ WEB_SEARCH = {"type": "web_search_20260209", "name": "web_search"}  # runs on An
 
 def system_prompt():
     facts = load_memory()
-    if not facts:
-        return SYSTEM
-    return SYSTEM + "\n\nWhat you remember about the user:\n" + "\n".join(f"- {f}" for f in facts)
+    prompt = SYSTEM
+    if provider != "claude":
+        prompt += "\n\nThere is no web_search tool on this service; answer from what you know and say so if unsure."
+    if facts:
+        prompt += "\n\nWhat you remember about the user:\n" + "\n".join(f"- {f}" for f in facts)
+    return prompt
 
 
 def ask(text: str, log=print) -> str:
+    return (ask_claude if provider == "claude" else ask_openai)(text, log)
+
+
+def ask_claude(text: str, log=print) -> str:
     history.append({"role": "user", "content": text})
     while True:
         resp = client.beta.messages.create(
-            model=MODEL,
+            model=model,
             max_tokens=16000,
             system=system_prompt(),
             tools=[t.to_dict() for t in TOOLS] + [WEB_SEARCH],
@@ -409,6 +475,47 @@ def ask(text: str, log=print) -> str:
             except Exception as e:
                 results.append({"type": "tool_result", "tool_use_id": c.id, "content": f"Error: {e}", "is_error": True})
         history.append({"role": "user", "content": results})
+
+
+def openai_tools():
+    """Our tools in the OpenAI function format (also used by Gemini's OpenAI-compatible endpoint)."""
+    tools = []
+    for t in TOOLS:
+        d = t.to_dict()
+        props = {k: {f: v for f, v in p.items() if f not in ("title", "default")}
+                 for k, p in d["input_schema"].get("properties", {}).items()}
+        fn = {"name": d["name"], "description": d["description"]}
+        if props:  # Gemini rejects empty parameter objects
+            fn["parameters"] = {"type": "object", "properties": props, "required": d["input_schema"].get("required", [])}
+        tools.append({"type": "function", "function": fn})
+    return tools
+
+
+def ask_openai(text: str, log=print) -> str:
+    """The same tool loop as ask_claude, for ChatGPT and Gemini."""
+    history.append({"role": "user", "content": text})
+    while True:
+        resp = client.chat.completions.create(model=model, tools=openai_tools(),
+                                              messages=[{"role": "system", "content": system_prompt()}] + history)
+        msg = resp.choices[0].message
+        history.append(msg.model_dump(exclude_none=True))  # keeps Gemini's thought signatures on tool calls
+        if not msg.tool_calls:
+            return (msg.content or "").strip()
+        images = []
+        for c in msg.tool_calls:
+            try:
+                args = json.loads(c.function.arguments or "{}")
+                log(DESCRIBE.get(c.function.name, lambda a: c.function.name)(args))
+                out = BY_NAME[c.function.name].call(args)
+            except Exception as e:
+                out = f"Error: {e}"
+            if isinstance(out, list):  # a screenshot: tool messages can't hold images, so it follows as a user message
+                images += [f"data:{b['source']['media_type']};base64,{b['source']['data']}" for b in out]
+                out = "Screenshot taken; it is attached in the next message."
+            history.append({"role": "tool", "tool_call_id": c.id, "content": out})
+        if images:
+            history.append({"role": "user", "content": [{"type": "text", "text": "Screenshot:"}] +
+                            [{"type": "image_url", "image_url": {"url": u}} for u in images]})
 
 
 # ---------- voice ----------
@@ -898,24 +1005,37 @@ class App:
         self.setup = tk.Frame(cv, bg=PANEL)
         self.setup_title = tk.Label(self.setup, text="AUTHORIZATION REQUIRED", bg=PANEL, fg=ACC_HI, anchor="w")
         self.setup_title.pack(fill="x")
-        self.setup_text = tk.Label(self.setup, text="Paste your Anthropic API key to bring NEBULA online. "
-                                   "It is saved only on this PC.", bg=PANEL, fg=TEXT2, anchor="w", justify="left")
-        self.setup_text.pack(fill="x", pady=(8, 14))
+        self.setup_text = tk.Label(self.setup, text="Choose the AI that runs NEBULA and paste its API key. "
+                                   "Keys are saved only on this PC.", bg=PANEL, fg=TEXT2, anchor="w", justify="left")
+        self.setup_text.pack(fill="x", pady=(4, 8))
+        prov_row = self.prov_row = tk.Frame(self.setup, bg=PANEL)
+        prov_row.pack(fill="x", pady=(0, 8))
+        self.prov_btns = {}
+        for name, (label, _, _) in PROVIDERS.items():
+            b = self.prov_btns[name] = self.flat_button(prov_row, label, lambda n=name: self.pick_provider(n))
+            b.pack(side="left", padx=(0, 6))
         self.key_entry = tk.Entry(self.setup, show="•", bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
                                   highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=ACC)
-        self.key_entry.pack(fill="x", ipady=7)
+        self.key_entry.pack(fill="x", ipady=5)
         self.key_entry.bind("<Return>", lambda e: self.connect())
+        self.model_entry = tk.Entry(self.setup, bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
+                                    highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=ACC)
+        self.model_entry.pack(fill="x", ipady=4, pady=(6, 0))
+        self.model_entry.bind("<Return>", lambda e: self.connect())
+        self.model_hint = tk.Label(self.setup, text="Model (leave empty to use the newest one)", bg=PANEL, fg=MUTED,
+                                   anchor="w")
+        self.model_hint.pack(fill="x")
         self.key_error = tk.Label(self.setup, text="", bg=PANEL, fg=HOT, anchor="w")
-        self.key_error.pack(fill="x", pady=(4, 10))
+        self.key_error.pack(fill="x", pady=(0, 4))
         row = self.setup_row = tk.Frame(self.setup, bg=PANEL)
         row.pack(fill="x")
         self.connect_btn = self.flat_button(row, "CONNECT", self.connect, primary=True)
         self.connect_btn.pack(side="left")
         self.cancel_btn = self.flat_button(row, "CANCEL", self.show_chat)
-        self.get_key = tk.Label(self.setup, text="Get a key at console.anthropic.com", bg=PANEL, fg=TEXT2,
-                                cursor="hand2")
-        self.get_key.pack(anchor="w", pady=(14, 0))
-        self.get_key.bind("<Button-1>", lambda e: webbrowser.open("https://console.anthropic.com/settings/keys"))
+        self.get_key = tk.Label(row, text="", bg=PANEL, fg=TEXT2, cursor="hand2")
+        self.get_key.pack(side="right")
+        self.get_key.bind("<Button-1>", lambda e: webbrowser.open(PROVIDERS[self.setup_provider][1]))
+        self.setup_provider = provider
         self.setup_item = cv.create_window(0, 0, window=self.setup, anchor="nw", state="hidden")
 
     @staticmethod
@@ -958,13 +1078,15 @@ class App:
         self.cmd.config(bg=PANEL, fg=MUTED if self.ph else TEXT, insertbackground=ACC)
         self.search.config(bg=FIELD, fg=TEXT, insertbackground=ACC)
         self.video_entry.config(bg=FIELD, fg=MUTED if self.vph else TEXT, insertbackground=ACC)
-        for w in (self.setup, self.setup_row, self.key_error, self.get_key):
+        for w in (self.setup, self.setup_row, self.prov_row, self.key_error, self.get_key, self.model_hint):
             w.config(bg=PANEL)
+        self.model_hint.config(fg=MUTED)
+        self.model_entry.config(bg=FIELD, fg=TEXT, insertbackground=ACC, highlightbackground=LINE_HI, highlightcolor=ACC)
         self.setup_title.config(bg=PANEL, fg=ACC_HI)
         self.setup_text.config(bg=PANEL, fg=TEXT2)
         self.get_key.config(fg=TEXT2)
         self.key_entry.config(bg=FIELD, fg=TEXT, insertbackground=ACC, highlightbackground=LINE_HI, highlightcolor=ACC)
-        for b in (self.connect_btn, self.cancel_btn):
+        for b in (self.connect_btn, self.cancel_btn, *self.prov_btns.values()):
             self.style_button(b)
         self.icons = [ImageTk.PhotoImage(make_icon(n)) for n in (64, 32, 16)]
         self.root.iconphoto(True, *self.icons)
@@ -1211,12 +1333,12 @@ class App:
             self.cv.tag_bind(item, "<Button-1>", lambda e, k=key[4:]: self.show_tab(k))
             self.cv.tag_bind(item, "<Enter>", lambda e: self.cv.config(cursor="hand2"))
             self.cv.tag_bind(item, "<Leave>", lambda e: self.cv.config(cursor=""))
-        self.clickable(self.t(1872, 254, "API KEY", TEXT2, 12, HUD_SEMI, "e", key="key"), lambda: self.show_setup())
-        self.clickable(self.t(1780, 254, "", TEXT2, 12, HUD_SEMI, "e", key="voice"), self.toggle_voice)
-        self.clickable(self.t(1686, 254, f"THEME: {self.theme.upper()}", TEXT2, 12, HUD_SEMI, "e"), self.next_theme)
+        self.clickable(self.t(1872, 254, "", TEXT2, 12, HUD_SEMI, "e", key="key"), lambda: self.show_setup())
+        self.clickable(self.t(1760, 254, "", TEXT2, 12, HUD_SEMI, "e", key="voice"), self.toggle_voice)
+        self.clickable(self.t(1666, 254, f"THEME: {self.theme.upper()}", TEXT2, 12, HUD_SEMI, "e"), self.next_theme)
         for item in (self.log_item, self.notes_item):
             self.place(item, 1340, 284, w=540, h=326)
-        self.place(self.setup_item, 1344, 300, w=520)
+        self.place(self.setup_item, 1344, 290, w=520)
         self.style_text()
 
         # news
@@ -1284,7 +1406,8 @@ class App:
         self.log.tag_config("error", foreground=HOT, font=f(13), spacing1=self.u(3))
         for w, n, fam in ((self.setup_title, 18, HUD_SEMI), (self.setup_text, 14, UI), (self.key_entry, 15, UI),
                           (self.key_error, 13, UI), (self.connect_btn, 14, HUD_SEMI), (self.cancel_btn, 14, HUD_SEMI),
-                          (self.get_key, 13, UI)):
+                          (self.get_key, 13, UI), (self.model_entry, 13, UI), (self.model_hint, 11, UI),
+                          *((b, 12, HUD_SEMI) for b in self.prov_btns.values())):
             w.config(font=f(n, fam))
         self.setup_text.config(wraplength=self.u(500))
 
@@ -1434,6 +1557,7 @@ class App:
         set_text("sky", self.weather[1])
         set_text("city", self.weather[2])
         set_text("voice", "VOICE ON" if self.voice_on.get() else "VOICE OFF")
+        set_text("key", f"AI: {PROVIDERS[provider][0]}")
 
         cpu, mem, swap = psutil.cpu_percent(), psutil.virtual_memory(), psutil.swap_memory()
         set_text("s_cpu", f"{cpu:.0f}%")
@@ -1547,13 +1671,27 @@ class App:
         for item in (self.log_item, self.notes_item):
             self.cv.itemconfig(item, state="hidden")
         self.cv.itemconfig(self.setup_item, state="normal")
-        self.key_entry.delete(0, "end")
+        self.pick_provider(provider)
         self.key_error.config(text=error, fg=HOT)
         if client:  # already connected: allow going back
             self.cancel_btn.pack(side="left", padx=(8, 0))
         else:
             self.cancel_btn.pack_forget()
         self.key_entry.focus()
+
+    def pick_provider(self, prov):
+        """Select Claude, ChatGPT or Gemini in the setup card, filling in any key saved for it."""
+        self.setup_provider = prov
+        for name, b in self.prov_btns.items():
+            b.primary = name == prov
+            self.style_button(b)
+        cfg = load_config()
+        self.key_entry.delete(0, "end")
+        self.key_entry.insert(0, cfg.get(KEY_FIELD[prov], ""))
+        self.model_entry.delete(0, "end")
+        self.model_entry.insert(0, cfg.get("model_" + prov, MODEL if prov == "claude" else ""))
+        self.get_key.config(text="Get a key at " + PROVIDERS[prov][1].split("//")[1])
+        self.key_error.config(text="")
 
     def show_chat(self):
         self.cv.itemconfig(self.setup_item, state="hidden")
@@ -1564,37 +1702,44 @@ class App:
             self.run(lambda: f"NEBULA version {VERSION} online. All systems nominal. How may I help you, sir?")
 
     def start(self):
-        key = load_key()
-        if key:
-            set_key(key, save=False)
+        prov, key, mdl = saved_ai()
+        if key and mdl:
+            connect_ai(prov, key, mdl, save=False)
             self.show_chat()
         else:
             self.show_setup()
 
     def connect(self):
-        key = self.key_entry.get().strip()
+        prov, key, typed = self.setup_provider, self.key_entry.get().strip(), self.model_entry.get().strip()
         if not key:
             self.key_error.config(text="Paste a key first", fg=HOT)
             return
-        self.key_error.config(text="Verifying…", fg=MUTED)
+        self.key_error.config(text="Verifying\u2026", fg=MUTED)
+        name = PROVIDERS[prov][0].capitalize()
 
         def work():
-            error = ""
+            error, chosen = "", None
             try:
-                anthropic.Anthropic(api_key=key).models.list(limit=1)  # cheap call that proves the key works
-            except anthropic.AuthenticationError:
+                chosen = verify_ai(prov, key, typed)
+            except AUTH_ERRORS:
                 error = "That key was rejected. Check it and try again"
-            except anthropic.APIConnectionError:
-                error = "Can't reach Anthropic. Check the internet connection"
-            except anthropic.APIStatusError as e:
+            except CONNECTION_ERRORS:
+                error = f"Can't reach {name}. Check the internet connection"
+            except STATUS_ERRORS as e:
                 error = e.message
+            except ValueError as e:
+                error = str(e)
 
             def done():
                 if error:
                     self.key_error.config(text=error, fg=HOT)
-                else:
-                    set_key(key)
-                    self.show_chat()
+                    return
+                switched = client is not None
+                connect_ai(prov, key, chosen)
+                self.show_chat()
+                self.refresh()
+                if switched:
+                    self.write("info", f"Now running on {name} ({chosen}). Conversation restarted")
             self.root.after(0, done)
         threading.Thread(target=work, daemon=True).start()
 
@@ -1681,12 +1826,12 @@ class App:
         def work():
             try:
                 reply = job()
-            except anthropic.AuthenticationError:
+            except AUTH_ERRORS:
                 reply = "That API key was rejected, sir. Please enter a valid one."
                 self.root.after(0, self.show_setup, "That key was rejected. Check it and try again")
-            except anthropic.APIConnectionError:
+            except CONNECTION_ERRORS:
                 reply = "I can't reach my servers, sir. Please check the internet connection."
-            except anthropic.APIStatusError as e:
+            except STATUS_ERRORS as e:
                 reply = f"The service returned an error, sir: {e.message}"
             self.write("nebula", reply)
             if self.voice_on.get():

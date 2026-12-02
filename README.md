@@ -1,14 +1,26 @@
 # NEBULA v0.5
 
-**N**eural **E**xecutive **B**utler for **U**nified **L**ocal **A**utomation: a voice and chat assistant for Windows, powered by Claude. (Earlier builds were called ORION.)
+**N**eural **E**xecutive **B**utler for **U**nified **L**ocal **A**utomation: a voice and chat assistant for Windows, powered by Claude, ChatGPT or Gemini. (Earlier builds were called ORION.)
 
 ## Install
 
 1. Download **[NEBULA.exe](https://github.com/K-I-X/Orion/releases/latest/download/NEBULA.exe)**.
 2. Double-click it. Windows may show *"Windows protected your PC"*, because the app isn't code-signed. Click **More info**, then **Run anyway**.
-3. The first time it opens, NEBULA asks for your Claude API key right in its window. Paste it and click **Connect**. NEBULA checks the key and remembers it. You can change it later with **API KEY** above the conversation. If you used ORION before, NEBULA picks up that key automatically.
+3. The first time it opens, NEBULA asks which AI to run on, **Claude**, **ChatGPT** or **Gemini**, and for that service's API key, right in its window. Paste the key and click **Connect**. NEBULA checks the key and remembers it. If you used ORION before, NEBULA picks up your Claude key automatically.
 
 That's it. You don't need to install Python or type any commands.
+
+### Claude, ChatGPT or Gemini
+
+Click **AI: …** above the conversation to switch at any time. Each service's key is saved, so switching back is one click.
+
+| AI | Get a key | Notes |
+| --- | --- | --- |
+| Claude | [console.anthropic.com](https://console.anthropic.com/settings/keys) | Everything works, including **web search** |
+| ChatGPT | [platform.openai.com](https://platform.openai.com/api-keys) | No web search |
+| Gemini | [aistudio.google.com](https://aistudio.google.com/apikey) | No web search; Google offers a free tier |
+
+Leave **Model** empty and NEBULA picks the newest suitable model your key can use, or type a specific one (for example a cheaper model). Switching AI starts a fresh conversation.
 
 ## The HUD
 
@@ -39,7 +51,7 @@ NEBULA remembers your choice.
 - **Chat:** type in the command bar and press Enter.
 - **Voice:** click **TALK** (or press **Ctrl+Space**) and speak. NEBULA answers out loud in a British voice. Click **VOICE ON** above the conversation to switch spoken replies off. It replies in whatever language you speak.
 - **Memory:** tell it things like *"remember my sister is called Mia"*. It keeps them between sessions. Say *"forget Mia"* to remove them.
-- **Web search:** ask about news, prices, weather, sports scores or anything current.
+- **Web search** (Claude only): ask about news, prices, weather, sports scores or anything current.
 - **PC controls:** *"volume up"*, *"mute"*, *"next song"*, *"brightness 40"* (laptop screens), *"show the desktop"*, *"lock the PC"*.
 - **YouTube:** *"play lo-fi beats"* opens the top result.
 - **Reminders:** *"remind me in 20 minutes to take the pizza out"*. NEBULA speaks up and brings its window forward. Reminders are lost if you close NEBULA before they fire.
@@ -51,7 +63,7 @@ NEBULA remembers your choice.
 
 ## Your data
 
-Your API key, theme, memories (`memory.json`) and notes (`notes.txt`) are saved only on your PC, in `%APPDATA%\NEBULA`. The weather comes from wttr.in, which finds your town from your internet connection, and the headlines come from Google News.
+Your API keys, theme, memories (`memory.json`) and notes (`notes.txt`) are saved only on your PC, in `%APPDATA%\NEBULA`. The weather comes from wttr.in, which finds your town from your internet connection, and the headlines come from Google News.
 
 ## Credits
 
