@@ -1160,10 +1160,10 @@ class App:
 
         # API key setup, shown in the comms panel until NEBULA is connected
         self.setup = tk.Frame(cv, bg=PANEL)
-        self.setup_title = tk.Label(self.setup, text="AUTHORIZATION REQUIRED", bg=PANEL, fg=ACC_HI, anchor="w")
+        self.setup_title = tk.Label(self.setup, text="CONNECT AN AI TO START", bg=PANEL, fg=ACC_HI, anchor="w")
         self.setup_title.pack(fill="x")
-        self.setup_text = tk.Label(self.setup, text="Choose the AI that runs NEBULA and paste its API key. "
-                                   "Keys are saved only on this PC.", bg=PANEL, fg=TEXT2, anchor="w", justify="left")
+        self.setup_text = tk.Label(self.setup, text="NEBULA runs on Claude, ChatGPT or Gemini. Pick one and paste its "
+                                   "API key. Keys stay on this PC.", bg=PANEL, fg=TEXT2, anchor="w", justify="left")
         self.setup_text.pack(fill="x", pady=(4, 8))
         prov_row = self.prov_row = tk.Frame(self.setup, bg=PANEL)
         prov_row.pack(fill="x", pady=(0, 8))
@@ -1171,17 +1171,21 @@ class App:
         for name, (label, _, _) in PROVIDERS.items():
             b = self.prov_btns[name] = self.flat_button(prov_row, label, lambda n=name: self.pick_provider(n))
             b.pack(side="left", padx=(0, 6))
-        self.key_entry = tk.Entry(self.setup, show="•", bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
+        fields = self.themed_widget(tk.Frame, self.setup, "frame")
+        fields.pack(fill="x")
+        fields.columnconfigure(1, weight=1)
+        self.key_entry = tk.Entry(fields, show="•", bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
                                   highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=ACC)
-        self.key_entry.pack(fill="x", ipady=5)
-        self.key_entry.bind("<Return>", lambda e: self.connect())
-        self.model_entry = tk.Entry(self.setup, bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
+        self.model_entry = tk.Entry(fields, bg=FIELD, fg=TEXT, insertbackground=ACC, bd=0,
                                     highlightthickness=1, highlightbackground=LINE_HI, highlightcolor=ACC)
-        self.model_entry.pack(fill="x", ipady=4, pady=(6, 0))
-        self.model_entry.bind("<Return>", lambda e: self.connect())
-        self.model_hint = tk.Label(self.setup, text="Model (leave empty to use the newest one)", bg=PANEL, fg=MUTED,
+        for row, (label, entry) in enumerate((("API key", self.key_entry), ("Model", self.model_entry))):
+            self.themed_widget(tk.Label, fields, "text2", text=label, anchor="w").grid(
+                row=row * 2, column=0, sticky="w", padx=(0, 10))
+            entry.grid(row=row * 2, column=1, sticky="ew", ipady=4, pady=(0 if row == 0 else 6, 0))
+            entry.bind("<Return>", lambda e: self.connect())
+        self.model_hint = tk.Label(fields, text="Optional. Leave empty for the newest model", bg=PANEL, fg=MUTED,
                                    anchor="w")
-        self.model_hint.pack(fill="x")
+        self.model_hint.grid(row=3, column=1, sticky="w")
         self.key_error = tk.Label(self.setup, text="", bg=PANEL, fg=HOT, anchor="w")
         self.key_error.pack(fill="x", pady=(0, 4))
         row = self.setup_row = tk.Frame(self.setup, bg=PANEL)
@@ -1454,7 +1458,10 @@ class App:
 
     def style_button(self, b):
         fill, fg, _ = self.button_colors(b.primary)
-        b.config(bg=fill, fg=fg, highlightbackground=fill, highlightcolor=TEXT)
+        if getattr(b, "selected", False):  # a chosen option: outlined in the accent
+            b.config(bg=fill, fg=ACC_HI, highlightbackground=ACC, highlightcolor=ACC)
+        else:
+            b.config(bg=fill, fg=fg, highlightbackground=fill, highlightcolor=TEXT)
 
     # ----- themes -----
 
@@ -1739,7 +1746,7 @@ class App:
         for item in (self.log_item, self.notes_item, self.call_item):
             self.place(item, 1340, 284, w=540, h=326)
         if self.gated:
-            self.place(self.setup_item, 700, 360, w=520)
+            self.place(self.setup_item, 700, 550, w=520)
         else:
             self.place(self.setup_item, 1344, 290, w=520)
         self.style_text()
@@ -1800,16 +1807,24 @@ class App:
             self.draw_gate()
 
     def draw_gate(self):
-        """Cover the whole HUD until an API key works; only the setup card (a window item) shows above it."""
+        """Cover the whole HUD until an API key works: the core, offline, above the key setup card."""
         cv = self.cv
         cv.create_rectangle(0, 0, cv.winfo_width(), cv.winfo_height(), fill=BG, outline="", tags=("hud", "gate"))
-        for item in (self.t(960, 220, "NEBULA", ACC, 96, HUD_COND, "center"),
-                     self.t(960, 290, "AN API KEY IS REQUIRED BEFORE NEBULA CAN START", TEXT2, 16, HUD_SEMI, "center"),
-                     self.t(960, 320, "Connect Claude, ChatGPT or Gemini below. The key is saved only on this PC.",
-                            MUTED, 14, UI, "center")):
-            cv.itemconfig(item, tags=("hud", "gate"))
+        self.setup.update_idletasks()
+        cut, b = self.u(16), self.u(18)
+        x0, y0 = self.X(700) - self.u(28), self.Y(550) - self.u(24)
+        x1, y1 = self.X(1220) + self.u(28), self.Y(550) + self.setup.winfo_reqheight() + self.u(24)
+        cv.create_polygon(x0, y0, x1 - cut, y0, x1, y0 + cut, x1, y1, x0, y1, fill=PANEL, outline=LINE_HI,
+                          tags=("hud", "gate"))
+        for pts in ((x0, y0 + b, x0, y0, x0 + b, y0), (x1 - b, y1, x1, y1, x1, y1 - b), (x1 - cut, y0, x1, y0 + cut)):
+            cv.create_line(*pts, fill=ACC, width=self.u(2), tags=("hud", "gate"))
+        cv.itemconfig(self.t(960, 480, "NEBULA", ACC_HI, 30, HUD_COND, "center"), tags=("hud", "gate"))
         cv.tag_raise("gate")
         cv.tag_bind("gate", "<Button-1>", lambda e: self.key_entry.focus())
+        size = self.u(300)
+        self.core.build(size, Image.new("RGBA", (size, size), rgba(BG)), self.U)
+        self.core.place(self.X(960), self.Y(300))
+        cv.itemconfig(self.core.label, text="OFFLINE")
 
     def set_gate(self, on):
         self.gated = on
@@ -2112,14 +2127,13 @@ class App:
         """Select Claude, ChatGPT or Gemini in the setup card, filling in any key saved for it."""
         self.setup_provider = prov
         for name, b in self.prov_btns.items():
-            b.primary = name == prov
+            b.selected = name == prov
             self.style_button(b)
         cfg = load_config()
         self.key_entry.delete(0, "end")
         self.key_entry.insert(0, cfg.get(KEY_FIELD[prov], ""))
         self.model_entry.delete(0, "end")
-        self.model_entry.insert(0, cfg.get("model_" + prov, MODEL if prov == "claude" else ""))
-        self.get_key.config(text="Get a key at " + PROVIDERS[prov][1].split("//")[1])
+        self.get_key.config(text=f"Get a {PROVIDERS[prov][0].capitalize().replace('gpt', 'GPT')} key")
         self.key_error.config(text="")
 
     def show_chat(self):
