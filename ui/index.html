@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saturn</title>
+<style>
+  :root {
+    --bg: #f6f6f8; --side: #eeeef2; --panel: #fff; --raised: #e9e9ef; --line: rgba(20, 20, 40, .1);
+    --text: #17171f; --muted: #555566; --faint: #82828f; --accent: #6247e8; --accent-ink: #fff; --danger: #c4314b;
+    --code: #15151c; color-scheme: light;
+    font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121218; --side: #18181f; --panel: #1e1e27; --raised: #26262f; --line: rgba(240, 240, 255, .09);
+      --text: #ececf2; --muted: #b0b0bf; --faint: #7f7f8e; --accent: #8b74ff; --danger: #f0647a; --code: #0d0d12; color-scheme: dark; }
+  }
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; background: var(--bg); color: var(--text); }
+  button, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--raised); border-radius: 8px; padding: 6px 12px; }
+  button:hover { border-color: var(--faint); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  aside { width: 260px; flex-shrink: 0; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 16px 12px; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; padding: 0 4px; }
+  .brand svg { width: 28px; height: 28px; color: var(--accent); }
+  #newChat { display: flex; align-items: center; gap: 8px; height: 36px; background: var(--panel); }
+  .chats { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 2px; }
+  .chats a { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 14px; }
+  .chats a span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chats a:hover, .chats a.active { background: var(--raised); color: var(--text); }
+  .chats .del { visibility: hidden; border: none; background: none; padding: 0 6px; color: var(--faint); }
+  .chats a:hover .del, .chats a.active .del { visibility: visible; }
+  .note { font-size: 12px; color: var(--faint); padding: 0 4px; margin: 0; }
+
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #messages { flex: 1; overflow-y: auto; padding: 32px 0 16px; }
+  .msg { max-width: 760px; margin: 0 auto 20px; padding: 0 24px; }
+  .msg.user { display: flex; justify-content: flex-end; }
+  .msg.user .body { max-width: 85%; background: var(--raised); border-radius: 16px 16px 4px 16px; padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .who { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .msg .body p { margin: 0 0 .7em; } .msg .body p:last-child { margin-bottom: 0; }
+  .msg.error .body { color: var(--danger); }
+  .thinking { color: var(--faint); }
+  pre { position: relative; background: var(--code); color: #e4e4ee; border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  code { font: 13px/1.5 "Cascadia Mono", Consolas, monospace; }
+  :not(pre) > code { background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+  pre .copy { position: absolute; top: 8px; right: 8px; font-size: 12px; padding: 2px 8px; background: #2a2a35; color: #e4e4ee; border-color: transparent; }
+  .empty { max-width: 520px; margin: 18vh auto 0; text-align: center; padding: 0 24px; }
+  .empty h1 { font-size: 28px; font-weight: 600; margin: 0 0 8px; }
+  .empty p { color: var(--muted); margin: 0; }
+
+  .banner { max-width: 760px; width: calc(100% - 48px); margin: 0 auto 12px; padding: 10px 14px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); font-size: 14px; color: var(--muted); display: flex; gap: 12px; align-items: center; }
+  .banner span { flex: 1; }
+  form { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 24px 20px; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+  .box:focus-within { border-color: var(--faint); }
+  textarea { width: 100%; border: none; background: none; resize: none; min-height: 48px; max-height: 240px; padding: 8px; outline: none; }
+  textarea:focus-visible { outline: none; }
+  .row { display: flex; align-items: center; gap: 8px; }
+  select { height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); padding: 0 8px; }
+  .row .hint { flex: 1; font-size: 12px; color: var(--faint); }
+  #send { height: 36px; min-width: 76px; background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+  #send.stop { background: var(--raised); color: var(--text); border-color: var(--line); }
+  #send:disabled { opacity: .5; cursor: default; }
+  @media (max-width: 700px) { aside { display: none; } }
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8" fill="currentColor"/><ellipse cx="16" cy="16" rx="14.5" ry="5" fill="none" stroke="currentColor" stroke-width="2" transform="rotate(-20 16 16)"/></svg>Saturn</div>
+  <button id="newChat" type="button">+ New chat</button>
+  <nav class="chats" id="chats" aria-label="Chats"></nav>
+  <p class="note">Chats are saved on this PC only.</p>
+</aside>
+<main>
+  <div id="messages" aria-live="polite"></div>
+  <div class="banner" id="banner" hidden><span id="bannerText"></span><button type="button" id="retry">Check again</button></div>
+  <form id="form">
+    <div class="box">
+      <textarea id="input" rows="1" placeholder="Message Saturn" aria-label="Message"></textarea>
+      <div class="row">
+        <label><span hidden>AI</span><select id="agent" aria-label="Which AI answers"></select></label>
+        <span class="hint">Enter to send, Shift+Enter for a new line</span>
+        <button id="send" type="submit">Send</button>
+      </div>
+    </div>
+  </form>
+</main>
+<script>
+const TOKEN = '__TOKEN__';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const api = (path, opts = {}) => fetch(path, { ...opts, headers: { 'X-Saturn-Token': TOKEN, 'Content-Type': 'application/json' } });
+
+let chats = [], current = null, agents = [], ctrl = null, saveTimer = 0;
+let pick = localStorage.getItem('saturn-agent') || 'claude';
+const chat = () => chats.find((c) => c.id === current);
+
+// Minimal Markdown, escaped first so a reply can never inject HTML.
+function md(text) {
+  return esc(text).split('```').map((b, i) => {
+    if (i % 2) { const nl = b.indexOf('\n'); return `<pre><button class="copy" type="button">Copy</button><code>${nl >= 0 ? b.slice(nl + 1) : b}</code></pre>`; }
+    return b.split(/\n{2,}/).filter((p) => p.trim()).map((p) => {
+      const h = /^(#{1,4})\s+(.*)/s.exec(p);
+      const inner = (h ? h[2] : p)
+        .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+        .replace(/\n/g, '<br>');
+      return h ? `<h${h[1].length + 2}>${inner}</h${h[1].length + 2}>` : `<p>${inner}</p>`;
+    }).join('');
+  }).join('');
+}
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => api('/api/chats', { method: 'PUT', body: JSON.stringify(chats) }), 300);
+}
+
+function renderChats() {
+  $('#chats').innerHTML = [...chats].sort((a, b) => b.updated - a.updated).map((c) =>
+    `<a href="#" data-id="${c.id}" class="${c.id === current ? 'active' : ''}"><span>${esc(c.title)}</span><button class="del" type="button" data-del="${c.id}" aria-label="Delete chat">×</button></a>`).join('');
+}
+
+function renderMessages() {
+  const c = chat();
+  const name = (id) => agents.find((a) => a.ID === id)?.Name || (id === 'codex' ? 'ChatGPT' : 'Claude');
+  $('#messages').innerHTML = c?.messages.length
+    ? c.messages.map((m) => m.role === 'user'
+      ? `<div class="msg user"><div class="body">${esc(m.text)}</div></div>`
+      : `<div class="msg${m.error ? ' error' : ''}"><div class="who">${esc(name(c.agent))}</div><div class="body">${m.text ? md(m.text) : '<p class="thinking">Thinking…</p>'}</div></div>`).join('')
+    : '<div class="empty"><h1>What can I help with?</h1><p>Saturn answers with Claude or ChatGPT, signed in with your own account.</p></div>';
+  $('#messages').scrollTop = $('#messages').scrollHeight;
+}
+
+function renderAgents() {
+  const c = chat();
+  const sel = c?.messages.length ? c.agent : pick;
+  $('#agent').innerHTML = (agents.length ? agents : [{ ID: 'claude', Name: 'Claude', Tested: true }, { ID: 'codex', Name: 'ChatGPT' }])
+    .map((a) => `<option value="${a.ID}" ${a.ID === sel ? 'selected' : ''}>${esc(a.Name)}${a.Tested ? '' : ' (not tested yet)'}</option>`).join('');
+  const problem = agents.find((a) => a.ID === sel)?.Problem;
+  $('#banner').hidden = !problem;
+  $('#bannerText').textContent = problem || '';
+}
+
+function render() { renderChats(); renderMessages(); renderAgents(); }
+
+async function checkAgents() {
+  $('#bannerText').textContent = 'Checking…';
+  agents = await (await api('/api/agents')).json();
+  renderAgents();
+}
+
+function newChat() { current = null; render(); $('#input').focus(); }
+
+async function send() {
+  if (ctrl) return ctrl.abort();
+  const text = $('#input').value.trim();
+  if (!text) return;
+  let c = chat();
+  if (!c) {
+    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: $('#agent').value, session: '', messages: [], updated: Date.now() };
+    chats.push(c);
+    current = c.id;
+  }
+  const reply = { role: 'assistant', text: '' };
+  c.messages.push({ role: 'user', text }, reply);
+  c.updated = Date.now();
+  $('#input').value = '';
+  $('#input').style.height = '';
+  render();
+  ctrl = new AbortController();
+  $('#send').textContent = 'Stop';
+  $('#send').classList.add('stop');
+  try {
+    const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ agent: c.agent, session: c.session, prompt: text }), signal: ctrl.signal });
+    if (!res.ok) throw new Error(await res.text());
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const e = JSON.parse(buf.slice(0, nl));
+        buf = buf.slice(nl + 1);
+        if (e.session) c.session = e.session;
+        if (e.text) reply.text += e.text;
+        if (e.error) { reply.text += (reply.text ? '\n\n' : '') + e.error; reply.error = true; }
+      }
+      renderMessages();
+    }
+    if (!reply.text) { reply.text = 'No reply came back. Try again.'; reply.error = true; }
+  } catch (err) {
+    if (ctrl.signal.aborted) reply.text ||= '[Stopped]';
+    else { reply.text += (reply.text ? '\n\n' : '') + 'Saturn lost the connection: ' + err.message; reply.error = true; }
+  } finally {
+    ctrl = null;
+    $('#send').textContent = 'Send';
+    $('#send').classList.remove('stop');
+    c.updated = Date.now();
+    save();
+    render();
+  }
+}
+
+$('#form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
+$('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+$('#input').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; });
+$('#newChat').addEventListener('click', newChat);
+$('#retry').addEventListener('click', checkAgents);
+$('#agent').addEventListener('change', (e) => {
+  pick = e.target.value;
+  localStorage.setItem('saturn-agent', pick);
+  if (chat()?.messages.length) newChat(); // a conversation stays with the AI it started with
+  else renderAgents();
+});
+document.addEventListener('click', (e) => {
+  const del = e.target.closest('[data-del]'), link = e.target.closest('[data-id]'), copy = e.target.closest('.copy');
+  if (del) {
+    e.preventDefault();
+    if (!confirm('Delete this chat?')) return;
+    chats = chats.filter((c) => c.id !== del.dataset.del);
+    if (current === del.dataset.del) current = null;
+    save(); render();
+  } else if (link) { e.preventDefault(); if (!ctrl) { current = link.dataset.id; render(); } }
+  else if (copy) navigator.clipboard.writeText(copy.nextElementSibling.textContent).then(() => { copy.textContent = 'Copied'; });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ctrl) ctrl.abort(); });
+
+(async () => {
+  chats = await (await api('/api/chats')).json();
+  render();
+  $('#input').focus();
+  checkAgents();
+})();
+</script>
+</body>
+</html>
