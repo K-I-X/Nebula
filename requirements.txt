@@ -1,9 +1,0 @@
-anthropic>=2.16
-openai
-pyautogui
-SpeechRecognition
-pyaudio
-edge-tts
-pygame
-Pillow
-psutil
