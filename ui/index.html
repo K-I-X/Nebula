@@ -5,177 +5,176 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nebula</title>
 <style>
+  /* Nebula: a night-sky sidebar beside a calm reading surface. One colour story: violet into rose, used only on the
+     mark and the send button. */
   :root {
-    --shell: #f3f3f5; --panel: #fff; --raised: #f0f0f3; --hover: #e8e8ec; --line: rgba(20, 20, 40, .1); --line-strong: rgba(20, 20, 40, .18);
-    --text: #121218; --muted: #565663; --faint: #85858f; --accent: #5b45e0; --ok: #1f9d55; --warn: #c98a12; --danger: #c4314b;
-    --code: #15151c; --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 4px 16px rgba(0, 0, 0, .06); color-scheme: light;
+    --bg: #fbfaf8; --surface: #fff; --raised: #f2f0ec; --line: rgba(30, 24, 50, .1); --line-strong: rgba(30, 24, 50, .2);
+    --text: #1b1825; --muted: #5d5868; --faint: #8b8695; --danger: #c4314b;
+    --sky: #110e22; --sky-2: #1b1733; --sky-text: #e9e6f5; --sky-muted: #a49fbd; --sky-line: rgba(233, 230, 245, .1);
+    --nebula: linear-gradient(135deg, #7b5cff, #d6559b); --claude: #a78bfa; --chatgpt: #4fc7a5;
+    --code: #15131f; color-scheme: light;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
     font: 15px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   }
   :root.dark {
-    --shell: #141419; --panel: #1c1c23; --raised: #24242c; --hover: #2c2c35; --line: rgba(240, 240, 255, .08); --line-strong: rgba(240, 240, 255, .16);
-    --text: #ededf3; --muted: #b0b0bd; --faint: #7d7d8a; --accent: #8f7bff; --ok: #3ccf7e; --warn: #e3a93a; --danger: #f0647a;
-    --code: #0e0e13; --shadow: 0 1px 2px rgba(0, 0, 0, .3); color-scheme: dark;
+    --bg: #17151f; --surface: #1e1b28; --raised: #262331; --line: rgba(240, 236, 255, .08); --line-strong: rgba(240, 236, 255, .16);
+    --text: #eeebf6; --muted: #b3aec2; --faint: #817c90; --danger: #f0647a; --sky: #0c0a18; --sky-2: #17132b; --code: #0e0c16; color-scheme: dark;
   }
   [hidden] { display: none !important; }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; background: var(--shell); color: var(--text); }
+  body { margin: 0; height: 100vh; display: flex; background: var(--bg); color: var(--text); }
   button, input, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; border: none; background: none; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid #8b6cff; outline-offset: 2px; }
   svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
 
-  /* Sidebar */
-  aside { width: 256px; flex-shrink: 0; display: flex; flex-direction: column; padding: 12px 10px; gap: 2px; }
+  /* Sidebar: the night sky, the same in light and dark */
+  aside { width: 248px; flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px; color: var(--sky-text); color-scheme: dark;
+    background: radial-gradient(1px 1px at 22% 14%, #fff9, transparent), radial-gradient(1px 1px at 74% 31%, #fff7, transparent),
+      radial-gradient(1.5px 1.5px at 41% 63%, #fff8, transparent), radial-gradient(1px 1px at 86% 82%, #fff6, transparent),
+      radial-gradient(1px 1px at 12% 91%, #fff7, transparent), linear-gradient(180deg, var(--sky-2), var(--sky)); }
   body.collapsed aside { display: none; }
-  .brand { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px; font-size: 18px; font-weight: 700; }
-  .brand svg { width: 24px; height: 24px; }
+  .brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 4px 0 6px; margin-bottom: 8px; font: 600 20px/1 var(--serif); letter-spacing: .01em; }
+  .brand svg { width: 26px; height: 26px; }
   .brand span { flex: 1; }
-  .icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--muted); }
-  .icon-btn:hover { background: var(--hover); color: var(--text); }
-  .side-btn { display: flex; align-items: center; gap: 12px; width: 100%; height: 38px; padding: 0 10px; border-radius: 8px; font-size: 15px; text-align: left; }
-  .side-btn:hover { background: var(--hover); }
-  .search { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 10px; border-radius: 8px; color: var(--faint); }
-  .search:focus-within { background: var(--panel); box-shadow: inset 0 0 0 1px var(--line-strong); }
-  .search input { flex: 1; min-width: 0; border: none; background: none; outline: none; padding: 0; color: var(--text); }
-  .search input::placeholder { color: var(--muted); }
-  .label { font-size: 13px; color: var(--muted); padding: 20px 10px 6px; margin: 0; }
-  .chats { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 2px; }
-  .chats a { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 6px 4px 6px 10px; border-radius: 8px; color: var(--text); text-decoration: none; }
-  .chats a:hover, .chats a.active { background: var(--hover); }
-  .chats strong { font-weight: 500; font-size: 14.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chats small { grid-column: 1; font-size: 13px; color: var(--muted); }
-  .chats .del { grid-row: 1 / 3; grid-column: 2; visibility: hidden; width: 28px; height: 28px; border-radius: 6px; color: var(--faint); font-size: 18px; }
-  .chats .del:hover { background: var(--line); color: var(--text); }
-  .chats a:hover .del, .chats a.active .del { visibility: visible; }
-  .chats .none { font-size: 13px; color: var(--faint); padding: 4px 10px; margin: 0; }
+  .icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--sky-muted); }
+  .icon-btn:hover { background: var(--sky-line); color: var(--sky-text); }
+  #newChat { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 10px; border: 1px solid rgba(233, 230, 245, .22); font-weight: 500; }
+  #newChat:hover { background: var(--sky-line); }
+  .search { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; margin-top: 6px; border-radius: 10px; background: rgba(233, 230, 245, .06); color: var(--sky-muted); }
+  .search input { flex: 1; min-width: 0; border: none; background: none; outline: none; padding: 0; color: var(--sky-text); font-size: 14px; }
+  .search input::placeholder { color: var(--sky-muted); }
+  .chats { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 1px; margin-top: 14px; }
+  .chats a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 4px 0 10px; border-radius: 8px; color: var(--sky-muted); text-decoration: none; font-size: 14px; }
+  .chats a:hover, .chats a.active { background: var(--sky-line); color: var(--sky-text); }
+  .chats span:not(.ai-dot) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chats time { font-size: 12px; opacity: .7; }
+  .chats a:hover time, .chats a.active time { display: none; }
+  .chats .del { display: none; width: 26px; height: 26px; border-radius: 6px; font-size: 17px; color: var(--sky-muted); }
+  .chats a:hover .del, .chats a.active .del { display: block; }
+  .chats .del:hover { background: var(--sky-line); color: var(--sky-text); }
+  .chats .none { font-size: 13px; color: var(--sky-muted); padding: 4px 10px; margin: 0; }
+  .ai-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .ai-claude { background: var(--claude); } .ai-codex { background: var(--chatgpt); }
+  .side-foot { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; color: var(--sky-muted); font-size: 14px; }
+  .side-foot:hover { background: var(--sky-line); color: var(--sky-text); }
 
-  /* Main panel */
-  main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 8px 8px 8px 0; position: relative; }
-  body.collapsed main { margin-left: 8px; }
-  #openSide { position: absolute; top: 12px; left: 12px; }
-  #messages { flex: 1; overflow-y: auto; padding: 32px 0 16px; }
-  .home { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 24px 8vh; }
-  .home h1 { max-width: 720px; width: 100%; margin: 0 auto 28px; font-size: 40px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; }
-  .chips { max-width: 720px; width: 100%; margin: 16px auto 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .chip { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 14.5px; color: var(--text); }
-  .chip:hover { background: var(--raised); }
-  .chip svg.i { color: var(--muted); }
+  /* Main */
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+  #openSide { position: absolute; top: 12px; left: 12px; color: var(--muted); }
+  #openSide:hover { background: var(--raised); color: var(--text); }
+  #messages { flex: 1; overflow-y: auto; padding: 36px 0 16px; }
+  .home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px 6vh; }
+  .home .mark { width: 56px; height: 56px; margin-bottom: 16px; }
+  .home h1 { margin: 0 0 28px; font: 500 40px/1.15 var(--serif); text-align: center; }
+  .ideas { width: 100%; max-width: 700px; margin-top: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .idea { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: left; }
+  .idea:hover { border-color: var(--line-strong); }
+  .idea strong { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
+  .idea strong svg.i { width: 16px; height: 16px; color: var(--muted); }
+  .idea small { color: var(--muted); font-size: 13px; line-height: 1.4; }
 
-  .msg { max-width: 760px; margin: 0 auto 22px; padding: 0 24px; }
+  .msg { max-width: 740px; margin: 0 auto 24px; padding: 0 24px; }
   .msg.user { display: flex; justify-content: flex-end; }
-  .msg.user .body { max-width: 85%; background: var(--raised); border-radius: 18px 18px 4px 18px; padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .who { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
-  .msg .body p { margin: 0 0 .7em; } .msg .body p:last-child { margin-bottom: 0; }
+  .msg.user .body { max-width: 85%; background: var(--raised); border-radius: 14px; padding: 10px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .who { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .msg .body p { margin: 0 0 .75em; } .msg .body p:last-child { margin-bottom: 0; }
+  .msg:not(.user) .body { font-size: 15.5px; line-height: 1.65; }
   .msg.error .body { color: var(--danger); }
   .thinking { color: var(--faint); }
-  pre { position: relative; background: var(--code); color: #e4e4ee; border-radius: 10px; padding: 14px 16px; overflow-x: auto; }
+  pre { position: relative; background: var(--code); color: #e6e3f0; border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: 13px; }
   code { font: 13px/1.5 "Cascadia Mono", Consolas, monospace; }
   :not(pre) > code { background: var(--raised); padding: 1px 5px; border-radius: 4px; }
-  pre .copy { position: absolute; top: 8px; right: 8px; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #2a2a35; color: #e4e4ee; }
+  pre .copy { position: absolute; top: 8px; right: 8px; font-size: 12px; padding: 2px 8px; border-radius: 6px; background: #2a2638; color: #e6e3f0; }
 
   /* Message box */
-  form { max-width: 720px; width: 100%; margin: 0 auto; }
-  .chatting form { max-width: 760px; padding: 0 24px; }
-  .box { background: var(--panel); border: 1px solid var(--line-strong); border-radius: 18px; padding: 10px 10px 10px 12px; box-shadow: var(--shadow); }
-  .box:focus-within { border-color: var(--faint); }
-  textarea { display: block; width: 100%; border: none; background: none; resize: none; min-height: 52px; max-height: 240px; padding: 6px 4px; outline: none; font-size: 16px; }
+  form { width: 100%; max-width: 700px; margin: 0 auto; }
+  .chatting form { max-width: 740px; padding: 0 24px 16px; }
+  .box { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; padding: 12px 12px 10px 14px; }
+  .box:focus-within { border-color: #8b6cff; box-shadow: 0 0 0 3px rgba(139, 108, 255, .14); }
+  textarea { display: block; width: 100%; border: none; background: none; resize: none; min-height: 48px; max-height: 240px; padding: 2px; outline: none; font-size: 16px; }
   textarea:focus-visible { outline: none; }
   textarea::placeholder { color: var(--faint); }
-  .row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
   .row .spacer { flex: 1; }
-  .pill { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); font-size: 14.5px; }
-  .pill:hover { background: var(--raised); }
-  .pill svg.i { width: 14px; height: 14px; color: var(--muted); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
-  .dot.ok { background: var(--ok); } .dot.bad { background: var(--warn); }
-  #send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: #fff; }
-  #send:disabled { background: var(--hover); color: var(--faint); cursor: default; }
-  #send.stop { background: var(--text); color: var(--panel); }
-  .menu-wrap { position: relative; }
-  .menu { position: absolute; z-index: 10; bottom: calc(100% + 6px); left: 0; min-width: 260px; padding: 6px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .14); }
-  .home .menu { bottom: auto; top: calc(100% + 6px); }
-  .menu button { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; }
-  .menu button:hover { background: var(--raised); }
-  .menu small { grid-column: 2; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
-  .menu .check { color: var(--accent); }
-  .problem { max-width: 720px; width: 100%; margin: 10px auto 0; font-size: 13.5px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; }
-  .chatting .problem { max-width: 760px; padding: 0 24px; }
-  .problem button { color: var(--accent); font-weight: 500; padding: 0; white-space: nowrap; }
-  .foot { text-align: center; font-size: 13px; color: var(--muted); padding: 14px 0 16px; }
-  kbd { font: 12px/1 "Segoe UI", system-ui, sans-serif; font-weight: 600; padding: 4px 7px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; margin-left: 4px; color: var(--text); }
+  .switch { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--raised); }
+  .switch button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 7px; font-size: 13.5px; color: var(--muted); }
+  .switch button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .ai-dot.off { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+  .hint { font-size: 12.5px; color: var(--faint); }
+  #send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--nebula); color: #fff; }
+  #send:disabled { background: var(--raised); color: var(--faint); cursor: default; }
+  #send.stop { background: var(--text); color: var(--surface); }
+  .problem { width: 100%; max-width: 700px; margin: 10px auto 0; font-size: 13.5px; color: var(--muted); }
+  .chatting .problem { max-width: 740px; padding: 0 24px; margin: -6px auto 14px; }
+  .problem button { color: #7b5cff; font-weight: 600; padding: 0 0 0 6px; }
 
   /* Settings */
-  dialog { border: 1px solid var(--line-strong); border-radius: 14px; padding: 24px; width: min(420px, 90vw); background: var(--panel); color: var(--text); box-shadow: 0 16px 48px rgba(0, 0, 0, .2); }
-  dialog::backdrop { background: rgba(0, 0, 0, .3); }
-  dialog h2 { margin: 0 0 16px; font-size: 20px; }
-  dialog h3 { margin: 16px 0 8px; font-size: 14px; color: var(--muted); font-weight: 500; }
-  .seg { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--raised); }
-  .seg button { padding: 6px 14px; border-radius: 8px; font-size: 14px; }
-  .seg button[aria-pressed=true] { background: var(--panel); box-shadow: var(--shadow); }
+  dialog { border: 1px solid var(--line-strong); border-radius: 14px; padding: 24px; width: min(420px, 90vw); background: var(--surface); color: var(--text); box-shadow: 0 16px 48px rgba(0, 0, 0, .2); }
+  dialog::backdrop { background: rgba(10, 8, 20, .4); }
+  dialog h2 { margin: 0 0 16px; font: 500 24px/1.2 var(--serif); }
+  dialog h3 { margin: 16px 0 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
   .status-list { display: grid; gap: 10px; font-size: 14px; }
   .status-list div { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; }
   .status-list small { grid-column: 2; color: var(--muted); font-size: 13px; }
   .dialog-foot { display: flex; justify-content: space-between; margin-top: 24px; }
   .btn { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); }
   .btn:hover { background: var(--raised); }
-  @media (max-width: 700px) { aside { display: none; } main { margin: 0; border-radius: 0; } .home h1 { font-size: 30px; } }
+  @media (max-width: 760px) { aside { display: none; } .ideas { grid-template-columns: 1fr; } .home h1 { font-size: 30px; } .hint { display: none; } }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="neb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8f74ff"/><stop offset="1" stop-color="#e0609f"/></linearGradient></defs>
+  <symbol id="mark" viewBox="0 0 32 32"><path d="M16 4a12 12 0 1 0 12 12" fill="none" stroke="url(#neb)" stroke-width="3" stroke-linecap="round"/><path d="M16 10a6 6 0 1 0 6 6" fill="none" stroke="url(#neb)" stroke-width="3" stroke-linecap="round" opacity=".7"/><circle cx="25" cy="7" r="2.4" fill="#e0609f"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
-  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
-  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 </svg>
 <aside>
-  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="neb" cx="40%" cy="40%"><stop offset="0" stop-color="#c4b5fd"/><stop offset=".55" stop-color="#7c5cff"/><stop offset="1" stop-color="#3b2a99"/></radialGradient></defs><path d="M16 3c5 0 7.5 3.4 7.5 6 4.3.4 6.5 3.8 6.5 7 0 4.6-3.8 7.5-8 7.5-1 3.3-4 5.5-7.5 5.5-4.6 0-8-3.4-8-7.6C3.4 23.6 2 21 2 18c0-3.6 2.6-6.4 6-6.9C8.2 6.4 11.5 3 16 3z" fill="url(#neb)"/><circle cx="19" cy="12" r="1.6" fill="#fff"/><circle cx="12" cy="19" r="1" fill="#fff" opacity=".8"/></svg><span>Nebula</span>
+  <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg><span>Nebula</span>
     <button class="icon-btn" id="hideSide" aria-label="Hide sidebar" title="Hide sidebar"><svg class="i"><use href="#i-panel"/></svg></button></div>
-  <button class="side-btn" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
-  <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search chats" aria-label="Search chats"></label>
-  <p class="label">Chats</p>
+  <button id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
+  <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search" aria-label="Search chats"></label>
   <nav class="chats" id="chats" aria-label="Chats"></nav>
-  <button class="side-btn" id="openSettings" type="button"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+  <button class="side-foot" id="openSettings" type="button"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
 </aside>
 <main>
   <button class="icon-btn" id="openSide" aria-label="Show sidebar" title="Show sidebar" hidden><svg class="i"><use href="#i-panel"/></svg></button>
   <div id="messages" aria-live="polite" hidden></div>
   <div class="home" id="home">
-    <h1>What can I help you with?</h1>
-    <div id="formSlot"></div>
-    <div class="chips" id="chips">
-      <button class="chip" type="button" data-try="Explain how black holes form, simply."><svg class="i"><use href="#i-bulb"/></svg>Explain something simply</button>
-      <button class="chip" type="button" data-try="Write a short, friendly email asking my teacher for an extension on my homework."><svg class="i"><use href="#i-mail"/></svg>Write an email</button>
-      <button class="chip" type="button" data-try="Help me plan my week. Here's what I have on: "><svg class="i"><use href="#i-cal"/></svg>Plan my week</button>
+    <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
+    <h1>What's on your mind?</h1>
+    <div id="formSlot" style="width:100%"></div>
+    <div class="ideas">
+      <button class="idea" type="button" data-try="Explain how black holes form, simply."><strong><svg class="i"><use href="#i-bulb"/></svg>Explain it simply</strong><small>How do black holes form?</small></button>
+      <button class="idea" type="button" data-try="Write a short, friendly email asking my teacher for an extension on my homework."><strong><svg class="i"><use href="#i-pen"/></svg>Help me write</strong><small>An email asking for more time</small></button>
+      <button class="idea" type="button" data-try="Help me plan my week. Here's what I have on: "><strong><svg class="i"><use href="#i-cal"/></svg>Plan with me</strong><small>Sort out my week</small></button>
     </div>
   </div>
   <form id="form">
     <div class="box">
       <textarea id="input" rows="1" placeholder="Ask Nebula anything" aria-label="Message"></textarea>
       <div class="row">
-        <div class="menu-wrap">
-          <button class="pill" type="button" id="agentBtn" aria-haspopup="menu" aria-expanded="false"><span class="dot" id="agentDot"></span><span id="agentName">Claude</span><svg class="i"><use href="#i-down"/></svg></button>
-          <div class="menu" id="agentMenu" role="menu" hidden></div>
-        </div>
+        <div class="switch" id="agentSwitch" role="group" aria-label="Which AI answers"></div>
         <span class="spacer"></span>
-        <button id="send" type="submit" aria-label="Send" disabled><svg class="i"><use href="#i-up"/></svg></button>
+        <span class="hint">Esc stops a reply</span>
+        <button id="send" type="submit" aria-label="Send" disabled><svg class="i"><use href="#i-send"/></svg></button>
       </div>
     </div>
   </form>
   <p class="problem" id="problem" hidden><span id="problemText"></span><button type="button" id="retry">Check again</button></p>
-  <div class="foot">Stop a reply anytime with <kbd>Esc</kbd></div>
 </main>
 <dialog id="settings">
   <h2>Settings</h2>
   <h3>Theme</h3>
-  <div class="seg" id="theme"><button type="button" data-theme="system">System</button><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div>
+  <div class="switch" id="theme"><button type="button" data-theme="system">System</button><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div>
   <h3>AI</h3>
   <div class="status-list" id="statusList"></div>
   <div class="dialog-foot"><button class="btn" type="button" id="recheck">Check again</button><button class="btn" type="button" id="closeSettings">Done</button></div>
@@ -225,11 +224,9 @@ function save() {
 function renderChats() {
   const q = query.toLowerCase();
   const list = [...chats].filter((c) => !q || c.title.toLowerCase().includes(q) || c.messages.some((m) => m.text.toLowerCase().includes(q))).sort((a, b) => b.updated - a.updated);
-  $('#chats').innerHTML = list.length ? list.map((c) => {
-    const last = c.messages.at(-1);
-    const state = c.id === current && ctrl ? 'Answering' : last?.error ? 'Error' : agentInfo(c.agent).Name;
-    return `<a href="#" data-id="${c.id}" class="${c.id === current ? 'active' : ''}"><strong>${esc(c.title)}</strong><small>${state} · ${day(c.updated)}</small><button class="del" type="button" data-del="${c.id}" aria-label="Delete chat">×</button></a>`;
-  }).join('') : `<p class="none">${q ? 'No matches.' : 'No chats yet.'}</p>`;
+  $('#chats').innerHTML = list.length ? list.map((c) =>
+    `<a href="#" data-id="${c.id}" class="${c.id === current ? 'active' : ''}" title="${esc(agentInfo(c.agent).Name)}"><span class="ai-dot ai-${c.agent}"></span><span>${esc(c.title)}</span><time>${day(c.updated)}</time><button class="del" type="button" data-del="${c.id}" aria-label="Delete chat">×</button></a>`).join('')
+    : `<p class="none">${q ? 'No matches.' : 'Your chats will show up here.'}</p>`;
 }
 
 function renderMessages() {
@@ -243,27 +240,25 @@ function renderMessages() {
   const name = agentInfo(c.agent).Name;
   $('#messages').innerHTML = c.messages.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="body">${esc(m.text)}</div></div>`
-    : `<div class="msg${m.error ? ' error' : ''}"><div class="who">${esc(name)}</div><div class="body">${m.text ? md(m.text) : '<p class="thinking">Thinking…</p>'}</div></div>`).join('');
+    : `<div class="msg${m.error ? ' error' : ''}"><div class="who"><span class="ai-dot ai-${c.agent}"></span>${esc(name)}</div><div class="body">${m.text ? md(m.text) : '<p class="thinking">Thinking…</p>'}</div></div>`).join('');
   $('#messages').scrollTop = $('#messages').scrollHeight;
 }
 
-// The AI pill: green dot when its program is installed and signed in.
+// The AI switch: a filled dot when its program is installed and signed in, a ring when it isn't.
 function renderAgents() {
   const c = chat();
   const sel = c?.messages.length ? c.agent : pick;
   const info = agentInfo(sel);
-  $('#agentName').textContent = info.Name;
-  $('#agentDot').className = `dot${agents ? (info.Problem ? ' bad' : ' ok') : ''}`;
-  $('#agentMenu').innerHTML = AGENTS.map(({ ID }) => {
+  $('#agentSwitch').innerHTML = AGENTS.map(({ ID }) => {
     const a = agentInfo(ID);
-    const note = !agents ? 'Checking…' : a.Problem ? 'Not set up yet' : a.Tested ? 'Ready' : 'Ready · not tested yet';
-    return `<button type="button" role="menuitemradio" aria-checked="${ID === sel}" data-agent="${ID}"><span class="dot${agents ? (a.Problem ? ' bad' : ' ok') : ''}"></span>${esc(a.Name)}${ID === sel ? '<svg class="i check"><use href="#i-check"/></svg>' : '<span></span>'}<small>${note}</small></button>`;
+    const title = !agents ? 'Checking…' : a.Problem ? 'Not set up yet' : a.Tested ? 'Ready' : 'Ready, not tested yet';
+    return `<button type="button" aria-pressed="${ID === sel}" data-agent="${ID}" title="${title}"><span class="ai-dot ai-${ID}${agents && a.Problem ? ' off' : ''}"></span>${esc(a.Name)}</button>`;
   }).join('');
   $('#problem').hidden = !info.Problem;
   $('#problemText').textContent = info.Problem || '';
   $('#statusList').innerHTML = AGENTS.map(({ ID }) => {
     const a = agentInfo(ID);
-    return `<div><span class="dot${agents ? (a.Problem ? ' bad' : ' ok') : ''}"></span><strong>${esc(a.Name)}${a.Tested ? '' : ' (not tested yet)'}</strong><small>${!agents ? 'Checking…' : esc(a.Problem || 'Installed and signed in.')}</small></div>`;
+    return `<div><span class="ai-dot ai-${ID}${agents && a.Problem ? ' off' : ''}"></span><strong>${esc(a.Name)}${a.Tested ? '' : ' (not tested yet)'}</strong><small>${!agents ? 'Checking…' : esc(a.Problem || 'Installed and signed in.')}</small></div>`;
   }).join('');
 }
 
@@ -273,7 +268,7 @@ function updateSend() {
   $('#send').disabled = !busy && !$('#input').value.trim();
   $('#send').classList.toggle('stop', busy);
   $('#send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
-  $('#send use').setAttribute('href', busy ? '#i-stop' : '#i-up');
+  $('#send use').setAttribute('href', busy ? '#i-stop' : '#i-send');
 }
 
 async function checkAgents() {
@@ -333,8 +328,6 @@ async function send() {
   }
 }
 
-function closeMenu() { $('#agentMenu').hidden = true; $('#agentBtn').setAttribute('aria-expanded', 'false'); }
-
 $('#form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
 $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 $('#input').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; updateSend(); });
@@ -347,14 +340,11 @@ $('#openSide').addEventListener('click', () => { document.body.classList.remove(
 $('#openSettings').addEventListener('click', () => $('#settings').showModal());
 $('#closeSettings').addEventListener('click', () => $('#settings').close());
 $('#theme').addEventListener('click', (e) => { const b = e.target.closest('[data-theme]'); if (b) { localStorage.setItem('nebula-theme', b.dataset.theme); applyTheme(); } });
-$('#agentBtn').addEventListener('click', () => { const open = $('#agentMenu').hidden; $('#agentMenu').hidden = !open; $('#agentBtn').setAttribute('aria-expanded', String(open)); });
 document.addEventListener('click', (e) => {
-  if (!e.target.closest('.menu-wrap')) closeMenu();
   const del = e.target.closest('[data-del]'), link = e.target.closest('[data-id]'), copy = e.target.closest('.copy'), tryIt = e.target.closest('[data-try]'), ag = e.target.closest('[data-agent]');
   if (ag) {
     pick = ag.dataset.agent;
     localStorage.setItem('nebula-agent', pick);
-    closeMenu();
     if (chat()?.messages.length && chat().agent !== pick) newChat(); // a conversation stays with the AI it started with
     else renderAgents();
   } else if (del) {
@@ -367,9 +357,7 @@ document.addEventListener('click', (e) => {
   else if (tryIt) { $('#input').value = tryIt.dataset.try; $('#input').focus(); updateSend(); }
   else if (copy) navigator.clipboard.writeText(copy.nextElementSibling.textContent).then(() => { copy.textContent = 'Copied'; });
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (ctrl) ctrl.abort(); closeMenu(); }
-});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ctrl) ctrl.abort(); });
 
 applyTheme();
 (async () => {

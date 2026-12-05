@@ -9,7 +9,7 @@ A basic AI assistant for Windows. You chat with Claude or ChatGPT in Nebula's ow
 | Claude | [Claude Code](https://claude.com/claude-code) | Run `claude` in a terminal once and sign in with your Claude account. |
 | ChatGPT | `npm install -g @openai/codex` | Run `codex login` and sign in with your ChatGPT account. |
 
-Then open `Nebula.exe`. Pick the AI under the message box. If its program is missing or not signed in, Nebula says so and offers **Check again**.
+Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message box. If its program is missing or not signed in, Nebula says so and offers **Check again**.
 
 ## What it does
 
