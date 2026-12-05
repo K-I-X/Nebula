@@ -120,7 +120,7 @@ func TestServerGuardsAndSavesChats(t *testing.T) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Host = host
 		if token != "" {
-			r.Header.Set("X-Saturn-Token", token)
+			r.Header.Set("X-Nebula-Token", token)
 		}
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)

@@ -1,4 +1,4 @@
-module saturn
+module nebula
 
 go 1.24
 

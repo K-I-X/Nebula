@@ -2,7 +2,7 @@
 
 package main
 
-// Saturn is a Windows app. On other systems it runs in the browser, for development and tests.
+// Nebula is a Windows app. On other systems it runs in the browser, for development and tests.
 
 import (
 	"context"
@@ -15,7 +15,7 @@ import (
 func fail(text string) { fmt.Fprintln(os.Stderr, text) }
 
 func openWindow(url, dir string) {
-	fmt.Println("Saturn is running at", url)
+	fmt.Println("Nebula is running at", url)
 	select {}
 }
 

@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const systemPrompt = "You are Saturn, a helpful AI assistant in a desktop chat app. Answer clearly and to the point, and use Markdown for code and lists. You cannot see or change the user's files or computer."
+const systemPrompt = "You are Nebula, a helpful AI assistant in a desktop chat app. Answer clearly and to the point, and use Markdown for code and lists. You cannot see or change the user's files or computer."
 
 // One piece of a reply, sent to the window as a line of JSON.
 type event struct {

@@ -1,6 +1,6 @@
-# Saturn
+# Nebula
 
-A basic AI assistant for Windows. You chat with Claude or ChatGPT in Saturn's own window. There are no API keys: Saturn runs the official Claude Code or Codex program that you have signed in to, so your own Claude or ChatGPT plan pays for it. The idea comes from [Reach](https://github.com/carbongotfound/reach).
+A basic AI assistant for Windows. You chat with Claude or ChatGPT in Nebula's own window. There are no API keys: Nebula runs the official Claude Code or Codex program that you have signed in to, so your own Claude or ChatGPT plan pays for it. The idea comes from [Reach](https://github.com/carbongotfound/reach).
 
 ## Set up (once)
 
@@ -9,21 +9,21 @@ A basic AI assistant for Windows. You chat with Claude or ChatGPT in Saturn's ow
 | Claude | [Claude Code](https://claude.com/claude-code) | Run `claude` in a terminal once and sign in with your Claude account. |
 | ChatGPT | `npm install -g @openai/codex` | Run `codex login` and sign in with your ChatGPT account. |
 
-Then open `Saturn.exe`. Pick the AI under the message box. If its program is missing or not signed in, Saturn says so and offers **Check again**.
+Then open `Nebula.exe`. Pick the AI under the message box. If its program is missing or not signed in, Nebula says so and offers **Check again**.
 
 ## What it does
 
 - Chats with Claude or ChatGPT. Replies stream in, and you can stop one with **Stop** or Esc.
 - Keeps each conversation's memory: a follow-up continues the same session.
-- Saves chats on this PC only, in `%AppData%\Saturn\chats.json`. Delete a chat with ×.
-- Follows the Windows light or dark setting.
+- Saves chats on this PC only, in `%AppData%\Nebula\chats.json`. Delete a chat with ×.
+- Follows the Windows light or dark setting, or pick one in Settings. Settings also shows whether Claude and ChatGPT are set up.
 
 ## Safety
 
 - The AI only chats. Its tools are turned off (Claude runs with `--tools ""`, Codex with a read-only sandbox), and it runs in an empty folder, so it can't read or change your files.
-- Your own Claude Code settings, hooks and plugins are left out of Saturn's chats.
-- Saturn listens only on this PC (127.0.0.1), and only Saturn's own window can use it: other programs and websites are refused.
-- Saturn sends nothing anywhere itself. Your messages go to Anthropic or OpenAI through their own program.
+- Your own Claude Code settings, hooks and plugins are left out of Nebula's chats.
+- Nebula listens only on this PC (127.0.0.1), and only Nebula's own window can use it: other programs and websites are refused.
+- Nebula sends nothing anywhere itself. Your messages go to Anthropic or OpenAI through their own program.
 
 ## Known limits
 
@@ -38,7 +38,7 @@ Then open `Saturn.exe`. Pick the AI under the message box. If its program is mis
 Needs Go 1.24.
 
 ```bash
-GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o Saturn.exe .
+GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o Nebula.exe .
 ```
 
 ```bash

@@ -1,4 +1,4 @@
-// Saturn: a basic AI assistant for Windows. You chat with Claude or ChatGPT through their official programs,
+// Nebula: a basic AI assistant for Windows. You chat with Claude or ChatGPT through their official programs,
 // signed in with your own account. Chats are saved on this PC only.
 package main
 
@@ -32,7 +32,7 @@ func newServer(host, dir string) *server {
 }
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	// Only this window may talk to Saturn: the Host check stops other websites reaching it through DNS tricks,
+	// Only this window may talk to Nebula: the Host check stops other websites reaching it through DNS tricks,
 	// and the token (only in this page) stops them calling the API.
 	if r.Host != s.host {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -44,7 +44,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		io.WriteString(w, strings.Replace(page, "__TOKEN__", s.token, 1))
 		return
 	}
-	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Saturn-Token")), []byte(s.token)) != 1 {
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Nebula-Token")), []byte(s.token)) != 1 {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}
@@ -117,11 +117,11 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 
 func main() {
 	config, _ := os.UserConfigDir()
-	dir := filepath.Join(config, "Saturn")
+	dir := filepath.Join(config, "Nebula")
 	os.MkdirAll(dir, 0o700)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		fail("Saturn couldn't start: " + err.Error())
+		fail("Nebula couldn't start: " + err.Error())
 		return
 	}
 	s := newServer(ln.Addr().String(), dir)
