@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -15,10 +16,47 @@ import (
 
 func init() { runtime.LockOSThread() } // the window and WebView2 live on the main thread
 
+//go:embed ui/icon.png
+var iconPNG []byte
+
+var (
+	user32            = syscall.NewLazyDLL("user32.dll")
+	pSetWindowLongPtr = user32.NewProc("SetWindowLongPtrW")
+	pCallWindowProc   = user32.NewProc("CallWindowProcW")
+	pSetWindowPos     = user32.NewProc("SetWindowPos")
+	pShowWindow       = user32.NewProc("ShowWindow")
+	pIsZoomed         = user32.NewProc("IsZoomed")
+	pReleaseCapture   = user32.NewProc("ReleaseCapture")
+	pPostMessage      = user32.NewProc("PostMessageW")
+	pSendMessage      = user32.NewProc("SendMessageW")
+	pGetSystemMetrics = user32.NewProc("GetSystemMetrics")
+	pCreateIcon       = user32.NewProc("CreateIconFromResourceEx")
+)
+
+var oldProc uintptr
+
+// frameless drops the Windows title bar: the page starts at the window's top edge and draws its own buttons.
+// The side and bottom edges stay (invisible on Windows 10 and 11), so the window can still be resized there.
+func frameless(hwnd, msg, wp uintptr, lp *[4]int32) uintptr {
+	if msg == 0x0083 && wp != 0 { // WM_NCCALCSIZE; lp points at NCCALCSIZE_PARAMS, whose first field is the new window rect
+		top := lp[1]
+		pCallWindowProc.Call(oldProc, hwnd, msg, wp, uintptr(unsafe.Pointer(lp)))
+		lp[1] = top
+		if z, _, _ := pIsZoomed.Call(hwnd); z != 0 { // a maximized window hangs its frame off-screen
+			f, _, _ := pGetSystemMetrics.Call(33)   // SM_CYFRAME
+			pad, _, _ := pGetSystemMetrics.Call(92) // SM_CXPADDEDBORDER
+			lp[1] += int32(f + pad)
+		}
+		return 0
+	}
+	ret, _, _ := pCallWindowProc.Call(oldProc, hwnd, msg, wp, uintptr(unsafe.Pointer(lp)))
+	return ret
+}
+
 func fail(text string) {
 	t, _ := syscall.UTF16PtrFromString(text)
 	c, _ := syscall.UTF16PtrFromString("Nebula")
-	syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), 0x10) // MB_ICONERROR
+	user32.NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), 0x10) // MB_ICONERROR
 }
 
 func openWindow(url, dir string) {
@@ -32,7 +70,33 @@ func openWindow(url, dir string) {
 		return
 	}
 	defer w.Destroy()
+	hwnd := uintptr(w.Window())
+	for big, size := range []uintptr{16, 32} { // the icon in the taskbar and Alt+Tab
+		if h, _, _ := pCreateIcon.Call(uintptr(unsafe.Pointer(&iconPNG[0])), uintptr(len(iconPNG)), 1, 0x00030000, size, size, 0); h != 0 {
+			pSendMessage.Call(hwnd, 0x0080, uintptr(big), h) // WM_SETICON
+		}
+	}
+	oldProc, _, _ = pSetWindowLongPtr.Call(hwnd, ^uintptr(3), syscall.NewCallback(frameless)) // GWLP_WNDPROC (-4)
+	pSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, 0x0020|0x0001|0x0002|0x0004)                      // SWP_FRAMECHANGED|NOSIZE|NOMOVE|NOZORDER
 	w.SetSize(560, 420, webview2.HintMin)
+	// Nebula's own window buttons, and dragging the window by its top strip.
+	w.Bind("nebulaWindow", func(action string) {
+		switch action {
+		case "drag":
+			pReleaseCapture.Call()
+			pPostMessage.Call(hwnd, 0x00A1, 2, 0) // WM_NCLBUTTONDOWN on HTCAPTION: Windows moves (and snaps) the window
+		case "min":
+			pShowWindow.Call(hwnd, 6) // SW_MINIMIZE
+		case "max":
+			if z, _, _ := pIsZoomed.Call(hwnd); z != 0 {
+				pShowWindow.Call(hwnd, 9) // SW_RESTORE
+			} else {
+				pShowWindow.Call(hwnd, 3) // SW_MAXIMIZE
+			}
+		case "close":
+			pPostMessage.Call(hwnd, 0x0010, 0, 0) // WM_CLOSE
+		}
+	})
 	w.Navigate(url)
 	w.Run()
 }

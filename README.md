@@ -33,6 +33,7 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 - Usage counts against your Claude or ChatGPT plan's limits.
 - The exe is unsigned, so Windows SmartScreen warns the first time: **More info** → **Run anyway**.
 - Windows 10 needs the WebView2 runtime (Windows 11 has it).
+- Nebula draws its own title bar. Drag the window by the top strip or the Nebula name; resize it from the sides or bottom (not the top edge).
 
 ## Build
 

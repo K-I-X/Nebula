@@ -115,6 +115,16 @@
   .chatting .problem { max-width: 740px; padding: 0 24px; margin: -6px auto 14px; }
   .problem button { color: #7b5cff; font-weight: 600; padding: 0 0 0 6px; }
 
+  /* Windows app: Nebula draws its own title bar (window buttons, and a strip to drag the window by) */
+  .dragbar { position: absolute; top: 0; left: 0; right: 0; height: 36px; z-index: 1; }
+  #openSide { z-index: 2; }
+  .winbar { position: fixed; top: 0; right: 0; display: flex; z-index: 3; }
+  .winbar button { display: grid; place-items: center; width: 46px; height: 36px; color: var(--muted); }
+  .winbar button:hover { background: var(--raised); color: var(--text); }
+  .winbar .close:hover { background: #c42b1c; color: #fff; }
+  .winbar svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+  .native #messages { padding-top: 44px; }
+
   /* Settings */
   dialog { border: 1px solid var(--line-strong); border-radius: 14px; padding: 24px; width: min(420px, 90vw); background: var(--surface); color: var(--text); box-shadow: 0 16px 48px rgba(0, 0, 0, .2); }
   dialog::backdrop { background: rgba(10, 8, 20, .4); }
@@ -161,6 +171,12 @@
 </aside>
 <main>
   <button class="icon-btn" id="openSide" aria-label="Show sidebar" title="Show sidebar" hidden><svg class="i"><use href="#i-panel"/></svg></button>
+  <div class="dragbar" hidden></div>
+  <div class="winbar" hidden>
+    <button type="button" data-win="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+    <button type="button" data-win="max" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
+    <button type="button" class="close" data-win="close" aria-label="Close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
+  </div>
   <div id="messages" aria-live="polite" hidden></div>
   <div class="home" id="home">
     <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
@@ -412,6 +428,15 @@ document.addEventListener('click', (e) => {
   else if (copy) navigator.clipboard.writeText(copy.nextElementSibling.textContent).then(() => { copy.textContent = 'Copied'; });
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ctrl) ctrl.abort(); });
+
+if (window.nebulaWindow) { // only inside the Windows app
+  document.documentElement.classList.add('native');
+  document.querySelectorAll('.dragbar, .winbar').forEach((e) => { e.hidden = false; });
+  const bar = (e) => e.target.closest('.dragbar, .brand') && !e.target.closest('button');
+  document.addEventListener('mousedown', (e) => { if (e.button === 0 && e.detail === 1 && bar(e)) nebulaWindow('drag'); });
+  document.addEventListener('dblclick', (e) => { if (bar(e)) nebulaWindow('max'); });
+  document.querySelector('.winbar').addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (b) nebulaWindow(b.dataset.win); });
+}
 
 applyTheme();
 (async () => {
