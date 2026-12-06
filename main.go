@@ -91,14 +91,14 @@ func (s *server) saveChats(w http.ResponseWriter, r *http.Request) {
 
 // chat streams one reply as lines of JSON. Closing the request (the Stop button) ends the AI program.
 func (s *server) chat(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Agent, Session, Prompt string }
+	var req struct{ Agent, Session, Mode, Prompt string }
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req) != nil || strings.TrimSpace(req.Prompt) == "" {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
 	}
 	a, ok := agents[req.Agent]
-	if !ok {
-		http.Error(w, "unknown agent", http.StatusBadRequest)
+	if _, known := modes[req.Mode]; !ok || !known {
+		http.Error(w, "unknown agent or mode", http.StatusBadRequest)
 		return
 	}
 	work := filepath.Join(s.dir, "work") // always the same empty folder, so conversations can be resumed
@@ -109,7 +109,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		flush = f.Flush
 	}
 	enc := json.NewEncoder(w)
-	a.run(r.Context(), work, req.Session, req.Prompt, func(e event) {
+	a.run(r.Context(), work, req.Session, req.Mode, req.Prompt, func(e event) {
 		enc.Encode(e)
 		flush()
 	})

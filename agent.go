@@ -18,6 +18,19 @@ import (
 
 const systemPrompt = "You are Nebula, a helpful AI assistant in a desktop chat app. Answer clearly and to the point, and use Markdown for code and lists. You cannot see or change the user's files or computer."
 
+// The spaces in the sidebar: each adds focus to the system prompt. "" is a plain chat.
+var modes = map[string]string{
+	"":          "",
+	"coding":    "The user wants help with programming. Give complete, working code in fenced blocks with the language named, explain it briefly, and point out bugs and edge cases.",
+	"study":     "The user is studying. Explain step by step at a level a school student follows, use short examples, and help them understand rather than only handing over homework answers.",
+	"work":      "The user wants help with work and productivity: emails, plans, summaries, to-do lists. Be concise and practical, and use lists or tables where they help.",
+	"roblox":    "The user is building in Roblox Studio. Write Luau for current Roblox APIs, say whether each script is a Script, LocalScript or ModuleScript and where it goes, and keep the server in charge of anything players could exploit. You can't open Studio: the user pastes your code in.",
+	"gamedev":   "The user is making a game. Help with game design, mechanics, code and engines such as Godot, Unity and Unreal; ask which engine they use when it matters.",
+	"animation": "The user is working on animation. Help with storyboards, timing, keyframes, the principles of animation and tools such as Blender, with concrete frame counts and steps.",
+}
+
+func system(mode string) string { return strings.TrimSpace(systemPrompt + " " + modes[mode]) }
+
 // One piece of a reply, sent to the window as a line of JSON.
 type event struct {
 	Text    string `json:"text,omitempty"`
@@ -28,7 +41,7 @@ type event struct {
 type agent struct {
 	ID, Name, Program, Install string
 	Tested                     bool
-	args                       func(session string) []string
+	args                       func(session, system string) []string
 	parse                      func(line []byte, emit func(event))
 	signedIn                   func(ctx context.Context, exe string) bool
 }
@@ -37,10 +50,10 @@ var agents = map[string]agent{
 	"claude": {
 		ID: "claude", Name: "Claude", Program: "claude", Tested: true,
 		Install: "Install Claude Code from claude.com/claude-code, then run claude in a terminal once and sign in.",
-		args: func(session string) []string {
+		args: func(session, system string) []string {
 			// --setting-sources project keeps the user's own Claude Code hooks, plugins and settings out of the chat.
 			a := []string{"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "",
-				"--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "project", "--system-prompt", systemPrompt}
+				"--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "project", "--system-prompt", system}
 			if session != "" {
 				a = append(a, "--resume", session)
 			}
@@ -56,7 +69,7 @@ var agents = map[string]agent{
 	"codex": {
 		ID: "codex", Name: "ChatGPT", Program: "codex",
 		Install: "Install the Codex CLI (npm install -g @openai/codex), then run codex login and sign in with ChatGPT.",
-		args: func(session string) []string {
+		args: func(session, _ string) []string {
 			a := []string{"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ignore-user-config"}
 			if session != "" {
 				a = append(a, "resume", session)
@@ -165,13 +178,17 @@ func (a agent) status(ctx context.Context) agentStatus {
 }
 
 // run sends one message and streams the reply to emit. Stopping (ctx cancelled) ends the program and isn't an error.
-func (a agent) run(ctx context.Context, dir, session, prompt string, emit func(event)) {
+func (a agent) run(ctx context.Context, dir, session, mode, prompt string, emit func(event)) {
 	exe, err := a.find()
 	if err != nil {
 		emit(event{Error: err.Error()})
 		return
 	}
-	cmd := command(ctx, exe, a.args(session)...)
+	if a.ID == "codex" && session == "" {
+		// shortcut: Codex exec has no system-prompt flag we've tested, so the instructions open the first message.
+		prompt = system(mode) + "\n\n" + prompt
+	}
+	cmd := command(ctx, exe, a.args(session, system(mode))...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(prompt) // stdin, not an argument: no quoting problems and no length limit
 	var stderr bytes.Buffer

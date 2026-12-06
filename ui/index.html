@@ -44,7 +44,12 @@
   .search { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; margin-top: 6px; border-radius: 10px; background: rgba(233, 230, 245, .06); color: var(--sky-muted); }
   .search input { flex: 1; min-width: 0; border: none; background: none; outline: none; padding: 0; color: var(--sky-text); font-size: 14px; }
   .search input::placeholder { color: var(--sky-muted); }
-  .chats { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 1px; margin-top: 14px; }
+  .spaces { display: grid; gap: 1px; margin-top: 14px; }
+  .spaces button { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; color: var(--sky-muted); font-size: 14px; text-align: left; }
+  .spaces button:hover, .spaces button[aria-current=true] { background: var(--sky-line); color: var(--sky-text); }
+  .spaces svg.i { width: 16px; height: 16px; }
+  .chats-label { margin: 18px 10px 2px; font-size: 12px; color: var(--sky-muted); opacity: .8; }
+  .chats { flex: 1; overflow-y: auto; display: grid; align-content: start; gap: 1px; margin-top: 4px; }
   .chats a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 4px 0 10px; border-radius: 8px; color: var(--sky-muted); text-decoration: none; font-size: 14px; }
   .chats a:hover, .chats a.active { background: var(--sky-line); color: var(--sky-text); }
   .chats span:not(.ai-dot) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -66,6 +71,7 @@
   #messages { flex: 1; overflow-y: auto; padding: 36px 0 16px; }
   .home { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 24px 6vh; }
   .home .mark { width: 56px; height: 56px; margin-bottom: 16px; }
+  .home-sub { margin: -16px 0 28px; color: var(--muted); text-align: center; max-width: 560px; }
   .home h1 { margin: 0 0 28px; font: 500 40px/1.15 var(--serif); text-align: center; }
   .ideas { width: 100%; max-width: 700px; margin-top: 20px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .idea { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); text-align: left; }
@@ -135,6 +141,12 @@
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
   <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5L2 9z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></symbol>
+  <symbol id="i-case" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4M15.5 12h.01M18 14h.01"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 </svg>
 <aside>
@@ -142,6 +154,8 @@
     <button class="icon-btn" id="hideSide" aria-label="Hide sidebar" title="Hide sidebar"><svg class="i"><use href="#i-panel"/></svg></button></div>
   <button id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
   <label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" id="search" placeholder="Search" aria-label="Search chats"></label>
+  <nav class="spaces" id="spaces" aria-label="Spaces"></nav>
+  <p class="chats-label">Chats</p>
   <nav class="chats" id="chats" aria-label="Chats"></nav>
   <button class="side-foot" id="openSettings" type="button"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
 </aside>
@@ -150,13 +164,10 @@
   <div id="messages" aria-live="polite" hidden></div>
   <div class="home" id="home">
     <svg class="mark" aria-hidden="true"><use href="#mark"/></svg>
-    <h1>What's on your mind?</h1>
+    <h1 id="homeTitle"></h1>
+    <p class="home-sub" id="homeSub" hidden></p>
     <div id="formSlot" style="width:100%"></div>
-    <div class="ideas">
-      <button class="idea" type="button" data-try="Explain how black holes form, simply."><strong><svg class="i"><use href="#i-bulb"/></svg>Explain it simply</strong><small>How do black holes form?</small></button>
-      <button class="idea" type="button" data-try="Write a short, friendly email asking my teacher for an extension on my homework."><strong><svg class="i"><use href="#i-pen"/></svg>Help me write</strong><small>An email asking for more time</small></button>
-      <button class="idea" type="button" data-try="Help me plan my week. Here's what I have on: "><strong><svg class="i"><use href="#i-cal"/></svg>Plan with me</strong><small>Sort out my week</small></button>
-    </div>
+    <div class="ideas" id="ideas"></div>
   </div>
   <form id="form">
     <div class="box">
@@ -186,9 +197,41 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const api = (path, opts = {}) => fetch(path, { ...opts, headers: { 'X-Nebula-Token': TOKEN, 'Content-Type': 'application/json' } });
 const AGENTS = [{ ID: 'claude', Name: 'Claude', Tested: true }, { ID: 'codex', Name: 'ChatGPT' }];
 
+// Spaces: each one tells the AI what kind of help is wanted (the text lives in agent.go) and has its own suggestions.
+const MODES = {
+  '': { h: "What's on your mind?", ideas: [['Explain it simply', 'How do black holes form?', 'Explain how black holes form, simply.', 'i-bulb'],
+    ['Help me write', 'An email asking for more time', 'Write a short, friendly email asking my teacher for an extension on my homework.', 'i-pen'],
+    ['Plan with me', 'Sort out my week', "Help me plan my week. Here's what I have on: ", 'i-cal']] },
+  coding: { name: 'Coding', icon: 'i-code', h: 'What are we coding?', sub: 'Working code, bug fixes and plain explanations', ideas: [
+    ['Fix a bug', 'Paste the code and the error', "This code gives an error. Here's the code and the error message:\n\n"],
+    ['Explain this code', 'Step by step, in plain words', 'Explain what this code does, step by step:\n\n'],
+    ['Start a project', 'A to-do app in JavaScript', 'Help me build a simple to-do list web app in HTML, CSS and JavaScript. Start with the plan.']] },
+  study: { name: 'Study & School', icon: 'i-cap', h: 'What are you studying?', sub: 'Step-by-step help that teaches, not just answers', ideas: [
+    ['Explain a topic', 'Photosynthesis, simply', 'Explain photosynthesis simply, with an example.'],
+    ['Quiz me', 'Five questions on any topic', 'Quiz me with five questions on '],
+    ['Plan my revision', 'A timetable for my exams', 'Help me make a revision timetable. My exams are: ']] },
+  work: { name: 'Work & Productivity', icon: 'i-case', h: 'What needs doing?', sub: 'Emails, plans, summaries and to-do lists', ideas: [
+    ['Write an email', 'Clear and polite', 'Write a clear, polite email to '],
+    ['Summarise', 'Notes or a long text', 'Summarise this in five bullet points:\n\n'],
+    ['Make a to-do list', 'From a messy brain dump', 'Turn this into a to-do list, most important first:\n\n']] },
+  roblox: { name: 'Roblox Studio', icon: 'i-pad', h: 'What are you building in Roblox?', sub: 'Luau scripts and Studio help. You paste the code into Studio', ideas: [
+    ['Write a script', 'A door that opens on touch', 'Write a Roblox script for a door that opens when a player touches it, and tell me where to put it.'],
+    ['Leaderstats', 'Coins that save', 'Make leaderstats with Coins that save between sessions using DataStoreService.'],
+    ['Fix my script', 'Paste it and the Output error', "My Roblox script isn't working. Here's the script and the error from Output:\n\n"]] },
+  gamedev: { name: 'Game Development', icon: 'i-layers', h: 'What game are you making?', sub: 'Design, mechanics and code for any engine', ideas: [
+    ['Plan a game', 'From idea to first playable', 'Help me turn this game idea into a plan with core mechanics and a first playable version: '],
+    ['Player movement', 'Smooth 2D platformer controls', 'How do I make smooth 2D platformer movement with coyote time and jump buffering? I use '],
+    ['Balance it', 'Levels, enemies and rewards', "Help me balance my game's difficulty. Here's how it works: "]] },
+  animation: { name: 'Animation', icon: 'i-film', h: 'What are you animating?', sub: 'Storyboards, timing and keyframes', ideas: [
+    ['Storyboard', 'A 30-second short', 'Help me storyboard a 30-second animated short about '],
+    ['Walk cycle', 'Key poses and timing', 'Explain how to animate a walk cycle, with the key poses and frame counts at 24 fps.'],
+    ['Less stiff', 'Squash, stretch, anticipation', 'How do I use squash and stretch and anticipation to make my animation feel less stiff?']] },
+};
+let mode = '';
 let chats = [], current = null, agents = null, ctrl = null, saveTimer = 0, query = '';
 let pick = localStorage.getItem('nebula-agent') || 'claude';
 const chat = () => chats.find((c) => c.id === current);
+const curMode = () => (chat()?.messages.length ? chat().mode || '' : mode);
 const agentInfo = (id) => ({ ...AGENTS.find((a) => a.ID === id), ...agents?.find((a) => a.ID === id) });
 const day = (t) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -236,7 +279,17 @@ function renderMessages() {
   $('#home').hidden = chatting;
   $('#messages').hidden = !chatting;
   (chatting ? $('main') : $('#formSlot')).insertBefore($('#form'), chatting ? $('#problem') : null);
-  if (!chatting) return;
+  const m = MODES[curMode()];
+  $('#spaces').innerHTML = Object.entries(MODES).filter(([id]) => id).map(([id, x]) =>
+    `<button type="button" data-mode="${id}" aria-current="${id === curMode()}"><svg class="i"><use href="#${x.icon}"/></svg>${x.name}</button>`).join('');
+  if (!chatting) {
+    $('#homeTitle').textContent = m.h;
+    $('#homeSub').hidden = !m.sub;
+    $('#homeSub').textContent = m.sub || '';
+    $('#ideas').innerHTML = m.ideas.map(([t, small, prompt, icon]) =>
+      `<button class="idea" type="button" data-try="${esc(prompt)}"><strong><svg class="i"><use href="#${icon || m.icon}"/></svg>${esc(t)}</strong><small>${esc(small)}</small></button>`).join('');
+    return;
+  }
   const name = agentInfo(c.agent).Name;
   $('#messages').innerHTML = c.messages.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="body">${esc(m.text)}</div></div>`
@@ -278,7 +331,7 @@ async function checkAgents() {
   renderAgents();
 }
 
-function newChat() { current = null; render(); $('#input').focus(); }
+function newChat(m = '') { mode = m; current = null; render(); $('#input').focus(); }
 
 async function send() {
   if (ctrl) return ctrl.abort();
@@ -286,7 +339,7 @@ async function send() {
   if (!text) return;
   let c = chat();
   if (!c) {
-    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, session: '', messages: [], updated: Date.now() };
+    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, mode, session: '', messages: [], updated: Date.now() };
     chats.push(c);
     current = c.id;
   }
@@ -298,7 +351,7 @@ async function send() {
   ctrl = new AbortController();
   render();
   try {
-    const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ agent: c.agent, session: c.session, prompt: text }), signal: ctrl.signal });
+    const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ agent: c.agent, mode: c.mode || '', session: c.session, prompt: text }), signal: ctrl.signal });
     if (!res.ok) throw new Error(await res.text());
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = '';
@@ -332,7 +385,8 @@ $('#form').addEventListener('submit', (e) => { e.preventDefault(); send(); });
 $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
 $('#input').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; updateSend(); });
 $('#search').addEventListener('input', (e) => { query = e.target.value; renderChats(); });
-$('#newChat').addEventListener('click', newChat);
+$('#newChat').addEventListener('click', () => newChat());
+$('#spaces').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b && !ctrl) newChat(b.dataset.mode); });
 $('#retry').addEventListener('click', checkAgents);
 $('#recheck').addEventListener('click', checkAgents);
 $('#hideSide').addEventListener('click', () => { document.body.classList.add('collapsed'); $('#openSide').hidden = false; });
@@ -345,7 +399,7 @@ document.addEventListener('click', (e) => {
   if (ag) {
     pick = ag.dataset.agent;
     localStorage.setItem('nebula-agent', pick);
-    if (chat()?.messages.length && chat().agent !== pick) newChat(); // a conversation stays with the AI it started with
+    if (chat()?.messages.length && chat().agent !== pick) newChat(curMode()); // a conversation stays with the AI it started with
     else renderAgents();
   } else if (del) {
     e.preventDefault();

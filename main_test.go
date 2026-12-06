@@ -21,7 +21,11 @@ func fakeProgram(t *testing.T, name, body string) {
 }
 
 func collect(a agent, ctx context.Context, session, prompt string) (text, sess, errs string) {
-	a.run(ctx, os.TempDir(), session, prompt, func(e event) {
+	return collectMode(a, ctx, session, "", prompt)
+}
+
+func collectMode(a agent, ctx context.Context, session, mode, prompt string) (text, sess, errs string) {
+	a.run(ctx, os.TempDir(), session, mode, prompt, func(e event) {
 		text += e.Text
 		sess += e.Session
 		errs += e.Error
@@ -45,12 +49,12 @@ func TestClaudeStreamsTextAndSession(t *testing.T) {
 `+claudeStream+`
 EOF
 `)
-	text, sess, errs := collect(agents["claude"], context.Background(), "old-session", "What's 2 + 2? \"quotes\" & pipes |")
+	text, sess, errs := collectMode(agents["claude"], context.Background(), "old-session", "roblox", "What's 2 + 2? \"quotes\" & pipes |")
 	if text != "Hello there, friend!" || sess != "s1" || errs != "" {
 		t.Fatalf("text %q session %q errors %q", text, sess, errs)
 	}
 	got, _ := os.ReadFile(log)
-	for _, want := range []string{"--tools  --strict-mcp-config", "--setting-sources project", "--resume old-session", `What's 2 + 2? "quotes" & pipes |`} {
+	for _, want := range []string{"--tools  --strict-mcp-config", "--setting-sources project", "--resume old-session", "Write Luau for current Roblox APIs", `What's 2 + 2? "quotes" & pipes |`} {
 		if !strings.Contains(string(got), want) {
 			t.Errorf("claude was started without %q:\n%s", want, got)
 		}
@@ -86,6 +90,12 @@ EOF
 	got, _ := os.ReadFile(log)
 	if !strings.Contains(string(got), "--sandbox read-only --ignore-user-config resume t8 -") {
 		t.Fatalf("codex args: %s", got)
+	}
+	// A new Codex chat gets Nebula's instructions at the start of the first message.
+	fakeProgram(t, "codex", `cat > `+log+`; echo '{"type":"thread.started","thread_id":"t1"}'`)
+	collectMode(agents["codex"], context.Background(), "", "study", "hi")
+	if got, _ := os.ReadFile(log); !strings.HasPrefix(string(got), systemPrompt) || !strings.Contains(string(got), "The user is studying") || !strings.HasSuffix(string(got), "\n\nhi") {
+		t.Fatalf("codex prompt: %q", got)
 	}
 	fakeProgram(t, "codex", `cat > /dev/null; echo '{"type":"turn.failed","error":{"message":"usage limit reached"}}'`)
 	if _, _, errs := collect(agents["codex"], context.Background(), "", "hi"); errs != "usage limit reached" {
@@ -146,6 +156,9 @@ func TestServerGuardsAndSavesChats(t *testing.T) {
 		t.Fatalf("chats didn't round-trip: %q", w.Body.String())
 	}
 
+	if w := do("POST", "/api/chat", s.host, s.token, `{"agent":"claude","mode":"hacker","prompt":"hi"}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("an unknown mode must be refused, got %d", w.Code)
+	}
 	fakeProgram(t, "claude", "cat > /dev/null; cat <<'EOF'\n"+claudeStream+"\nEOF\n")
 	w := do("POST", "/api/chat", s.host, s.token, `{"agent":"claude","prompt":"hi"}`)
 	if got := w.Body.String(); got != "{\"session\":\"s1\"}\n{\"text\":\"Hello there\"}\n{\"text\":\", friend!\"}\n" {

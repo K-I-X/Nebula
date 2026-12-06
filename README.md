@@ -14,6 +14,7 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 ## What it does
 
 - Chats with Claude or ChatGPT. Replies stream in, and you can stop one with **Stop** or Esc.
+- Spaces in the sidebar: Coding, Study & School, Work & Productivity, Roblox Studio, Game Development and Animation. Each tells the AI what kind of help you want and has its own suggestions. They only change the chat: Nebula can't open Roblox Studio or other apps, so you copy its code in yourself.
 - Keeps each conversation's memory: a follow-up continues the same session.
 - Saves chats on this PC only, in `%AppData%\Nebula\chats.json`. Delete a chat with ×.
 - Follows the Windows light or dark setting, or pick one in Settings. Settings also shows whether Claude and ChatGPT are set up.
