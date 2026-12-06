@@ -80,7 +80,7 @@ func openWindow(url, dir string) {
 	pSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, 0x0020|0x0001|0x0002|0x0004)                      // SWP_FRAMECHANGED|NOSIZE|NOMOVE|NOZORDER
 	w.SetSize(560, 420, webview2.HintMin)
 	// Nebula's own window buttons, and dragging the window by its top strip.
-	w.Bind("nebulaWindow", func(action string) {
+	w.Bind("nebulaWindow", func(action string) bool { // answers whether the window is now maximized
 		switch action {
 		case "drag":
 			pReleaseCapture.Call()
@@ -96,6 +96,8 @@ func openWindow(url, dir string) {
 		case "close":
 			pPostMessage.Call(hwnd, 0x0010, 0, 0) // WM_CLOSE
 		}
+		z, _, _ := pIsZoomed.Call(hwnd)
+		return z != 0
 	})
 	w.Navigate(url)
 	w.Run()

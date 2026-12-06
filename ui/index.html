@@ -118,11 +118,13 @@
   /* Windows app: Nebula draws its own title bar (window buttons, and a strip to drag the window by) */
   .dragbar { position: absolute; top: 0; left: 0; right: 0; height: 36px; z-index: 1; }
   #openSide { z-index: 2; }
-  .winbar { position: fixed; top: 0; right: 0; display: flex; z-index: 3; }
-  .winbar button { display: grid; place-items: center; width: 46px; height: 36px; color: var(--muted); }
+  .winbar { position: fixed; top: 6px; right: 8px; display: flex; gap: 2px; z-index: 3; }
+  .winbar button { display: grid; place-items: center; width: 36px; height: 28px; border-radius: 8px; color: var(--muted); transition: background .12s, color .12s; }
   .winbar button:hover { background: var(--raised); color: var(--text); }
-  .winbar .close:hover { background: #c42b1c; color: #fff; }
-  .winbar svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+  .winbar button:active { background: var(--line-strong); }
+  .winbar .close:hover { background: #e5484d; color: #fff; }
+  .winbar .close:active { background: #c93a3f; }
+  .winbar svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   .native #messages { padding-top: 44px; }
 
   /* Settings */
@@ -173,9 +175,9 @@
   <button class="icon-btn" id="openSide" aria-label="Show sidebar" title="Show sidebar" hidden><svg class="i"><use href="#i-panel"/></svg></button>
   <div class="dragbar" hidden></div>
   <div class="winbar" hidden>
-    <button type="button" data-win="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
-    <button type="button" data-win="max" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></button>
-    <button type="button" class="close" data-win="close" aria-label="Close" title="Close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></button>
+    <button type="button" data-win="min" aria-label="Minimize" title="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+    <button type="button" data-win="max" aria-label="Maximize" title="Maximize"><svg viewBox="0 0 12 12"><rect x="2" y="2" width="8" height="8" rx="2"/></svg></button>
+    <button type="button" class="close" data-win="close" aria-label="Close" title="Close"><svg viewBox="0 0 12 12"><path d="m2.5 2.5 7 7M9.5 2.5l-7 7"/></svg></button>
   </div>
   <div id="messages" aria-live="polite" hidden></div>
   <div class="home" id="home">
@@ -435,6 +437,16 @@ if (window.nebulaWindow) { // only inside the Windows app
   const bar = (e) => e.target.closest('.dragbar, .brand') && !e.target.closest('button');
   document.addEventListener('mousedown', (e) => { if (e.button === 0 && e.detail === 1 && bar(e)) nebulaWindow('drag'); });
   document.addEventListener('dblclick', (e) => { if (bar(e)) nebulaWindow('max'); });
+  // Maximized, the middle button shows two overlapping squares and restores the window.
+  const maxIcon = async () => {
+    const maxed = await nebulaWindow('state');
+    const b = document.querySelector('[data-win=max]');
+    b.title = maxed ? 'Restore' : 'Maximize';
+    b.setAttribute('aria-label', b.title);
+    b.querySelector('svg').innerHTML = maxed ? '<rect x="2" y="4" width="6" height="6" rx="1.5"/><path d="M4.5 2H8.5A1.5 1.5 0 0 1 10 3.5V7.5"/>' : '<rect x="2" y="2" width="8" height="8" rx="2"/>';
+  };
+  addEventListener('resize', maxIcon);
+  maxIcon();
   document.querySelector('.winbar').addEventListener('click', (e) => { const b = e.target.closest('[data-win]'); if (b) nebulaWindow(b.dataset.win); });
 }
 
