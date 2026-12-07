@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"net/url"
 	"os/exec"
 	"path/filepath"
 	"runtime"
@@ -80,6 +81,7 @@ func openWindow(url, dir string) {
 	pSetWindowPos.Call(hwnd, 0, 0, 0, 0, 0, 0x0020|0x0001|0x0002|0x0004)                      // SWP_FRAMECHANGED|NOSIZE|NOMOVE|NOZORDER
 	w.SetSize(560, 420, webview2.HintMin)
 	// Nebula's own window buttons, and dragging the window by its top strip.
+	w.Bind("nebulaOpen", openLink)
 	w.Bind("nebulaWindow", func(action string) bool { // answers whether the window is now maximized
 		switch action {
 		case "drag":
@@ -116,4 +118,11 @@ func command(ctx context.Context, exe string, args ...string) *exec.Cmd {
 	}
 	cmd.WaitDelay = 5 * time.Second
 	return cmd
+}
+
+// openLink opens a link from a reply in the default browser. Only web links: never files or other programs.
+func openLink(link string) {
+	if u, err := url.Parse(link); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		exec.Command("rundll32", "url.dll,FileProtocolHandler", u.String()).Start()
+	}
 }

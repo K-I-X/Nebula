@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - run: go test ./...
+      - run: go test ./... && node ui/markdown_test.mjs
       - run: GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o Nebula.exe .
       - run: gh release upload "$TAG" Nebula.exe --clobber
         env:

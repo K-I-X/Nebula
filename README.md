@@ -45,6 +45,7 @@ GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w -H windowsgui" -o N
 
 ```bash
 go test ./...
+node ui/markdown_test.mjs
 ```
 
 On Linux or Mac, `go run .` serves the same page at a local address for development.
