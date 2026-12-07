@@ -41,10 +41,15 @@ Install the free [Blender MCP add-on](https://github.com/ahujasid/blender-mcp) a
 claude mcp add blender -- uvx blender-mcp
 ```
 
+### Character voices (optional)
+
+In **Settings > Character voices**, paste an API key from your [ElevenLabs](https://elevenlabs.io) account (Developers > API Keys). In the Animation space Nebula then designs an original voice for each character, saves each character's voice in the show bible, records every line into the show folder's `voices` folder with acting cues like [excited] or [whispers], places the lines on Blender's timeline and lip-syncs the mouth. ElevenLabs' free plan has a small monthly limit; more costs money. Nebula won't imitate real actors or existing characters.
+
 ## Safety
 
 - Outside the working spaces, and always with ChatGPT, the AI only chats: its tools are off (Claude runs with `--tools ""`, Codex with a read-only sandbox) and it runs in an empty folder, so it can't read or change your files.
 - In Coding, Game Development and Work, Claude can only read, create and edit files inside the folder you chose. Claude Code itself refuses anything outside it, and Nebula gives it no tool that runs programs or deletes files. Nebula won't accept a whole drive or your user folder.
+- The ElevenLabs key is kept in `%AppData%\Nebula\secrets.json`, used only for calls to ElevenLabs, and never shown back in the window. Voice lines are only saved inside the show folder.
 - In Roblox Studio and Animation, Claude gets only that app's connection. It's told to ask before deleting or replacing your work; Studio's changes can be undone with Ctrl+Z.
 - Your own Claude Code settings, hooks and plugins are left out of Nebula's chats.
 - Nebula listens only on this PC (127.0.0.1), and only Nebula's own window can use it: other programs and websites are refused.

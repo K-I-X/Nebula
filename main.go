@@ -68,6 +68,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		json.NewEncoder(w).Encode(setup)
+	case r.URL.Path == "/api/voices":
+		s.voicesKey(w, r)
 	case r.URL.Path == "/api/chats" && r.Method == http.MethodGet:
 		b, err := os.ReadFile(filepath.Join(s.dir, "chats.json"))
 		if err != nil {
@@ -78,6 +80,32 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.saveChats(w, r)
 	case r.URL.Path == "/api/chat" && r.Method == http.MethodPost:
 		s.chat(w, r)
+	default:
+		http.NotFound(w, r)
+	}
+}
+
+// voicesKey says whether an ElevenLabs key is saved (never the key itself), saves a new one after checking it, or removes it.
+func (s *server) voicesKey(w http.ResponseWriter, r *http.Request) {
+	switch r.Method {
+	case http.MethodGet:
+		json.NewEncoder(w).Encode(map[string]bool{"set": readKey(s.dir) != ""})
+	case http.MethodPut:
+		var req struct{ Key string }
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req) != nil || strings.TrimSpace(req.Key) == "" {
+			http.Error(w, "Paste your ElevenLabs API key first.", http.StatusBadRequest)
+			return
+		}
+		key := strings.TrimSpace(req.Key)
+		if err := checkKey(key); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if err := writeKey(s.dir, key); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+	case http.MethodDelete:
+		os.Remove(filepath.Join(s.dir, "secrets.json"))
 	default:
 		http.NotFound(w, r)
 	}
@@ -134,6 +162,10 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	if len(os.Args) == 4 && os.Args[1] == "--voices" { // started by Claude Code as the voice tool
+		serveVoices(os.Stdin, os.Stdout, os.Args[2], os.Args[3])
+		return
+	}
 	config, _ := os.UserConfigDir()
 	dir := filepath.Join(config, "Nebula")
 	os.MkdirAll(dir, 0o700)

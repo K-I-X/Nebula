@@ -167,6 +167,12 @@
   .status-list { display: grid; gap: 10px; font-size: 14px; }
   .status-list div { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; }
   .status-list small { grid-column: 2; color: var(--muted); font-size: 13px; }
+  .voices-status { margin: 0 0 8px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .voices-status button { color: #7b5cff; font-weight: 600; margin-left: auto; }
+  .voices-status.bad { color: var(--danger); }
+  .keyrow { display: flex; gap: 8px; margin: 0 0 8px; }
+  .keyrow input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--bg); }
+  .voices-note { margin: 0; font-size: 12.5px; color: var(--muted); }
   .dialog-foot { display: flex; justify-content: space-between; margin-top: 24px; }
   .btn { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-strong); }
   .btn:hover { background: var(--raised); }
@@ -240,6 +246,10 @@
   <div class="switch" id="theme"><button type="button" data-theme="system">System</button><button type="button" data-theme="light">Light</button><button type="button" data-theme="dark">Dark</button></div>
   <h3>AI</h3>
   <div class="status-list" id="statusList"></div>
+  <h3>Character voices</h3>
+  <p class="voices-status" id="voicesStatus">Checking…</p>
+  <form class="keyrow" id="keyForm" hidden><input type="password" id="voicesKey" placeholder="Paste your ElevenLabs API key" autocomplete="off" aria-label="ElevenLabs API key"><button class="btn" type="submit">Save</button></form>
+  <p class="voices-note">For voices in the Animation space, through your own ElevenLabs account. Get a key at elevenlabs.io under Developers, API Keys. The free plan has a small monthly limit; more costs money. The key stays on this PC.</p>
   <div class="dialog-foot"><button class="btn" type="button" id="recheck">Check again</button><button class="btn" type="button" id="closeSettings">Done</button></div>
 </dialog>
 <script>
@@ -274,7 +284,7 @@ const MODES = {
     ['Make a browser game', 'A 2D platformer, ready to play', 'Make a complete 2D platformer in this folder with HTML, CSS and JavaScript: a start screen, 3 levels, coins, a score and smooth controls. I open index.html to play.'],
     ['Add a feature', 'To the game in this folder', 'Look at the game in this folder and add '],
     ['Fix my game', 'Find bugs in the code', 'Read the game code in this folder, find bugs and fix them.']] },
-  animation: { name: 'Animation', icon: 'i-film', app: 'Blender', folder: true, folderWord: 'show', h: 'What are we animating?', sub: 'Nebula makes cartoons, show episodes and trailers in Blender and saves the videos to your show folder', ideas: [
+  animation: { name: 'Animation', icon: 'i-film', app: 'Blender', folder: true, folderWord: 'show', voices: true, h: 'What are we animating?', sub: 'Nebula makes cartoons, show episodes and trailers in Blender and saves the videos to your show folder', ideas: [
     ['Make an episode', 'Script, shots, animation, video', 'Make a 30-second cartoon episode of my show: write the script and shot list, build the scenes, animate it and render the video. The story: '],
     ['Next episode', 'Continues from your show bible', 'Make the next episode of my show, following the show bible and what happened in the earlier episodes. This time: '],
     ['Create a character', 'Saved to your show bible', 'Create a cartoon character for my show and add them to the show bible: '],
@@ -282,7 +292,7 @@ const MODES = {
     ['Trailer', 'A full trailer that builds', 'Make a 45-second trailer for my show that introduces the characters, builds up with faster cuts to one big moment, and ends on the title card. The release line: '],
     ['Title sequence', 'An intro for your show', 'Make a 10-second animated title sequence for my show called ']] },
 };
-let mode = '', shownId = null, spaceSetup = null;
+let mode = '', shownId = null, spaceSetup = null, voicesSet = null;
 const folders = JSON.parse(localStorage.getItem('nebula-folders') || '{}'); // the folder each space last worked in
 let chats = [], current = null, agents = null, ctrl = null, saveTimer = 0, query = '';
 let pick = localStorage.getItem('nebula-agent') || 'claude';
@@ -449,6 +459,8 @@ function renderWorkbar() {
     rows.push(f ? `<svg class="i"><use href="#i-folder"/></svg><span title="${esc(f)}">${m.folderWord ? 'Saves to' : 'Works in'} <strong>${esc(base(f))}</strong>, and only changes files there</span>${started ? '' : '<button type="button" data-folder>Change</button>'}`
       : `<svg class="i"><use href="#i-folder"/></svg><span>Choose ${what}. Nebula only changes files inside it.</span><button type="button" data-folder>Choose folder</button>`);
   }
+  if (m.voices) rows.push(voicesSet ? '<span class="ready"></span><span>Character voices ready (ElevenLabs)</span>'
+    : `<span>${voicesSet === null ? 'Checking voices…' : 'Add an ElevenLabs key in Settings for character voices.'}</span>${voicesSet === null ? '' : '<button type="button" data-open-settings>Settings</button>'}`);
   bar.innerHTML = rows.map((r) => `<div>${r}</div>`).join('');
 }
 
@@ -461,6 +473,15 @@ function pickFolder() {
   };
   if (window.nebulaPickFolder) { window.nebulaFolderPicked = set; nebulaPickFolder(); } // the Windows folder picker
   else { const f = prompt('Full path of the folder Nebula works in:', workFolder()); if (f) set(f.trim().replace(/^"|"$/g, '')); }
+}
+
+// The ElevenLabs key: the page only ever learns whether one is saved.
+async function checkVoices() {
+  voicesSet = (await (await api('/api/voices')).json()).set;
+  $('#voicesStatus').classList.remove('bad');
+  $('#voicesStatus').innerHTML = voicesSet ? '<span class="ai-dot ai-codex"></span>ElevenLabs key saved<button type="button" id="removeKey">Remove</button>' : 'No ElevenLabs key yet';
+  $('#keyForm').hidden = voicesSet;
+  renderWorkbar();
 }
 
 async function checkSpaces() {
@@ -554,6 +575,20 @@ $('#spaces').addEventListener('click', (e) => {
 });
 $('#retry').addEventListener('click', checkAgents);
 $('#recheck').addEventListener('click', checkAgents);
+$('#keyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#voicesStatus').textContent = 'Checking the key with ElevenLabs…';
+  const res = await api('/api/voices', { method: 'PUT', body: JSON.stringify({ key: $('#voicesKey').value }) });
+  $('#voicesKey').value = '';
+  if (res.ok) return checkVoices();
+  $('#voicesStatus').textContent = (await res.text()).trim();
+  $('#voicesStatus').classList.add('bad');
+});
+$('#voicesStatus').addEventListener('click', async (e) => {
+  if (e.target.id !== 'removeKey' || !confirm('Remove the ElevenLabs key from Nebula?')) return;
+  await api('/api/voices', { method: 'DELETE' });
+  checkVoices();
+});
 $('#hideSide').addEventListener('click', () => { document.body.classList.add('collapsed'); $('#openSide').hidden = false; });
 $('#openSide').addEventListener('click', () => { document.body.classList.remove('collapsed'); $('#openSide').hidden = true; });
 $('#openSettings').addEventListener('click', () => $('#settings').showModal());
@@ -568,6 +603,7 @@ document.addEventListener('click', (e) => {
     else { renderAgents(); renderWorkbar(); updateSend(); }
   } else if (e.target.closest('[data-folder]')) pickFolder();
   else if (e.target.closest('[data-recheck]')) checkSpaces();
+  else if (e.target.closest('[data-open-settings]')) $('#settings').showModal();
   else if (del) {
     e.preventDefault();
     if (!confirm('Delete this chat?')) return;
@@ -610,6 +646,7 @@ applyTheme();
   $('#input').focus();
   checkAgents();
   checkSpaces();
+  checkVoices();
 })();
 </script>
 </body>
