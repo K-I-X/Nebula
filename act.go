@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // action is what a reply may do. The zero value only chats.
@@ -34,7 +35,7 @@ var spaces = map[string]space{
 	"roblox": {
 		MCP: regexp.MustCompile(`(?i)roblox|studio`),
 		Setup: "Nebula isn't connected to Roblox Studio yet. In Studio, open the Assistant, then its menu > Manage MCP Servers (Settings > MCP Servers in newer versions). " +
-			"Turn on Enable Studio as MCP server, and under Quick connect turn on Claude Code. Keep your place open in Studio, then click Check again.",
+			"Turn on Enable Studio as MCP server and keep your place open. If Nebula still can't find it, restart Studio once, or under Quick connect turn on Claude Code or Claude Desktop. Then click Check again.",
 		Prompt: "You are connected to the user's open Roblox Studio place through the Roblox Studio tools. Do the work yourself with those tools instead of telling the user what to do: " +
 			"build and arrange parts and models, write Scripts, LocalScripts and ModuleScripts in the right services, then playtest, read the output and fix errors until it works. " +
 			"Use current Luau and Roblox APIs, and keep the server in charge of anything players could exploit. Aim for a complete, polished, original game with a clear game loop, " +
@@ -77,29 +78,57 @@ func claudeConfig() string {
 	return filepath.Join(home, ".claude.json")
 }
 
-// findMCP finds the user's MCP server whose name matches, in Claude Code's user settings or any project's.
+// desktopConfig is Claude Desktop's settings, where Studio's Quick connect and many guides add MCP servers too.
+func desktopConfig() string {
+	d, _ := os.UserConfigDir()
+	return filepath.Join(d, "Claude", "claude_desktop_config.json")
+}
+
+// studioLauncher is the MCP launcher Roblox Studio installs on Windows. Nebula hands it to Claude itself,
+// so Studio works without Quick connect.
+func studioLauncher() string {
+	if d := os.Getenv("LOCALAPPDATA"); d != "" {
+		return filepath.Join(d, "Roblox", "mcp.bat")
+	}
+	return ""
+}
+
+// newest is the most recently changed file matching the pattern, or "".
+func newest(pattern string) (best string) {
+	files, _ := filepath.Glob(pattern)
+	var at time.Time
+	for _, f := range files {
+		if st, err := os.Stat(f); err == nil && st.ModTime().After(at) {
+			best, at = f, st.ModTime()
+		}
+	}
+	return best
+}
+
+// findMCP finds the user's MCP server whose name matches, in Claude Code's settings (user or any project's)
+// or Claude Desktop's, and for Roblox Studio falls back to the launcher Studio installs.
 func findMCP(re *regexp.Regexp) (name string, server json.RawMessage, ok bool) {
-	b, err := os.ReadFile(claudeConfig())
-	if err != nil {
-		return "", nil, false
-	}
-	var c struct {
-		MCPServers map[string]json.RawMessage `json:"mcpServers"`
-		Projects   map[string]struct {
+	var lists []map[string]json.RawMessage
+	for _, f := range []string{claudeConfig(), desktopConfig()} {
+		b, _ := os.ReadFile(f)
+		var c struct {
 			MCPServers map[string]json.RawMessage `json:"mcpServers"`
-		} `json:"projects"`
-	}
-	if json.Unmarshal(b, &c) != nil {
-		return "", nil, false
-	}
-	lists := []map[string]json.RawMessage{c.MCPServers}
-	projects := make([]string, 0, len(c.Projects))
-	for p := range c.Projects {
-		projects = append(projects, p)
-	}
-	sort.Strings(projects)
-	for _, p := range projects {
-		lists = append(lists, c.Projects[p].MCPServers)
+			Projects   map[string]struct {
+				MCPServers map[string]json.RawMessage `json:"mcpServers"`
+			} `json:"projects"`
+		}
+		if json.Unmarshal(b, &c) != nil {
+			continue
+		}
+		lists = append(lists, c.MCPServers)
+		projects := make([]string, 0, len(c.Projects))
+		for p := range c.Projects {
+			projects = append(projects, p)
+		}
+		sort.Strings(projects)
+		for _, p := range projects {
+			lists = append(lists, c.Projects[p].MCPServers)
+		}
 	}
 	for _, list := range lists {
 		names := make([]string, 0, len(list))
@@ -111,6 +140,16 @@ func findMCP(re *regexp.Regexp) (name string, server json.RawMessage, ok bool) {
 			if re.MatchString(n) {
 				return n, list[n], true
 			}
+		}
+	}
+	if bat := studioLauncher(); re.MatchString("Roblox Studio") && bat != "" {
+		if _, err := os.Stat(bat); err == nil {
+			s, _ := json.Marshal(map[string]any{"command": "cmd.exe", "args": []string{"/c", bat}})
+			// mcp.bat breaks on a path with spaces (a user name like "Sam Lee"): start Studio's newest StudioMCP.exe directly then.
+			if exe := newest(filepath.Join(filepath.Dir(bat), "Versions", "*", "StudioMCP.exe")); strings.Contains(bat, " ") && exe != "" {
+				s, _ = json.Marshal(map[string]any{"command": exe})
+			}
+			return "Roblox_Studio", s, true
 		}
 	}
 	return "", nil, false

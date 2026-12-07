@@ -6,11 +6,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeClaudeConfig(t *testing.T, cfg string) {
 	dir := t.TempDir()
 	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("XDG_CONFIG_HOME", dir) // no Claude Desktop settings
+	t.Setenv("APPDATA", dir)
+	t.Setenv("LOCALAPPDATA", dir) // no Studio launcher
 	if err := os.WriteFile(filepath.Join(dir, ".claude.json"), []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -31,6 +35,36 @@ func TestFindsStudioAndBlender(t *testing.T) {
 	writeClaudeConfig(t, `{"mcpServers":{"github":{"command":"gh"}}}`)
 	if _, _, ok := findMCP(spaces["roblox"].MCP); ok {
 		t.Fatal("found a Studio server that isn't there")
+	}
+	// Studio turned on for Claude Desktop only.
+	cfg, _ := os.UserConfigDir()
+	os.MkdirAll(filepath.Join(cfg, "Claude"), 0o755)
+	os.WriteFile(desktopConfig(), []byte(`{"mcpServers":{"Roblox_Studio":{"command":"cmd.exe","args":["/c","x.bat"]}}}`), 0o600)
+	if n, _, ok := findMCP(spaces["roblox"].MCP); !ok || n != "Roblox_Studio" {
+		t.Fatalf("Claude Desktop's Studio server: %q %v", n, ok)
+	}
+	// No settings anywhere, but Studio's own launcher is installed.
+	os.Remove(desktopConfig())
+	os.MkdirAll(filepath.Join(os.Getenv("LOCALAPPDATA"), "Roblox"), 0o755)
+	os.WriteFile(studioLauncher(), []byte("@echo off"), 0o644)
+	if n, s, ok := findMCP(spaces["roblox"].MCP); !ok || n != "Roblox_Studio" || !strings.Contains(string(s), `mcp.bat`) {
+		t.Fatalf("Studio launcher: %q %s %v", n, s, ok)
+	}
+	if _, _, ok := findMCP(spaces["animation"].MCP); ok {
+		t.Fatal("the Studio launcher isn't Blender")
+	}
+	// With a space in the path, Studio's newest StudioMCP.exe instead of mcp.bat.
+	spaced := filepath.Join(t.TempDir(), "Sam Lee")
+	t.Setenv("LOCALAPPDATA", spaced)
+	for i, v := range []string{"version-old", "version-new"} {
+		os.MkdirAll(filepath.Join(spaced, "Roblox", "Versions", v), 0o755)
+		exe := filepath.Join(spaced, "Roblox", "Versions", v, "StudioMCP.exe")
+		os.WriteFile(exe, nil, 0o755)
+		os.Chtimes(exe, time.Now(), time.Now().Add(time.Duration(i)*time.Hour))
+	}
+	os.WriteFile(studioLauncher(), []byte("@echo off"), 0o644)
+	if _, s, _ := findMCP(spaces["roblox"].MCP); !strings.Contains(string(s), "version-new") || strings.Contains(string(s), "cmd.exe") {
+		t.Fatalf("spaced path: %s", s)
 	}
 }
 

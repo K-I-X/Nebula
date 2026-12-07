@@ -31,7 +31,7 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 
 ### Connect Roblox Studio (once)
 
-Update Studio. Open the Assistant, then its menu > **Manage MCP Servers** (**Settings > MCP Servers** in newer versions). Turn on **Enable Studio as MCP server**, and under **Quick connect** turn on **Claude Code**. Keep your place open in Studio while Nebula works. Nebula finds the connection in Claude Code's settings and says on the Roblox Studio page whether it's set up.
+Update Studio. Open the Assistant, then its menu > **Manage MCP Servers** (**Settings > MCP Servers** in newer versions) and turn on **Enable Studio as MCP server**. Keep your place open in Studio while Nebula works. Nebula starts Studio's own MCP launcher (`%LOCALAPPDATA%\Roblox\mcp.bat`) itself, so Quick connect isn't needed; it also uses a Studio server set up for Claude Code or Claude Desktop. The Roblox Studio page says whether it's found.
 
 ### Connect Blender (once)
 
