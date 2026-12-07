@@ -77,18 +77,35 @@ func TestPrepare(t *testing.T) {
 	}
 }
 
+func TestAnimationUsesBlenderAndTheShowFolder(t *testing.T) {
+	writeClaudeConfig(t, `{"mcpServers":{"blender":{"command":"uvx","args":["blender-mcp"]}}}`)
+	show := t.TempDir()
+	if _, _, _, err := prepare("claude", "animation", "", t.TempDir()); err == nil {
+		t.Fatal("animation needs a show folder")
+	}
+	system, dir, act, err := prepare("claude", "animation", show, t.TempDir())
+	if err != nil || dir != show || act.Tools == "" || act.Allow != "mcp__blender" || !strings.Contains(system, "show.md") {
+		t.Fatalf("%v %q %+v", err, dir, act)
+	}
+	args := strings.Join(agents["claude"].args("", system, act), " ")
+	if !strings.Contains(args, "--tools Read,Write,Edit,Glob,Grep") || !strings.Contains(args, "--allowedTools mcp__blender") {
+		t.Fatalf("args: %s", args)
+	}
+}
+
 func TestClaudeSteps(t *testing.T) {
 	var got []event
 	for _, line := range []string{
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"C:\\game\\main.lua","content":"x"}}]}}`,
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__Roblox_Studio__run_code","input":{"command":"print(1)"}}]}}`,
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__blender__get_scene_info","input":{}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"mcp__studio__some_new_tool","input":{}}]}}`,
 		`{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":[{"type":"text","text":"Claude requested permissions to write to /etc/x"}]}]}}`,
 		`{"type":"stream_event","event":{"type":"content_block_start","index":2,"content_block":{"type":"text","text":""}}}`,
 	} {
 		parseClaude([]byte(line), func(e event) { got = append(got, e) })
 	}
-	want := []event{{Step: "Writing main.lua"}, {Step: "Ran code in Studio"}, {Step: "Get scene info"},
+	want := []event{{Step: "Writing main.lua"}, {Step: "Ran code in Studio"}, {Step: "Looked at the Blender scene"}, {Step: "Some new tool"},
 		{Step: "That didn't work: Claude requested permissions to write to /etc/x"}, {Text: "\n\n"}}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v", got)

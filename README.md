@@ -21,7 +21,7 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 | Roblox Studio | Builds in your open Studio place: parts, scripts, playtests, reading Output and fixing errors. |
 | Coding, Game Development | Writes and edits the code in a folder you choose. |
 | Work & Productivity | Writes documents, plans and lists as files in a folder you choose. |
-| Animation | Works in your open Blender scene: objects, lights, cameras and keyframes. |
+| Animation | Makes cartoons and show episodes in your open Blender: a show bible that keeps characters the same across episodes, a script and shot list per episode, cartoon characters and sets, a camera per shot, animation, and the finished MP4 in your show folder. No voices or music. |
 | Study & School | Chats and teaches step by step. |
 
   With ChatGPT picked, every space only chats.

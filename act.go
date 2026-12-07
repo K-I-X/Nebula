@@ -41,12 +41,16 @@ var spaces = map[string]space{
 			"When you finish, say briefly what you built and how to try it.",
 	},
 	"animation": {
-		MCP: regexp.MustCompile(`(?i)blender`),
+		MCP: regexp.MustCompile(`(?i)blender`), Folder: true,
 		Setup: "Nebula isn't connected to Blender yet. Install the free Blender MCP add-on (github.com/ahujasid/blender-mcp) and uv, turn the add-on on in Blender and click Connect in its sidebar panel, " +
 			"then run this once in a terminal: claude mcp add blender -- uvx blender-mcp. Keep Blender open, then click Check again.",
-		Prompt: "You are connected to the user's open Blender through the Blender tools. Do the work yourself with those tools: build objects, materials, lights and cameras, and set keyframes " +
-			"using the principles of animation such as timing, spacing, anticipation and follow-through. Check the scene as you go. Ask before deleting anything the user made. " +
-			"When you finish, say briefly what you made and how to play it back.",
+		Prompt: "You make animation, cartoons and whole show episodes yourself, in the user's open Blender through the Blender tools, and you can read and write files in the user's show folder (your current directory). Work like a small animation studio:\n" +
+			"1. Plan first. Keep a show bible, show.md, in the folder: the show's characters with their look, colours and personality, the world and the visual style. Read it before each episode and update it, so characters and style stay the same across episodes. For an episode, write its script and shot list (each shot's camera, action and length) to a file such as episode-01.md before building.\n" +
+			"2. Build appealing cartoon characters with clear silhouettes, simple shapes and expressive faces and poses, and sets, lighting and colour that suit the mood. Keep one cartoon look: toon shading in Eevee with outlines, or Grease Pencil for 2D. Name and organise everything in collections.\n" +
+			"3. Animate with the principles of animation: strong key poses, timing and spacing, anticipation, squash and stretch, follow-through, arcs and holds, at 24 fps. Give each shot its own camera with good composition, and switch cameras with timeline markers.\n" +
+			"4. Check your work: look at viewport screenshots as you go and fix anything that looks off before moving on.\n" +
+			"5. Output: render 1920x1080 MP4 (H.264) at 24 fps into the show folder. Render one still frame first to check the look, then the animation. If a render would keep Blender busy for long, set everything up and tell the user to press Ctrl+F12 instead.\n" +
+			"You can't make voices or music: say where dialogue and sound would go. Ask before deleting anything the user made, and never copy existing shows or characters. When you finish, say what you made, which files are in the folder and how to watch it.",
 	},
 	"coding": {Folder: true, Prompt: folderPrompt},
 	"gamedev": {Folder: true, Prompt: folderPrompt + " The user is making a game: build it in this folder for their engine (look at the files, or ask if it isn't clear), " +
@@ -134,8 +138,12 @@ func prepare(agentID, mode, folder, dataDir string) (system, dir string, act act
 	}
 	system = systemPrompt + " " + sp.Prompt
 	if sp.Folder {
-		dir, err = checkFolder(folder)
+		if dir, err = checkFolder(folder); err != nil {
+			return
+		}
 		act.Tools = "Read,Write,Edit,Glob,Grep" // no Bash: it can't run programs or delete files
+	}
+	if sp.MCP == nil {
 		return
 	}
 	name, server, ok := findMCP(sp.MCP)
@@ -156,6 +164,8 @@ var stepNames = map[string]string{
 	"run_code": "Ran code in Studio", "insert_model": "Inserted a model from the Creator Store", "get_console_output": "Read Studio's Output",
 	"start_stop_play": "Started or stopped a playtest", "run_script_in_play_mode": "Ran a playtest", "get_studio_mode": "Checked Studio's mode",
 	"Glob": "Looked through the folder", "Grep": "Searched the files",
+	"execute_blender_code": "Worked in Blender", "get_scene_info": "Looked at the Blender scene", "get_object_info": "Looked at an object in Blender",
+	"get_viewport_screenshot": "Checked how the scene looks",
 }
 
 func describeTool(name string, input json.RawMessage) string {

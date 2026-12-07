@@ -124,13 +124,16 @@
   .switch { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--raised); }
   .switch button { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px; border-radius: 7px; font-size: 13.5px; color: var(--muted); }
   .switch button[aria-pressed=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+  .ai-dot.checking { opacity: .35; }
   .ai-dot.off { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
   .hint { font-size: 12.5px; color: var(--faint); }
   #send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--nebula); color: #fff; }
   #send:disabled { background: var(--raised); color: var(--faint); cursor: default; }
   #send.stop { background: var(--text); color: var(--surface); }
-  .workbar { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--raised); font-size: 13.5px; color: var(--muted); }
-  .workbar > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .workbar { display: grid; gap: 6px; margin: 0 0 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--raised); font-size: 13.5px; color: var(--muted); }
+  .workbar > div { display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  .workbar > div + div { padding-top: 6px; border-top: 1px solid var(--line); }
+  .workbar span:not(.ready) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .workbar strong { color: var(--text); font-weight: 600; }
   .workbar button { flex-shrink: 0; height: 28px; padding: 0 10px; border-radius: 7px; color: #7b5cff; font-weight: 600; }
   .workbar button:hover { background: var(--line); }
@@ -251,7 +254,7 @@ const MODES = {
   '': { h: "What's on your mind?", ideas: [['Explain it simply', 'How do black holes form?', 'Explain how black holes form, simply.', 'i-bulb'],
     ['Help me write', 'An email asking for more time', 'Write a short, friendly email asking my teacher for an extension on my homework.', 'i-pen'],
     ['Plan with me', 'Sort out my week', "Help me plan my week. Here's what I have on: ", 'i-cal']] },
-  coding: { name: 'Coding', icon: 'i-code', act: 'folder', h: 'What are we coding?', sub: 'Nebula writes and edits the code itself, in a folder you choose', ideas: [
+  coding: { name: 'Coding', icon: 'i-code', folder: true, h: 'What are we coding?', sub: 'Nebula writes and edits the code itself, in a folder you choose', ideas: [
     ['Build an app', 'A to-do list web app', 'Build a to-do list web app in this folder with HTML, CSS and JavaScript: add, tick off and delete tasks, saved in the browser, and a clean look.'],
     ['Find and fix bugs', 'In the code in this folder', 'Read through the code in this folder, find bugs and fix them. Tell me what you changed.'],
     ['Explain this project', 'What each file does', 'Look through this folder and explain what the project does and what each file is for.']] },
@@ -259,22 +262,22 @@ const MODES = {
     ['Explain a topic', 'Photosynthesis, simply', 'Explain photosynthesis simply, with an example.'],
     ['Quiz me', 'Five questions on any topic', 'Quiz me with five questions on '],
     ['Plan my revision', 'A timetable for my exams', 'Help me make a revision timetable. My exams are: ']] },
-  work: { name: 'Work & Productivity', icon: 'i-case', act: 'folder', h: 'What needs doing?', sub: 'Nebula writes documents, plans and lists into a folder you choose', ideas: [
+  work: { name: 'Work & Productivity', icon: 'i-case', folder: true, h: 'What needs doing?', sub: 'Nebula writes documents, plans and lists into a folder you choose', ideas: [
     ['Make a plan', 'A week plan as a file', "Write my plan for this week as a file, with each day's tasks. Here's what I have on: "],
     ['Write a document', 'A report, letter or guide', 'Write a document called '],
     ['Tidy my notes', 'Turn notes into a clear summary', 'Read the notes in this folder and write a clear summary with action points as a new file.']] },
-  roblox: { name: 'Roblox Studio', icon: 'i-pad', act: 'mcp', app: 'Roblox Studio', h: 'What should we build in Roblox?', sub: 'Nebula builds in your open Studio place: parts, scripts, playtests and fixes', ideas: [
+  roblox: { name: 'Roblox Studio', icon: 'i-pad', app: 'Roblox Studio', h: 'What should we build in Roblox?', sub: 'Nebula builds in your open Studio place: parts, scripts, playtests and fixes', ideas: [
     ['Build an obby', 'Stages, checkpoints and a timer', 'Build an obby with 10 stages that get harder, checkpoints, a timer on screen and a win screen at the end.'],
     ['Add coins', 'Collect them, and they save', 'Add spinning coins around the map that players collect, with a coin counter on screen and leaderstats that save between sessions.'],
     ['Fix my game', 'Playtest it and fix errors', 'Playtest my game, read the Output for errors, and fix them.']] },
-  gamedev: { name: 'Game Development', icon: 'i-layers', act: 'folder', h: 'What game are you making?', sub: 'Nebula builds your game itself, in a folder you choose', ideas: [
+  gamedev: { name: 'Game Development', icon: 'i-layers', folder: true, h: 'What game are you making?', sub: 'Nebula builds your game itself, in a folder you choose', ideas: [
     ['Make a browser game', 'A 2D platformer, ready to play', 'Make a complete 2D platformer in this folder with HTML, CSS and JavaScript: a start screen, 3 levels, coins, a score and smooth controls. I open index.html to play.'],
     ['Add a feature', 'To the game in this folder', 'Look at the game in this folder and add '],
     ['Fix my game', 'Find bugs in the code', 'Read the game code in this folder, find bugs and fix them.']] },
-  animation: { name: 'Animation', icon: 'i-film', act: 'mcp', app: 'Blender', h: 'What are you animating?', sub: 'Nebula animates in your open Blender scene', ideas: [
-    ['Bouncing ball', 'With squash and stretch', 'Animate a bouncing ball with squash and stretch: 48 frames at 24 fps, a floor, a light and a camera.'],
-    ['Spinning logo', 'A smooth looping turntable', 'Make a smooth looping turntable animation of the selected object, 5 seconds at 24 fps, with nice lighting.'],
-    ['Simple scene', 'A small room to animate in', 'Build a simple room with a floor, walls, a window light and a camera, ready for animation.']] },
+  animation: { name: 'Animation', icon: 'i-film', app: 'Blender', folder: true, folderWord: 'show', h: 'What are we animating?', sub: 'Nebula makes cartoons and show episodes in Blender and saves the videos to your show folder', ideas: [
+    ['Make an episode', 'Script, shots, animation, video', 'Make a 30-second cartoon episode of my show: write the script and shot list, build the scenes, animate it and render the video. The story: '],
+    ['Create a character', 'Saved to your show bible', 'Create a cartoon character for my show and add them to the show bible: '],
+    ['Title sequence', 'An intro for your show', 'Make a 10-second animated title sequence for my show called ']] },
 };
 let mode = '', shownId = null, spaceSetup = null;
 const folders = JSON.parse(localStorage.getItem('nebula-folders') || '{}'); // the folder each space last worked in
@@ -413,7 +416,7 @@ function renderAgents() {
   $('#agentSwitch').innerHTML = AGENTS.map(({ ID }) => {
     const a = agentInfo(ID);
     const title = !agents ? 'Checking…' : a.Problem ? 'Not set up yet' : a.Tested ? 'Ready' : 'Ready, not tested yet';
-    return `<button type="button" aria-pressed="${ID === sel}" data-agent="${ID}" title="${title}"><span class="ai-dot ai-${ID}${agents && a.Problem ? ' off' : ''}"></span>${esc(a.Name)}</button>`;
+    return `<button type="button" aria-pressed="${ID === sel}" data-agent="${ID}" title="${title}"><span class="ai-dot ai-${ID}${!agents ? ' checking' : a.Problem ? ' off' : ''}"></span>${esc(a.Name)}</button>`;
   }).join('');
   $('#problem').hidden = !info.Problem;
   $('#problemText').textContent = info.Problem || '';
@@ -429,16 +432,21 @@ const base = (f) => f.split(/[\\/]/).filter(Boolean).pop() || f;
 function workFolder() { const c = chat(); return c?.messages.length ? c.folder || '' : folders[curMode()] || ''; }
 function renderWorkbar() {
   const id = curMode(), m = MODES[id], c = chat(), started = Boolean(c?.messages.length), bar = $('#workbar');
-  bar.hidden = !m.act;
-  if (!m.act) return;
-  if ((started ? c.agent : pick) !== 'claude') bar.innerHTML = '<span>ChatGPT only chats here. Pick Claude for Nebula to do the work itself.</span>';
-  else if (m.act === 'folder') {
-    const f = workFolder();
-    bar.innerHTML = f ? `<svg class="i"><use href="#i-folder"/></svg><span title="${esc(f)}">Works in <strong>${esc(base(f))}</strong>, and only there</span>${started ? '' : '<button type="button" data-folder>Change</button>'}`
-      : '<svg class="i"><use href="#i-folder"/></svg><span>Choose the folder Nebula works in. It can only change files inside it.</span><button type="button" data-folder>Choose folder</button>';
-  } else if (!spaceSetup) bar.innerHTML = `<span>Checking the ${m.app} connection…</span>`;
-  else if (spaceSetup[id]) bar.innerHTML = `<span>${esc(spaceSetup[id])}</span><button type="button" data-recheck>Check again</button>`;
-  else bar.innerHTML = `<span class="ready"></span><span>Set up for ${m.app}. Keep it open while Nebula works.</span>`;
+  bar.hidden = !m.app && !m.folder;
+  if (bar.hidden) return;
+  if ((started ? c.agent : pick) !== 'claude') return void (bar.innerHTML = '<div><span>ChatGPT only chats here. Pick Claude for Nebula to do the work itself.</span></div>');
+  const rows = [];
+  if (m.app) {
+    if (!spaceSetup) rows.push(`<span>Checking the ${m.app} connection…</span>`);
+    else if (spaceSetup[id]) rows.push(`<span>${esc(spaceSetup[id])}</span><button type="button" data-recheck>Check again</button>`);
+    else rows.push(`<span class="ready"></span><span>Set up for ${m.app}. Keep it open while Nebula works.</span>`);
+  }
+  if (m.folder) {
+    const f = workFolder(), what = m.folderWord ? `your ${m.folderWord} folder` : 'the folder Nebula works in';
+    rows.push(f ? `<svg class="i"><use href="#i-folder"/></svg><span title="${esc(f)}">${m.folderWord ? 'Saves to' : 'Works in'} <strong>${esc(base(f))}</strong>, and only changes files there</span>${started ? '' : '<button type="button" data-folder>Change</button>'}`
+      : `<svg class="i"><use href="#i-folder"/></svg><span>Choose ${what}. Nebula only changes files inside it.</span><button type="button" data-folder>Choose folder</button>`);
+  }
+  bar.innerHTML = rows.map((r) => `<div>${r}</div>`).join('');
 }
 
 function pickFolder() {
@@ -462,7 +470,7 @@ async function checkSpaces() {
 function render() { renderChats(); renderMessages(); renderAgents(); renderWorkbar(); updateSend(); }
 function updateSend() {
   const busy = Boolean(ctrl), c = chat();
-  const noFolder = MODES[curMode()].act === 'folder' && (c?.messages.length ? c.agent : pick) === 'claude' && !workFolder();
+  const noFolder = MODES[curMode()].folder && (c?.messages.length ? c.agent : pick) === 'claude' && !workFolder();
   $('#send').disabled = !busy && (!$('#input').value.trim() || noFolder);
   $('#send').classList.toggle('stop', busy);
   $('#send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
@@ -486,7 +494,7 @@ async function send() {
   if (!text || $('#send').disabled) return; // e.g. no folder chosen yet
   let c = chat();
   if (!c) {
-    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, mode, folder: MODES[mode].act === 'folder' ? folders[mode] || '' : '', session: '', messages: [], updated: Date.now() };
+    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, mode, folder: MODES[mode].folder ? folders[mode] || '' : '', session: '', messages: [], updated: Date.now() };
     chats.push(c);
     current = c.id;
   }
@@ -539,7 +547,7 @@ $('#spaces').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');
   if (!b || ctrl) return;
   newChat(b.dataset.mode);
-  if (MODES[mode].act === 'mcp') checkSpaces(); // Studio or Blender may have been set up meanwhile
+  if (MODES[mode].app) checkSpaces(); // Studio or Blender may have been set up meanwhile
 });
 $('#retry').addEventListener('click', checkAgents);
 $('#recheck').addEventListener('click', checkAgents);
