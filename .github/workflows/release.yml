@@ -1,5 +1,6 @@
 # Builds Nebula.exe and attaches it to a release.
-# Run it from the Actions tab (Run workflow), or it runs by itself when you publish a release.
+# Run it from the Actions tab (Run workflow): it builds the branch you pick (main by default) and attaches
+# the exe to the release you name. It also runs by itself when you publish a release, building that release's tag.
 name: Attach Nebula.exe to release
 
 on:
@@ -23,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ github.event.release.tag_name || github.ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
