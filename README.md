@@ -14,14 +14,38 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 ## What it does
 
 - Chats with Claude or ChatGPT. Replies stream in, and you can stop one with **Stop** or Esc.
-- Spaces in the sidebar: Coding, Study & School, Work & Productivity, Roblox Studio, Game Development and Animation. Each tells the AI what kind of help you want and has its own suggestions. They only change the chat: Nebula can't open Roblox Studio or other apps, so you copy its code in yourself.
+- Spaces in the sidebar, each with its own suggestions. In most of them, Nebula with Claude does the work itself and lists each step in its reply:
+
+| Space | What Nebula does |
+|---|---|
+| Roblox Studio | Builds in your open Studio place: parts, scripts, playtests, reading Output and fixing errors. |
+| Coding, Game Development | Writes and edits the code in a folder you choose. |
+| Work & Productivity | Writes documents, plans and lists as files in a folder you choose. |
+| Animation | Works in your open Blender scene: objects, lights, cameras and keyframes. |
+| Study & School | Chats and teaches step by step. |
+
+  With ChatGPT picked, every space only chats.
 - Keeps each conversation's memory: a follow-up continues the same session.
 - Saves chats on this PC only, in `%AppData%\Nebula\chats.json`. Delete a chat with ×.
 - Follows the Windows light or dark setting, or pick one in Settings. Settings also shows whether Claude and ChatGPT are set up.
 
+### Connect Roblox Studio (once)
+
+Update Studio. Open the Assistant, then its menu > **Manage MCP Servers** (**Settings > MCP Servers** in newer versions). Turn on **Enable Studio as MCP server**, and under **Quick connect** turn on **Claude Code**. Keep your place open in Studio while Nebula works. Nebula finds the connection in Claude Code's settings and says on the Roblox Studio page whether it's set up.
+
+### Connect Blender (once)
+
+Install the free [Blender MCP add-on](https://github.com/ahujasid/blender-mcp) and [uv](https://docs.astral.sh/uv/), turn the add-on on in Blender and click **Connect** in its sidebar panel, then run this once in a terminal:
+
+```bash
+claude mcp add blender -- uvx blender-mcp
+```
+
 ## Safety
 
-- The AI only chats. Its tools are turned off (Claude runs with `--tools ""`, Codex with a read-only sandbox), and it runs in an empty folder, so it can't read or change your files.
+- Outside the working spaces, and always with ChatGPT, the AI only chats: its tools are off (Claude runs with `--tools ""`, Codex with a read-only sandbox) and it runs in an empty folder, so it can't read or change your files.
+- In Coding, Game Development and Work, Claude can only read, create and edit files inside the folder you chose. Claude Code itself refuses anything outside it, and Nebula gives it no tool that runs programs or deletes files. Nebula won't accept a whole drive or your user folder.
+- In Roblox Studio and Animation, Claude gets only that app's connection. It's told to ask before deleting or replacing your work; Studio's changes can be undone with Ctrl+Z.
 - Your own Claude Code settings, hooks and plugins are left out of Nebula's chats.
 - Nebula listens only on this PC (127.0.0.1), and only Nebula's own window can use it: other programs and websites are refused.
 - Nebula sends nothing anywhere itself. Your messages go to Anthropic or OpenAI through their own program.
@@ -30,6 +54,7 @@ Then open `Nebula.exe`. Pick Claude or ChatGPT with the switch in the message bo
 
 - **ChatGPT is not tested yet.** The Codex part is tested with a stand-in program but not with a real ChatGPT account. Codex shows a reply all at once when it's finished instead of word by word. The app marks it "not tested yet".
 - **Not yet run on real Windows.** It's built and tested on Linux. The Claude part was tested with the real Claude Code program.
+- **Roblox Studio and Blender are not tested with the real apps yet.** They were tested with the real Claude Code program and a stand-in for Studio's connection. How well a game turns out depends on Claude and on what you ask for: big games take many requests, and Nebula never copies existing games.
 - Usage counts against your Claude or ChatGPT plan's limits.
 - The exe is unsigned, so Windows SmartScreen warns the first time: **More info** → **Run anyway**.
 - Windows 10 needs the WebView2 runtime (Windows 11 has it).

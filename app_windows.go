@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"encoding/json"
 	"net/url"
 	"os/exec"
 	"path/filepath"
@@ -82,6 +83,15 @@ func openWindow(url, dir string) {
 	w.SetSize(560, 420, webview2.HintMin)
 	// Nebula's own window buttons, and dragging the window by its top strip.
 	w.Bind("nebulaOpen", openLink)
+	// The Windows folder picker, on its own thread so Nebula's window keeps running; the page hears back
+	// through nebulaFolderPicked (an empty path when cancelled).
+	w.Bind("nebulaPickFolder", func() {
+		go func() {
+			path := pickFolder(hwnd)
+			b, _ := json.Marshal(path)
+			w.Dispatch(func() { w.Eval("window.nebulaFolderPicked && nebulaFolderPicked(" + string(b) + ")") })
+		}()
+	})
 	w.Bind("nebulaWindow", func(action string) bool { // answers whether the window is now maximized
 		switch action {
 		case "drag":
@@ -125,4 +135,42 @@ func openLink(link string) {
 	if u, err := url.Parse(link); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", u.String()).Start()
 	}
+}
+
+var (
+	shell32        = syscall.NewLazyDLL("shell32.dll")
+	ole32          = syscall.NewLazyDLL("ole32.dll")
+	pBrowseFolder  = shell32.NewProc("SHBrowseForFolderW")
+	pPathFromID    = shell32.NewProc("SHGetPathFromIDListW")
+	pCoInitialize  = ole32.NewProc("CoInitializeEx")
+	pCoUninit      = ole32.NewProc("CoUninitialize")
+	pCoTaskMemFree = ole32.NewProc("CoTaskMemFree")
+)
+
+// pickFolder shows Windows' folder picker and returns the chosen folder, or "" when cancelled.
+func pickFolder(owner uintptr) string {
+	runtime.LockOSThread() // COM and the dialog stay on this one thread
+	defer runtime.UnlockOSThread()
+	pCoInitialize.Call(0, 2) // COINIT_APARTMENTTHREADED, needed by the new-style dialog
+	defer pCoUninit.Call()
+	title, _ := syscall.UTF16PtrFromString("Choose the folder Nebula works in. It can only change files inside it.")
+	name := make([]uint16, 260)
+	bi := struct { // BROWSEINFOW
+		Owner, Root uintptr
+		Name, Title *uint16
+		Flags       uint32
+		Callback    uintptr
+		Param       uintptr
+		Image       int32
+	}{Owner: owner, Name: &name[0], Title: title, Flags: 0x1 | 0x10 | 0x40} // only folders, an edit box, the new style
+	pidl, _, _ := pBrowseFolder.Call(uintptr(unsafe.Pointer(&bi)))
+	if pidl == 0 {
+		return ""
+	}
+	defer pCoTaskMemFree.Call(pidl)
+	path := make([]uint16, 1024)
+	if ok, _, _ := pPathFromID.Call(pidl, uintptr(unsafe.Pointer(&path[0]))); ok == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(path)
 }

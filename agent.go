@@ -29,19 +29,20 @@ var modes = map[string]string{
 	"animation": "The user is working on animation. Help with storyboards, timing, keyframes, the principles of animation and tools such as Blender, with concrete frame counts and steps.",
 }
 
-func system(mode string) string { return strings.TrimSpace(systemPrompt + " " + modes[mode]) }
+func chatSystem(mode string) string { return strings.TrimSpace(systemPrompt + " " + modes[mode]) }
 
 // One piece of a reply, sent to the window as a line of JSON.
 type event struct {
 	Text    string `json:"text,omitempty"`
 	Session string `json:"session,omitempty"`
 	Error   string `json:"error,omitempty"`
+	Step    string `json:"step,omitempty"` // something the AI did, like "Wrote main.lua"
 }
 
 type agent struct {
 	ID, Name, Program, Install string
 	Tested                     bool
-	args                       func(session, system string) []string
+	args                       func(session, system string, act action) []string
 	parse                      func(line []byte, emit func(event))
 	signedIn                   func(ctx context.Context, exe string) bool
 }
@@ -50,10 +51,17 @@ var agents = map[string]agent{
 	"claude": {
 		ID: "claude", Name: "Claude", Program: "claude", Tested: true,
 		Install: "Install Claude Code from claude.com/claude-code, then run claude in a terminal once and sign in.",
-		args: func(session, system string) []string {
-			// --setting-sources project keeps the user's own Claude Code hooks, plugins and settings out of the chat.
-			a := []string{"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", "",
+		args: func(session, system string, act action) []string {
+			// --setting-sources project keeps the user's own Claude Code hooks, plugins and settings out of the chat,
+			// and --strict-mcp-config their MCP servers, except the one a space hands over in act.MCPConfig.
+			a := []string{"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--tools", act.Tools,
 				"--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "project", "--system-prompt", system}
+			if act.Tools != "" {
+				a = append(a, "--permission-mode", "acceptEdits") // edits inside the folder go ahead; anything else is refused
+			}
+			if act.MCPConfig != "" {
+				a = append(a, "--mcp-config", act.MCPConfig, "--allowedTools", act.Allow)
+			}
 			if session != "" {
 				a = append(a, "--resume", session)
 			}
@@ -69,7 +77,7 @@ var agents = map[string]agent{
 	"codex": {
 		ID: "codex", Name: "ChatGPT", Program: "codex",
 		Install: "Install the Codex CLI (npm install -g @openai/codex), then run codex login and sign in with ChatGPT.",
-		args: func(session, _ string) []string {
+		args: func(session, _ string, _ action) []string {
 			a := []string{"exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", "--ignore-user-config"}
 			if session != "" {
 				a = append(a, "resume", session)
@@ -90,8 +98,17 @@ func parseClaude(line []byte, emit func(event)) {
 		SessionID             string `json:"session_id"`
 		IsError               bool   `json:"is_error"`
 		Event                 struct {
-			Type  string
-			Delta struct{ Type, Text string }
+			Type         string
+			Delta        struct{ Type, Text string }
+			ContentBlock struct{ Type string } `json:"content_block"`
+		}
+		Message struct {
+			Content []struct {
+				Type, Name string
+				Input      json.RawMessage
+				IsError    bool            `json:"is_error"`
+				Content    json.RawMessage // a tool's result: text, or a list of parts
+			}
 		}
 	}
 	if json.Unmarshal(line, &m) != nil {
@@ -102,6 +119,20 @@ func parseClaude(line []byte, emit func(event)) {
 		emit(event{Session: m.SessionID})
 	case m.Type == "stream_event" && m.Event.Type == "content_block_delta" && m.Event.Delta.Type == "text_delta":
 		emit(event{Text: m.Event.Delta.Text})
+	case m.Type == "stream_event" && m.Event.Type == "content_block_start" && m.Event.ContentBlock.Type == "text":
+		emit(event{Text: "\n\n"}) // text after a tool step starts a new paragraph
+	case m.Type == "assistant":
+		for _, c := range m.Message.Content {
+			if c.Type == "tool_use" {
+				emit(event{Step: describeTool(c.Name, c.Input)})
+			}
+		}
+	case m.Type == "user":
+		for _, c := range m.Message.Content {
+			if c.Type == "tool_result" && c.IsError {
+				emit(event{Step: "That didn't work: " + short(toolText(c.Content), 160)})
+			}
+		}
 	case m.Type == "result" && m.IsError:
 		emit(event{Error: firstNonEmpty(m.Result, "Claude stopped with an error ("+m.Subtype+").")})
 	}
@@ -128,6 +159,27 @@ func parseCodex(line []byte, emit func(event)) {
 	case "turn.failed", "error":
 		emit(event{Error: firstNonEmpty(m.Error.Message, m.Message, "ChatGPT stopped with an error.")})
 	}
+}
+
+func toolText(raw json.RawMessage) string {
+	var s string
+	if json.Unmarshal(raw, &s) == nil {
+		return s
+	}
+	var parts []struct{ Text string }
+	json.Unmarshal(raw, &parts)
+	for _, p := range parts {
+		s += p.Text
+	}
+	return s
+}
+
+func short(s string, n int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "…"
+	}
+	return s
 }
 
 func firstNonEmpty(s ...string) string {
@@ -178,7 +230,7 @@ func (a agent) status(ctx context.Context) agentStatus {
 }
 
 // run sends one message and streams the reply to emit. Stopping (ctx cancelled) ends the program and isn't an error.
-func (a agent) run(ctx context.Context, dir, session, mode, prompt string, emit func(event)) {
+func (a agent) run(ctx context.Context, dir, session, system, prompt string, act action, emit func(event)) {
 	exe, err := a.find()
 	if err != nil {
 		emit(event{Error: err.Error()})
@@ -186,9 +238,9 @@ func (a agent) run(ctx context.Context, dir, session, mode, prompt string, emit 
 	}
 	if a.ID == "codex" && session == "" {
 		// shortcut: Codex exec has no system-prompt flag we've tested, so the instructions open the first message.
-		prompt = system(mode) + "\n\n" + prompt
+		prompt = system + "\n\n" + prompt
 	}
-	cmd := command(ctx, exe, a.args(session, system(mode))...)
+	cmd := command(ctx, exe, a.args(session, system, act)...)
 	cmd.Dir = dir
 	cmd.Stdin = strings.NewReader(prompt) // stdin, not an argument: no quoting problems and no length limit
 	var stderr bytes.Buffer

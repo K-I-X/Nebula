@@ -129,6 +129,17 @@
   #send { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--nebula); color: #fff; }
   #send:disabled { background: var(--raised); color: var(--faint); cursor: default; }
   #send.stop { background: var(--text); color: var(--surface); }
+  .workbar { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--raised); font-size: 13.5px; color: var(--muted); }
+  .workbar > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .workbar strong { color: var(--text); font-weight: 600; }
+  .workbar button { flex-shrink: 0; height: 28px; padding: 0 10px; border-radius: 7px; color: #7b5cff; font-weight: 600; }
+  .workbar button:hover { background: var(--line); }
+  .workbar .ready { width: 7px; height: 7px; border-radius: 50%; background: #3fb68b; flex-shrink: 0; }
+  .workbar svg.i { width: 16px; height: 16px; flex-shrink: 0; }
+  .steps { list-style: none; margin: 2px 0 12px; padding: 2px 0 2px 12px; border-left: 2px solid var(--line-strong); display: grid; gap: 3px; font-size: 13px; color: var(--muted); }
+  .steps li { display: flex; gap: 8px; }
+  .steps li::before { content: "✓"; color: #3fb68b; font-weight: 600; }
+  .steps li.fail { color: var(--danger); } .steps li.fail::before { content: "✕"; color: var(--danger); }
   .problem { width: 100%; max-width: 700px; margin: 10px auto 0; font-size: 13.5px; color: var(--muted); }
   .chatting .problem { max-width: 740px; padding: 0 24px; margin: -6px auto 14px; }
   .problem button { color: #7b5cff; font-weight: 600; padding: 0 0 0 6px; }
@@ -177,6 +188,7 @@
   <symbol id="i-pad" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4M15.5 12h.01M18 14h.01"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></symbol>
   <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 </svg>
 <aside>
@@ -206,6 +218,7 @@
     <div class="ideas" id="ideas"></div>
   </div>
   <form id="form">
+    <div class="workbar" id="workbar" hidden></div>
     <div class="box">
       <textarea id="input" rows="1" placeholder="Ask Nebula anything" aria-label="Message"></textarea>
       <div class="row">
@@ -238,32 +251,33 @@ const MODES = {
   '': { h: "What's on your mind?", ideas: [['Explain it simply', 'How do black holes form?', 'Explain how black holes form, simply.', 'i-bulb'],
     ['Help me write', 'An email asking for more time', 'Write a short, friendly email asking my teacher for an extension on my homework.', 'i-pen'],
     ['Plan with me', 'Sort out my week', "Help me plan my week. Here's what I have on: ", 'i-cal']] },
-  coding: { name: 'Coding', icon: 'i-code', h: 'What are we coding?', sub: 'Working code, bug fixes and plain explanations', ideas: [
-    ['Fix a bug', 'Paste the code and the error', "This code gives an error. Here's the code and the error message:\n\n"],
-    ['Explain this code', 'Step by step, in plain words', 'Explain what this code does, step by step:\n\n'],
-    ['Start a project', 'A to-do app in JavaScript', 'Help me build a simple to-do list web app in HTML, CSS and JavaScript. Start with the plan.']] },
+  coding: { name: 'Coding', icon: 'i-code', act: 'folder', h: 'What are we coding?', sub: 'Nebula writes and edits the code itself, in a folder you choose', ideas: [
+    ['Build an app', 'A to-do list web app', 'Build a to-do list web app in this folder with HTML, CSS and JavaScript: add, tick off and delete tasks, saved in the browser, and a clean look.'],
+    ['Find and fix bugs', 'In the code in this folder', 'Read through the code in this folder, find bugs and fix them. Tell me what you changed.'],
+    ['Explain this project', 'What each file does', 'Look through this folder and explain what the project does and what each file is for.']] },
   study: { name: 'Study & School', icon: 'i-cap', h: 'What are you studying?', sub: 'Step-by-step help that teaches, not just answers', ideas: [
     ['Explain a topic', 'Photosynthesis, simply', 'Explain photosynthesis simply, with an example.'],
     ['Quiz me', 'Five questions on any topic', 'Quiz me with five questions on '],
     ['Plan my revision', 'A timetable for my exams', 'Help me make a revision timetable. My exams are: ']] },
-  work: { name: 'Work & Productivity', icon: 'i-case', h: 'What needs doing?', sub: 'Emails, plans, summaries and to-do lists', ideas: [
-    ['Write an email', 'Clear and polite', 'Write a clear, polite email to '],
-    ['Summarise', 'Notes or a long text', 'Summarise this in five bullet points:\n\n'],
-    ['Make a to-do list', 'From a messy brain dump', 'Turn this into a to-do list, most important first:\n\n']] },
-  roblox: { name: 'Roblox Studio', icon: 'i-pad', h: 'What are you building in Roblox?', sub: 'Luau scripts and Studio help. You paste the code into Studio', ideas: [
-    ['Write a script', 'A door that opens on touch', 'Write a Roblox script for a door that opens when a player touches it, and tell me where to put it.'],
-    ['Leaderstats', 'Coins that save', 'Make leaderstats with Coins that save between sessions using DataStoreService.'],
-    ['Fix my script', 'Paste it and the Output error', "My Roblox script isn't working. Here's the script and the error from Output:\n\n"]] },
-  gamedev: { name: 'Game Development', icon: 'i-layers', h: 'What game are you making?', sub: 'Design, mechanics and code for any engine', ideas: [
-    ['Plan a game', 'From idea to first playable', 'Help me turn this game idea into a plan with core mechanics and a first playable version: '],
-    ['Player movement', 'Smooth 2D platformer controls', 'How do I make smooth 2D platformer movement with coyote time and jump buffering? I use '],
-    ['Balance it', 'Levels, enemies and rewards', "Help me balance my game's difficulty. Here's how it works: "]] },
-  animation: { name: 'Animation', icon: 'i-film', h: 'What are you animating?', sub: 'Storyboards, timing and keyframes', ideas: [
-    ['Storyboard', 'A 30-second short', 'Help me storyboard a 30-second animated short about '],
-    ['Walk cycle', 'Key poses and timing', 'Explain how to animate a walk cycle, with the key poses and frame counts at 24 fps.'],
-    ['Less stiff', 'Squash, stretch, anticipation', 'How do I use squash and stretch and anticipation to make my animation feel less stiff?']] },
+  work: { name: 'Work & Productivity', icon: 'i-case', act: 'folder', h: 'What needs doing?', sub: 'Nebula writes documents, plans and lists into a folder you choose', ideas: [
+    ['Make a plan', 'A week plan as a file', "Write my plan for this week as a file, with each day's tasks. Here's what I have on: "],
+    ['Write a document', 'A report, letter or guide', 'Write a document called '],
+    ['Tidy my notes', 'Turn notes into a clear summary', 'Read the notes in this folder and write a clear summary with action points as a new file.']] },
+  roblox: { name: 'Roblox Studio', icon: 'i-pad', act: 'mcp', app: 'Roblox Studio', h: 'What should we build in Roblox?', sub: 'Nebula builds in your open Studio place: parts, scripts, playtests and fixes', ideas: [
+    ['Build an obby', 'Stages, checkpoints and a timer', 'Build an obby with 10 stages that get harder, checkpoints, a timer on screen and a win screen at the end.'],
+    ['Add coins', 'Collect them, and they save', 'Add spinning coins around the map that players collect, with a coin counter on screen and leaderstats that save between sessions.'],
+    ['Fix my game', 'Playtest it and fix errors', 'Playtest my game, read the Output for errors, and fix them.']] },
+  gamedev: { name: 'Game Development', icon: 'i-layers', act: 'folder', h: 'What game are you making?', sub: 'Nebula builds your game itself, in a folder you choose', ideas: [
+    ['Make a browser game', 'A 2D platformer, ready to play', 'Make a complete 2D platformer in this folder with HTML, CSS and JavaScript: a start screen, 3 levels, coins, a score and smooth controls. I open index.html to play.'],
+    ['Add a feature', 'To the game in this folder', 'Look at the game in this folder and add '],
+    ['Fix my game', 'Find bugs in the code', 'Read the game code in this folder, find bugs and fix them.']] },
+  animation: { name: 'Animation', icon: 'i-film', act: 'mcp', app: 'Blender', h: 'What are you animating?', sub: 'Nebula animates in your open Blender scene', ideas: [
+    ['Bouncing ball', 'With squash and stretch', 'Animate a bouncing ball with squash and stretch: 48 frames at 24 fps, a floor, a light and a camera.'],
+    ['Spinning logo', 'A smooth looping turntable', 'Make a smooth looping turntable animation of the selected object, 5 seconds at 24 fps, with nice lighting.'],
+    ['Simple scene', 'A small room to animate in', 'Build a simple room with a floor, walls, a window light and a camera, ready for animation.']] },
 };
-let mode = '', shownId = null;
+let mode = '', shownId = null, spaceSetup = null;
+const folders = JSON.parse(localStorage.getItem('nebula-folders') || '{}'); // the folder each space last worked in
 let chats = [], current = null, agents = null, ctrl = null, saveTimer = 0, query = '';
 let pick = localStorage.getItem('nebula-agent') || 'claude';
 const chat = () => chats.find((c) => c.id === current);
@@ -282,13 +296,15 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme
 // Markdown, escaped first so a reply can never inject HTML. Handles what chat replies use: code blocks,
 // headings, lists (nested too), tables, quotes, rules, bold, italics, strikethrough, inline code and links.
 function inline(s) {
-  return s.split(/(`[^`\n]+`)/).map((part, k) => k % 2 ? `<code>${part.slice(1, -1)}</code>` : part
+  const codes = []; // code spans are set aside first, so bold or italics may wrap them but never reach inside
+  return s.replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`)
     .replace(/\*\*(\S(?:.*?\S)?)\*\*/g, '<strong>$1</strong>')
     .replace(/__(\S(?:.*?\S)?)__/g, '<strong>$1</strong>')
     .replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?!\w)/g, '$1<em>$2</em>')
     .replace(/(^|\W)_(\S(?:.*?\S)?)_(?!\w)/g, '$1<em>$2</em>')
     .replace(/~~(.+?)~~/g, '<del>$1</del>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')).join('');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
 }
 
 function blocks(L) {
@@ -384,7 +400,8 @@ function renderMessages() {
   shownId = c.id;
   $('#messages').innerHTML = c.messages.map((m) => m.role === 'user'
     ? `<div class="msg user"><div class="body">${esc(m.text)}</div></div>`
-    : `<div class="msg${m.error ? ' error' : ''}"><div class="who"><span class="ai-dot ai-${c.agent}"></span>${esc(name)}</div><div class="body">${m.text ? md(m.text) : '<p class="thinking">Thinking…</p>'}</div></div>`).join('');
+    : `<div class="msg${m.error ? ' error' : ''}"><div class="who"><span class="ai-dot ai-${c.agent}"></span>${esc(name)}</div>${m.steps?.length ? `<ul class="steps">${m.steps.map((s) => `<li${s.startsWith("That didn't work") ? ' class="fail"' : ''}>${esc(s)}</li>`).join('')}</ul>` : ''}<div class="body">${
+      m.text.trim() ? md(m.text) : `<p class="thinking">${m.steps?.length ? 'Working…' : 'Thinking…'}</p>`}</div></div>`).join('');
   if (follow) box.scrollTop = box.scrollHeight;
 }
 
@@ -406,10 +423,47 @@ function renderAgents() {
   }).join('');
 }
 
-function render() { renderChats(); renderMessages(); renderAgents(); updateSend(); }
+// The bar above the message box in spaces where Nebula does the work: the folder it works in, or whether
+// Roblox Studio or Blender is connected.
+const base = (f) => f.split(/[\\/]/).filter(Boolean).pop() || f;
+function workFolder() { const c = chat(); return c?.messages.length ? c.folder || '' : folders[curMode()] || ''; }
+function renderWorkbar() {
+  const id = curMode(), m = MODES[id], c = chat(), started = Boolean(c?.messages.length), bar = $('#workbar');
+  bar.hidden = !m.act;
+  if (!m.act) return;
+  if ((started ? c.agent : pick) !== 'claude') bar.innerHTML = '<span>ChatGPT only chats here. Pick Claude for Nebula to do the work itself.</span>';
+  else if (m.act === 'folder') {
+    const f = workFolder();
+    bar.innerHTML = f ? `<svg class="i"><use href="#i-folder"/></svg><span title="${esc(f)}">Works in <strong>${esc(base(f))}</strong>, and only there</span>${started ? '' : '<button type="button" data-folder>Change</button>'}`
+      : '<svg class="i"><use href="#i-folder"/></svg><span>Choose the folder Nebula works in. It can only change files inside it.</span><button type="button" data-folder>Choose folder</button>';
+  } else if (!spaceSetup) bar.innerHTML = `<span>Checking the ${m.app} connection…</span>`;
+  else if (spaceSetup[id]) bar.innerHTML = `<span>${esc(spaceSetup[id])}</span><button type="button" data-recheck>Check again</button>`;
+  else bar.innerHTML = `<span class="ready"></span><span>Set up for ${m.app}. Keep it open while Nebula works.</span>`;
+}
+
+function pickFolder() {
+  const set = (f) => {
+    if (!f) return;
+    folders[curMode()] = f;
+    localStorage.setItem('nebula-folders', JSON.stringify(folders));
+    renderWorkbar(); updateSend();
+  };
+  if (window.nebulaPickFolder) { window.nebulaFolderPicked = set; nebulaPickFolder(); } // the Windows folder picker
+  else { const f = prompt('Full path of the folder Nebula works in:', workFolder()); if (f) set(f.trim().replace(/^"|"$/g, '')); }
+}
+
+async function checkSpaces() {
+  spaceSetup = null;
+  renderWorkbar();
+  spaceSetup = await (await api('/api/spaces')).json();
+  renderWorkbar();
+}
+
+function render() { renderChats(); renderMessages(); renderAgents(); renderWorkbar(); updateSend(); }
 function updateSend() {
-  const busy = Boolean(ctrl);
-  $('#send').disabled = !busy && !$('#input').value.trim();
+  const busy = Boolean(ctrl), c = chat();
+  const noFolder = MODES[curMode()].act === 'folder' && (c?.messages.length ? c.agent : pick) === 'claude' && !workFolder();
+  $('#send').disabled = !busy && (!$('#input').value.trim() || noFolder);
   $('#send').classList.toggle('stop', busy);
   $('#send').setAttribute('aria-label', busy ? 'Stop' : 'Send');
   $('#send use').setAttribute('href', busy ? '#i-stop' : '#i-send');
@@ -429,10 +483,10 @@ function newChat(m = '') {
 async function send() {
   if (ctrl) return ctrl.abort();
   const text = $('#input').value.trim();
-  if (!text) return;
+  if (!text || $('#send').disabled) return; // e.g. no folder chosen yet
   let c = chat();
   if (!c) {
-    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, mode, session: '', messages: [], updated: Date.now() };
+    c = { id: crypto.randomUUID(), title: text.slice(0, 60), agent: pick, mode, folder: MODES[mode].act === 'folder' ? folders[mode] || '' : '', session: '', messages: [], updated: Date.now() };
     chats.push(c);
     current = c.id;
   }
@@ -445,7 +499,7 @@ async function send() {
   shownId = null; // your own message always scrolls into view
   render();
   try {
-    const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ agent: c.agent, mode: c.mode || '', session: c.session, prompt: text }), signal: ctrl.signal });
+    const res = await api('/api/chat', { method: 'POST', body: JSON.stringify({ agent: c.agent, mode: c.mode || '', folder: c.folder || '', session: c.session, prompt: text }), signal: ctrl.signal });
     if (!res.ok) throw new Error(await res.text());
     const reader = res.body.getReader(), dec = new TextDecoder();
     let buf = '';
@@ -459,11 +513,12 @@ async function send() {
         buf = buf.slice(nl + 1);
         if (e.session) c.session = e.session;
         if (e.text) reply.text += e.text;
+        if (e.step) (reply.steps ||= []).push(e.step);
         if (e.error) { reply.text += (reply.text ? '\n\n' : '') + e.error; reply.error = true; }
       }
       renderMessages();
     }
-    if (!reply.text) { reply.text = 'No reply came back. Try again.'; reply.error = true; }
+    if (!reply.text.trim() && !reply.steps) { reply.text = 'No reply came back. Try again.'; reply.error = true; }
   } catch (err) {
     if (ctrl.signal.aborted) reply.text = reply.text ? `${reply.text}\n\n[Stopped]` : '[Stopped]';
     else { reply.text += (reply.text ? '\n\n' : '') + 'Nebula lost the connection: ' + err.message; reply.error = true; }
@@ -480,7 +535,12 @@ $('#input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shi
 $('#input').addEventListener('input', (e) => { e.target.style.height = 'auto'; e.target.style.height = `${e.target.scrollHeight}px`; updateSend(); });
 $('#search').addEventListener('input', (e) => { query = e.target.value; renderChats(); });
 $('#newChat').addEventListener('click', () => newChat());
-$('#spaces').addEventListener('click', (e) => { const b = e.target.closest('[data-mode]'); if (b && !ctrl) newChat(b.dataset.mode); });
+$('#spaces').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || ctrl) return;
+  newChat(b.dataset.mode);
+  if (MODES[mode].act === 'mcp') checkSpaces(); // Studio or Blender may have been set up meanwhile
+});
 $('#retry').addEventListener('click', checkAgents);
 $('#recheck').addEventListener('click', checkAgents);
 $('#hideSide').addEventListener('click', () => { document.body.classList.add('collapsed'); $('#openSide').hidden = false; });
@@ -494,8 +554,10 @@ document.addEventListener('click', (e) => {
     pick = ag.dataset.agent;
     localStorage.setItem('nebula-agent', pick);
     if (chat()?.messages.length && chat().agent !== pick) newChat(curMode()); // a conversation stays with the AI it started with
-    else renderAgents();
-  } else if (del) {
+    else { renderAgents(); renderWorkbar(); updateSend(); }
+  } else if (e.target.closest('[data-folder]')) pickFolder();
+  else if (e.target.closest('[data-recheck]')) checkSpaces();
+  else if (del) {
     e.preventDefault();
     if (!confirm('Delete this chat?')) return;
     chats = chats.filter((c) => c.id !== del.dataset.del);
@@ -536,6 +598,7 @@ applyTheme();
   render();
   $('#input').focus();
   checkAgents();
+  checkSpaces();
 })();
 </script>
 </body>

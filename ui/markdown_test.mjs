@@ -14,6 +14,8 @@ const cases = [
   ['3. x\n4. y', '<ol start="3"><li>x</li><li>y</li></ol>'],
   ['## Title', '<h4>Title</h4>'],
   ['**b** *i* _u_ ~~s~~ `c*d*`', '<p><strong>b</strong> <em>i</em> <em>u</em> <del>s</del> <code>c*d*</code></p>'],
+  ['**`index.html`**: the page', '<p><strong><code>index.html</code></strong>: the page</p>'],
+  ['`**not bold**`', '<p><code>**not bold**</code></p>'],
   ['my_var_name and 2 * 3 * 4', '<p>my_var_name and 2 * 3 * 4</p>'],
   ['```lua\nprint("hi")\n```', pre('lua', 'print(&quot;hi&quot;)')],
   ['```\nx = 1', pre('', 'x = 1')], // still streaming

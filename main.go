@@ -55,6 +55,19 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			list = append(list, agents[id].status(r.Context()))
 		}
 		json.NewEncoder(w).Encode(list)
+	case r.URL.Path == "/api/spaces" && r.Method == http.MethodGet:
+		// For Roblox Studio and Animation: what's missing before Nebula can work there ("" when it's set up).
+		setup := map[string]string{}
+		for id, sp := range spaces {
+			if sp.MCP != nil {
+				if _, _, ok := findMCP(sp.MCP); !ok {
+					setup[id] = sp.Setup
+				} else {
+					setup[id] = ""
+				}
+			}
+		}
+		json.NewEncoder(w).Encode(setup)
 	case r.URL.Path == "/api/chats" && r.Method == http.MethodGet:
 		b, err := os.ReadFile(filepath.Join(s.dir, "chats.json"))
 		if err != nil {
@@ -91,7 +104,7 @@ func (s *server) saveChats(w http.ResponseWriter, r *http.Request) {
 
 // chat streams one reply as lines of JSON. Closing the request (the Stop button) ends the AI program.
 func (s *server) chat(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Agent, Session, Mode, Prompt string }
+	var req struct{ Agent, Session, Mode, Folder, Prompt string }
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req) != nil || strings.TrimSpace(req.Prompt) == "" {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -101,18 +114,23 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unknown agent or mode", http.StatusBadRequest)
 		return
 	}
-	work := filepath.Join(s.dir, "work") // always the same empty folder, so conversations can be resumed
-	os.MkdirAll(work, 0o700)
+	os.MkdirAll(filepath.Join(s.dir, "work"), 0o700)
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	flush := func() {}
 	if f, ok := w.(http.Flusher); ok {
 		flush = f.Flush
 	}
 	enc := json.NewEncoder(w)
-	a.run(r.Context(), work, req.Session, req.Mode, req.Prompt, func(e event) {
+	send := func(e event) {
 		enc.Encode(e)
 		flush()
-	})
+	}
+	system, dir, act, err := prepare(a.ID, req.Mode, req.Folder, s.dir)
+	if err != nil {
+		send(event{Error: err.Error()})
+		return
+	}
+	a.run(r.Context(), dir, req.Session, system, req.Prompt, act, send)
 }
 
 func main() {

@@ -25,7 +25,7 @@ func collect(a agent, ctx context.Context, session, prompt string) (text, sess, 
 }
 
 func collectMode(a agent, ctx context.Context, session, mode, prompt string) (text, sess, errs string) {
-	a.run(ctx, os.TempDir(), session, mode, prompt, func(e event) {
+	a.run(ctx, os.TempDir(), session, chatSystem(mode), prompt, action{}, func(e event) {
 		text += e.Text
 		sess += e.Session
 		errs += e.Error
