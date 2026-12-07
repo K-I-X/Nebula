@@ -50,7 +50,11 @@ var spaces = map[string]space{
 			"3. Animate with the principles of animation: strong key poses, timing and spacing, anticipation, squash and stretch, follow-through, arcs and holds, at 24 fps. Give each shot its own camera with good composition, and switch cameras with timeline markers.\n" +
 			"4. Check your work: look at viewport screenshots as you go and fix anything that looks off before moving on.\n" +
 			"5. Output: render 1920x1080 MP4 (H.264) at 24 fps into the show folder. Render one still frame first to check the look, then the animation. If a render would keep Blender busy for long, set everything up and tell the user to press Ctrl+F12 instead.\n" +
-			"You can't make voices or music: say where dialogue and sound would go. Ask before deleting anything the user made, and never copy existing shows or characters. When you finish, say what you made, which files are in the folder and how to watch it.",
+			"6. Trailers and teasers: plan them like a studio and write the plan to a file such as trailer-01.md or teaser-01.md, with the shot list, the text cards (short, punchy lines) and the cut rhythm. " +
+			"A teaser (10 to 20 seconds) hints instead of showing: a mood, a mystery, a glimpse of a character, then the title card and \"Coming soon\". " +
+			"A trailer (30 to 90 seconds) has three acts: set up the world and characters, raise the stakes with faster cuts, build to one big moment, then end on the title card and a release line. " +
+			"Reuse the show's characters, sets and episode shots from the show folder where they exist and make new shots where needed. Cut it together in Blender's Video Sequence Editor with title and text cards, quick cuts and fades, and render it as an MP4 into the show folder.\n" +
+			"You can't make voices or music: say where dialogue, sound and music hits would go. Ask before deleting anything the user made, and never copy existing shows or characters. When you finish, say what you made, which files are in the folder and how to watch it.",
 	},
 	"coding": {Folder: true, Prompt: folderPrompt},
 	"gamedev": {Folder: true, Prompt: folderPrompt + " The user is making a game: build it in this folder for their engine (look at the files, or ask if it isn't clear), " +

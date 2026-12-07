@@ -84,7 +84,7 @@ func TestAnimationUsesBlenderAndTheShowFolder(t *testing.T) {
 		t.Fatal("animation needs a show folder")
 	}
 	system, dir, act, err := prepare("claude", "animation", show, t.TempDir())
-	if err != nil || dir != show || act.Tools == "" || act.Allow != "mcp__blender" || !strings.Contains(system, "show.md") {
+	if err != nil || dir != show || act.Tools == "" || act.Allow != "mcp__blender" || !strings.Contains(system, "show.md") || !strings.Contains(system, "A teaser") {
 		t.Fatalf("%v %q %+v", err, dir, act)
 	}
 	args := strings.Join(agents["claude"].args("", system, act), " ")
