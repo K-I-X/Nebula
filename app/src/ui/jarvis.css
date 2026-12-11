@@ -336,3 +336,41 @@
 .jv-line.agent .who::before { content: "◆ "; color: var(--jc); }
 .jv-line.jv-step { margin-left: 10px; padding-left: 12px; border-left: 1px dashed var(--jline-hi); font-size: 13px; }
 .jv-line.jv-step::before { content: "▸ "; color: var(--jc); }
+
+/* ---- interactive: fold panels, quick commands, touch ripples, a core you can spin ---- */
+.jv-fold { display: inline-flex; align-items: center; gap: 6px; font: inherit; letter-spacing: inherit; color: inherit; text-transform: inherit; background: none; cursor: pointer; }
+.jv-fold svg { opacity: 0; transition: transform var(--fast) var(--ease), opacity var(--fast); }
+.jv-panel-head:hover .jv-fold svg, .jv-fold:focus-visible svg, .jv-panel.shut .jv-fold svg { opacity: 1; }
+.jv-panel.shut .jv-fold svg { transform: rotate(-90deg); }
+.jv-panel-head:hover { background: linear-gradient(90deg, rgba(63, 169, 255, 0.32), transparent 80%); }
+.jv:not(.compact) .jv-col > .jv-panel.shut { flex: 0 0 auto; min-height: 0; }
+.jv-panel.shut .jv-panel-head { margin-bottom: -12px; border-bottom: 0; }
+
+.jv-chips { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.jv-chips::-webkit-scrollbar { display: none; }
+.jv-chip { flex: none; white-space: nowrap; }
+.jv-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; font: 600 12px/1 var(--jfont); letter-spacing: 0.06em; color: var(--jtext2);
+  background: rgba(63, 169, 255, 0.07); border: 1px solid var(--jline); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  transition: color var(--fast), background var(--fast), border-color var(--fast), box-shadow var(--fast), transform var(--fast) var(--ease); }
+.jv-chip:hover:not(:disabled) { color: #fff; background: rgba(63, 169, 255, 0.22); border-color: var(--jc); box-shadow: 0 0 12px var(--jglow); transform: translateY(-1px); }
+.jv-chip:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+.jv-chip.routine { color: var(--jc2); border-color: var(--jline-hi); }
+.jv-chip:disabled { opacity: 0.4; }
+
+.jv-ripple { position: absolute; z-index: 30; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--jc2); box-shadow: 0 0 14px var(--jc), inset 0 0 10px var(--jc); animation: jv-ripple 0.7s var(--ease-out) forwards; }
+@keyframes jv-ripple { to { transform: scale(7); opacity: 0; border-width: 1px; } }
+
+.jv-sphere { cursor: grab; touch-action: none; }
+.jv-sphere:active { cursor: grabbing; }
+.jv-core:has(.jv-sphere:hover) svg { filter: drop-shadow(0 0 12px var(--mc)); }
+.jv-gauge { transition: transform var(--fast) var(--ease); }
+.jv-gauge:hover { transform: scale(1.08); }
+.jv-gauge:hover .g-val { stroke-width: 10; filter: drop-shadow(0 0 9px var(--jc)); }
+.jv-days li { transition: color var(--fast), background var(--fast); cursor: default; }
+.jv-days li:hover:not(.on) { color: var(--jc2); background: rgba(63, 169, 255, 0.1); }
+.jv-rows p { transition: background var(--fast); }
+.jv-rows p:hover { background: rgba(63, 169, 255, 0.16); }
+.jv-list li, .jv-queue li { transition: background var(--fast), transform var(--fast) var(--ease); }
+.jv-list li:hover, .jv-queue li:hover { background: rgba(63, 169, 255, 0.14); transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .jv-ripple { display: none; } }

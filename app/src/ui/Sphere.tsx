@@ -34,10 +34,13 @@ const PTS = points(150);
 const ORBITS = [{ tilt: 1.15, yaw: 0.2, speed: 0.7, r: 1.28 }, { tilt: -0.9, yaw: 1.3, speed: -0.5, r: 1.36 }, { tilt: 0.25, yaw: 2.4, speed: 0.38, r: 1.18 }];
 const LINKS = links(PTS, 3);
 
-export function Sphere({ mode }: { mode: string }) {
+/** Drag it to spin it (it keeps turning, then slows back to its own pace); a tap without dragging calls onTap. */
+export function Sphere({ mode, onTap }: { mode: string; onTap?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef(mode);
   modeRef.current = mode;
+  const tapRef = useRef(onTap);
+  tapRef.current = onTap;
 
   useEffect(() => {
     const c = ref.current!, maybe = c.getContext("2d");
@@ -45,6 +48,19 @@ export function Sphere({ mode }: { mode: string }) {
     const ctx = maybe;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     let raf = 0, angle = 0.6, last = performance.now(), w = 0, h = 0;
+    let spinV = 0, tiltX = 0.35, flash = 0; // drag: extra turn speed (rad/s), tilt, a flash after a tap
+    let down: { x: number; y: number; t: number; moved: number } | null = null;
+    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; c.setPointerCapture(e.pointerId); };
+    const onMove = (e: PointerEvent) => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y, dt = Math.max(performance.now() - down.t, 1) / 1000;
+      angle += dx * 0.012; tiltX = Math.max(-0.6, Math.min(1.2, tiltX + dy * 0.008));
+      spinV = (dx * 0.012) / dt * 0.5;
+      down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: down.moved + Math.abs(dx) + Math.abs(dy) };
+      if (still) draw(0);
+    };
+    const onUp = () => { if (down && down.moved < 6) { flash = 1; tapRef.current?.(); } down = null; };
+    c.addEventListener("pointerdown", onDown); c.addEventListener("pointermove", onMove); c.addEventListener("pointerup", onUp); c.addEventListener("pointercancel", onUp);
     const pulses = Array.from({ length: 14 }, (_, i) => ({ link: (i * 37) % LINKS.length, t: (i * 0.13) % 1 }));
     const size = () => {
       const r = c.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
@@ -56,10 +72,13 @@ export function Sphere({ mode }: { mode: string }) {
 
     function draw(dt: number) {
       const m = modeRef.current, rgb = COLOR[m] ?? COLOR.idle, t = performance.now() / 1000;
-      angle += dt * (SPEED[m] ?? 0.2);
+      angle += dt * ((SPEED[m] ?? 0.2) + spinV);
+      spinV *= Math.pow(0.15, dt); // the push fades in a second or two
+      if (!down) tiltX += (0.35 - tiltX) * Math.min(1, dt * 1.5);
+      flash = Math.max(0, flash - dt * 1.6);
       const beat = m === "speaking" ? 0.06 * Math.abs(Math.sin(t * 9)) * (0.6 + 0.4 * Math.sin(t * 2.3)) : (m === "listening" ? 0.04 : 0.015) * Math.sin(t * (m === "listening" ? 5 : 1.6));
       const R = Math.min(w, h) * 0.34 * (1 + beat), spin = (SPEED[m] ?? 0.2) / 0.2;
-      const cx = w / 2, cy = h / 2, ca = Math.cos(angle), sa = Math.sin(angle), tilt = 0.35, ct = Math.cos(tilt), st = Math.sin(tilt);
+      const cx = w / 2, cy = h / 2, ca = Math.cos(angle), sa = Math.sin(angle), tilt = tiltX, ct = Math.cos(tilt), st = Math.sin(tilt);
       // rotate about y, tilt about x, simple perspective
       const proj = PTS.map(([x, y, z]) => {
         const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y1 = y * ct - z1 * st, z2 = y * st + z1 * ct;
@@ -67,9 +86,9 @@ export function Sphere({ mode }: { mode: string }) {
         return [cx + x1 * R * s, cy + y1 * R * s, z2] as const;
       });
       ctx.clearRect(0, 0, w, h);
-      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.75);
+      const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * (0.75 + flash * 0.6));
       glow.addColorStop(0, `rgba(255,255,255,0.9)`); glow.addColorStop(0.12, `rgba(${rgb},0.55)`); glow.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R * 0.75, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R * (0.75 + flash * 0.6), 0, Math.PI * 2); ctx.fill();
       ctx.globalCompositeOperation = "lighter"; // overlapping light adds up, like a hologram
       // orbiting particles with short trails, dimmer when behind the sphere
       for (const o of ORBITS) {
@@ -105,7 +124,7 @@ export function Sphere({ mode }: { mode: string }) {
     }
     const loop = (now: number) => { draw(Math.min((now - last) / 1000, 0.05)); last = now; raf = requestAnimationFrame(loop); };
     if (still) draw(0); else raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); c.removeEventListener("pointerdown", onDown); c.removeEventListener("pointermove", onMove); c.removeEventListener("pointerup", onUp); c.removeEventListener("pointercancel", onUp); };
   }, []);
 
   return <canvas ref={ref} className="jv-sphere" aria-hidden />;

@@ -11,7 +11,7 @@ import "./jarvis.css";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, ArrowUp, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Settings as Gear, Square, Volume2, X } from "lucide-react";
+import { AppWindow, ArrowUp, ChevronDown, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Settings as Gear, Square, Volume2, X } from "lucide-react";
 import { describe, live, type Brain, type Item, type Step, type View } from "../model";
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
@@ -41,11 +41,16 @@ export function fit(w: number, h: number): Fit {
   return { z: Math.round(z * 100) / 100, layout: ew >= 2300 ? "wide" : ew >= 1240 ? "std" : "compact" };
 }
 
+/** A panel; its title folds it away and back. */
 function Panel({ n, title, children, className = "", aside }: { n: number; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
-    <section className={`jv-panel ${className}`} aria-label={title} style={{ "--i": n } as CSSProperties}>
-      <header className="jv-panel-head"><h2>{title}</h2>{aside}<span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span></header>
-      {children}
+    <section className={`jv-panel ${className} ${open ? "" : "shut"}`} aria-label={title} style={{ "--i": n } as CSSProperties}>
+      <header className="jv-panel-head">
+        <h2><button type="button" className="jv-fold" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? J.fold : J.unfold}>{title}<ChevronDown size={13} aria-hidden /></button></h2>
+        {aside}<span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span>
+      </header>
+      {open && children}
     </section>
   );
 }
@@ -108,7 +113,7 @@ function DateRing({ now }: { now: Date }) {
 /** The core: the arc reactor with the neural sphere, inside a wider frame of scales and two
  *  diagnostic wings (CPU and memory history), with the time riding the outer ring, two level
  *  ladders at the sides, and a hologram projector underneath casting the beam it floats in. */
-function Hub({ mode, now, hist, stats }: { mode: string; now: Date; hist: { cpu: number[]; mem: number[] }; stats: Stats }) {
+function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist: { cpu: number[]; mem: number[] }; stats: Stats; onTap: () => void }) {
   const wing = (data: number[], a0: number, a1: number) => data.map((v, i) => {
     const a = a0 + ((a1 - a0) * (i + 0.5)) / HIST;
     return <path key={i} d={`M${pt(258, a)} L${pt(264 + (v / 100) * 60, a)}`} />;
@@ -124,7 +129,7 @@ function Hub({ mode, now, hist, stats }: { mode: string; now: Date; hist: { cpu:
   );
   return (
     <div className="jv-hub" aria-hidden>
-      <div className="jv-hub-in">
+      <div className="jv-hub-in" title={J.coreTip}>
         <svg className="jv-frame" viewBox="-480 -330 960 660">
           <defs>
             <linearGradient id="jv-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#8fd0ff" stopOpacity="0.55" /><stop offset="0.6" stopColor="#3fa9ff" stopOpacity="0.16" /><stop offset="1" stopColor="#3fa9ff" stopOpacity="0" /></linearGradient>
@@ -175,7 +180,7 @@ function Hub({ mode, now, hist, stats }: { mode: string; now: Date; hist: { cpu:
             <circle className="ring coil-in" cx="200" cy="200" r="98" />
             <circle className="ring inner" cx="200" cy="200" r="90" />
           </svg>
-          <Sphere mode={mode} />
+          <Sphere mode={mode} onTap={onTap} />
         </div>
       </div>
     </div>
@@ -260,15 +265,35 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     return <p key={i} className={`jv-line ${it.role}`}><span className="who">{it.role === "user" ? J.you : it.role === "agent" ? J.nebula : ""}</span>{it.text}</p>;
   });
 
-  async function send() {
-    const t = text.trim();
+  /** The command bar, or a quick command: a reply when Nebula is waiting for one, otherwise a task (queued while one runs). */
+  async function send(quick?: string) {
+    const t = (quick ?? text).trim();
     if (!t) return;
     try {
       if (view.state === "waiting") await invoke("send_message", { text: t });
       else await invoke<string>("queue_task", { text: t });
-      setText("");
+      if (quick === undefined) setText("");
     } catch (e) { err(e); }
   }
+  // M mutes or unmutes, / goes to the command bar (not while typing somewhere)
+  const micRef = useRef(onMic);
+  micRef.current = onMic;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest?.("input, textarea, select, [role=menu]")) return;
+      if (e.key.toLowerCase() === "m") { e.preventDefault(); micRef.current(); }
+      else if (e.key === "/") { e.preventDefault(); inputRef.current?.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // a ring of light where you click, like touching a hologram
+  const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const ripple = (e: React.PointerEvent<HTMLElement>) => {
+    if ((e.target as HTMLElement).closest("input, textarea")) return;
+    const r = e.currentTarget.getBoundingClientRect(), id = e.timeStamp;
+    setRipples((rs) => [...rs.slice(-4), { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
+  };
   const setConfKey = (key: "jarvis" | "hud", v: boolean) => {
     if (!conf) return;
     setConf({ ...conf, [key]: v });
@@ -322,7 +347,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const center = (
     <div key="center" className="jv-center">
       <div className="jv-title"><h1 className="jv-word" data-text="NEBULA">NEBULA</h1><p>{J.tagline}</p></div>
-      <Hub mode={mode} now={now} hist={hist} stats={stats} />
+      <Hub mode={mode} now={now} hist={hist} stats={stats} onTap={onMic} />
       <div className="jv-voice">
         <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
         <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
@@ -351,11 +376,15 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const convo = (
     <Panel key="convo" n={4} title={J.log} className="jv-convo">
       <div className="jv-transcript" aria-live="polite">{lines.length ? lines : <p className="jv-line info">{J.empty}</p>}</div>
+      <div className="jv-chips" aria-label={J.quick}>
+        {routines.map((r) => <button key={r.name} type="button" className="jv-chip routine" onClick={() => send(r.task)} disabled={!ready} title={r.task}><Play size={11} aria-hidden />{r.name}</button>)}
+        {J.suggest.map((q) => <button key={q} type="button" className="jv-chip" onClick={() => send(q)} disabled={!ready}>{q}</button>)}
+      </div>
       <div className="jv-command">
         <span className="jv-prompt" aria-hidden>›</span>
-        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Escape") e.currentTarget.blur(); }}
           placeholder={view.state === "waiting" ? J.replyPlaceholder : running ? J.nextPlaceholder : J.placeholder} aria-label={J.placeholder} disabled={!ready} />
-        <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={send}><ArrowUp size={16} aria-hidden /></button>
+        <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={() => send()}><ArrowUp size={16} aria-hidden /></button>
       </div>
       <p className="jv-hint">{J.keys(S.jarvis.talkKeys, S.hotkey)}</p>
     </Panel>
@@ -428,8 +457,9 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     : [[center], [convo, when, gauges], [system, modules, upNext]];
 
   return (
-    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title}>
+    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title} onPointerDown={ripple}>
       <Dust />
+      {ripples.map((r) => <span key={r.id} className="jv-ripple" style={{ left: r.x, top: r.y }} aria-hidden onAnimationEnd={() => setRipples((rs) => rs.filter((x) => x.id !== r.id))} />)}
       <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
       <div className="jv-stage" style={{ zoom: size.z }}>
         <ol className="jv-days" aria-hidden>
