@@ -625,7 +625,7 @@ pre { font: var(--t13) / 1.55 var(--mono); background: var(--raised); border-rad
 .jv-icon:disabled { opacity: 0.35; }
 
 .jv-center { display: flex; flex-direction: column; align-items: center; gap: var(--s3); min-width: 0; }
-.jv-core { position: relative; width: min(300px, 100%); aspect-ratio: 1; }
+.jv-core { position: relative; width: min(340px, 42vh, 100%); aspect-ratio: 1; }
 .jv-core svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px var(--jc-glow)); }
 .jv-core .ring { fill: none; stroke: var(--jc); transform-box: view-box; transform-origin: 150px 150px; }
 .jv-core .ticks { stroke: var(--jc-dim); stroke-width: 10; stroke-dasharray: 1.5 6; animation: jv-spin 60s linear infinite; }
@@ -633,7 +633,7 @@ pre { font: var(--t13) / 1.55 var(--mono); background: var(--raised); border-rad
 .jv-core .dash { stroke-width: 2; stroke-dasharray: 3 7; opacity: 0.75; animation: jv-spin 30s linear infinite; }
 .jv-core .seg { stroke-width: 14; stroke-dasharray: 34 11; opacity: 0.85; animation: jv-spin 24s linear infinite reverse; }
 .jv-core .inner { fill: rgba(3, 10, 18, 0.92); stroke: var(--jline-hi); stroke-width: 1.5; }
-.jv-core-mark { position: absolute; left: 50%; top: 50%; width: 24%; transform: translate(-50%, -50%); opacity: 0.9; filter: drop-shadow(0 0 6px var(--jc)); }
+.jv-sphere { position: absolute; inset: 21%; width: 58%; height: 58%; }
 .jv-core.thinking .arc { animation-duration: 3s; } .jv-core.thinking .seg { animation-duration: 5s; } .jv-core.thinking .dash { animation-duration: 6s; }
 .jv-core.listening .ring { stroke: var(--jgreen); } .jv-core.listening .seg { animation: jv-spin 8s linear infinite reverse, jv-pulse 1.1s ease-in-out infinite; }
 .jv-core.asking .ring { stroke: var(--jamber); } .jv-core.asking svg { filter: drop-shadow(0 0 8px rgba(255, 181, 71, 0.5)); }
@@ -823,3 +823,38 @@ h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set
 .menu { border-radius: 16px; }
 .pill { border-color: var(--panel-line); }
 .toast { background: var(--grad); color: #fff; box-shadow: 0 10px 30px -8px var(--glow); }
+
+/* Jarvis: OpenUltron-style wordmark, status pill and wide-monitor layout */
+.jv-reactor, .jv-convo { display: flex; flex-direction: column; align-items: center; gap: var(--s3); width: 100%; min-width: 0; }
+.jv-word { margin: var(--s1) 0 0; font: 700 30px/1 var(--display); letter-spacing: 0.5em; padding-left: 0.5em; color: #f2fbff; text-shadow: 0 0 18px var(--jc-glow), 0 0 2px #fff; }
+.jv-word::after { content: ""; display: block; width: 56px; height: 2px; margin: 12px auto 0; background: var(--jc); box-shadow: 0 0 10px var(--jc); }
+.jv-mode { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--jline-hi); border-radius: 999px; background: rgba(5, 16, 27, 0.8);
+  font: 600 11px/1 var(--mono); letter-spacing: 0.18em; }
+.jv-mode i { width: 7px; height: 7px; border-radius: 50%; background: var(--jc); box-shadow: 0 0 8px var(--jc); }
+.jv-mode.listening { color: var(--jgreen); border-color: rgba(92, 242, 166, 0.5); } .jv-mode.listening i { background: var(--jgreen); box-shadow: 0 0 8px var(--jgreen); animation: jv-pulse 1s ease-in-out infinite; }
+.jv-mode.thinking i { animation: jv-pulse 0.7s ease-in-out infinite; }
+.jv-mode.asking { color: var(--jamber); border-color: rgba(255, 181, 71, 0.55); } .jv-mode.asking i { background: var(--jamber); box-shadow: 0 0 8px var(--jamber); }
+.jv-mode.failed { color: var(--jred); border-color: rgba(255, 107, 120, 0.5); } .jv-mode.failed i { background: var(--jred); box-shadow: 0 0 8px var(--jred); }
+.jv-core.asking + .jv-mode { color: var(--jamber); }
+.app > .jv { background:
+    radial-gradient(45% 50% at 50% 40%, rgba(20, 90, 130, 0.22) 0%, transparent 70%),
+    radial-gradient(120% 90% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.6) 100%),
+    repeating-linear-gradient(0deg, transparent 0 47px, rgba(56, 212, 255, 0.03) 47px 48px),
+    repeating-linear-gradient(90deg, transparent 0 47px, rgba(56, 212, 255, 0.03) 47px 48px), #020409; }
+
+/* wide monitors: keep it together in the middle, the conversation beside the core, everything larger */
+@media (min-width: 1800px) {
+  .jv-grid { width: 100%; max-width: 2800px; margin: 0 auto; align-content: center;
+    grid-template-columns: minmax(260px, 340px) minmax(0, 1fr) minmax(320px, 420px); gap: var(--s8); }
+  .jv-center { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--s10); }
+  .jv-core { width: min(600px, 54vh, 100%); }
+  .jv-word { font-size: 40px; }
+  .jv-transcript, .jv-command { max-width: 900px; }
+  .jv-transcript { max-height: 52vh; min-height: 280px; font-size: var(--t15); }
+  .jv-command input { font-size: 16px; padding: 14px 0; }
+  .jv-clock { font-size: 34px; }
+  .jv-panel { padding: var(--s4) var(--s5) var(--s5); }
+  .jv-top h1 { font-size: 22px; }
+}
+/* super-wide (5120 x 1440 and the like): scale the whole HUD up so it fills the screen */
+@media (min-width: 3200px) { .jv-grid { zoom: 1.3; } .jv-top { zoom: 1.3; } }

@@ -9,7 +9,7 @@ import { describe, live, type Brain, type Item, type Step, type View } from "../
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
 import { say } from "../jarvis";
-import markDark from "../assets/brand/nebula-mark-dark.svg";
+import { Sphere } from "./Sphere";
 import { S } from "../strings";
 
 const T = S.settings;
@@ -47,9 +47,8 @@ function Core({ mode }: { mode: string }) {
         <circle className="ring arc" cx="150" cy="150" r="126" />
         <circle className="ring dash" cx="150" cy="150" r="106" />
         <circle className="ring seg" cx="150" cy="150" r="86" />
-        <circle className="ring inner" cx="150" cy="150" r="64" />
       </svg>
-      <img src={markDark} alt="" className="jv-core-mark" draggable={false} />
+      <Sphere mode={mode} />
     </div>
   );
 }
@@ -158,8 +157,10 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
         </div>
 
         <div className="jv-center">
+          <div className="jv-reactor">
           <Core mode={mode} />
-          <p className="jv-mode" aria-live="polite">{J.modes[mode]}</p>
+          <p className="jv-word" aria-hidden>NEBULA</p>
+          <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
           {wake.on && wake.listening && mode === "idle" && <p className="jv-hint">{J.sayWake}</p>}
           {ask ? (
             <div className="jv-ask" role="alert">
@@ -176,6 +177,8 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
               {view.state === "running" && <button type="button" className="jv-btn danger" onClick={onStop}><Square size={12} fill="currentColor" aria-hidden />{S.run.stop}</button>}
             </div>
           )}
+          </div>
+          <div className="jv-convo">
           <div className="jv-transcript" aria-live="polite">{lines.length ? lines : <p className="jv-line info">{J.empty}</p>}</div>
           <div className="jv-command">
             <span className="jv-prompt" aria-hidden>›</span>
@@ -184,6 +187,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
             <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={send}><ArrowUp size={16} aria-hidden /></button>
           </div>
           <p className="jv-hint">{J.keys(S.jarvis.talkKeys, S.hotkey)}</p>
+          </div>
         </div>
 
         <div className="jv-col">
