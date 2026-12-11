@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Hand, LoaderCircle, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
+import { Hand, LoaderCircle, Mic, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
 import { describe, empty, fmtDur, idDate, live, reduce, rich, type Brain, type Ev, type Item, type RunMeta, type Step, type View } from "./model";
 import { Composer } from "./ui/Composer";
 import { Message, StepGroup } from "./ui/Message";
@@ -16,6 +16,7 @@ import { AppIcon } from "./ui/AppIcon";
 import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
 import { S } from "./strings";
+import { greeting, hush, say } from "./jarvis";
 
 export { describe, reduce } from "./model";
 
@@ -72,6 +73,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const [small, setSmall] = useState(window.innerWidth < SMALL);
   const [sideSmall, setSideSmall] = useState(false); // sidebar opened by hand while the window is small
   const [panel, setPanel] = useState(true);
+  const [jarvis, setJarvis] = useState(false);
+  const jarvisRef = useRef(false);
+  jarvisRef.current = jarvis;
+  const lastText = useRef(""); // the agent's latest message in the open run: read aloud when the turn ends
   const viewId = useRef("");
   const screenRef = useRef(screen);
   screenRef.current = screen;
@@ -115,15 +120,24 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     check();
     refreshRuns();
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
+    invoke<{ jarvis?: boolean }>("get_settings").then((c) => setJarvis(!!c.jarvis)).catch(() => {});
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
-      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen("run"); stick.current = true; }
-      if (e.type === "start" || e.run === viewId.current) setView((v) => reduce(v, e));
+      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen("run"); stick.current = true; lastText.current = ""; }
+      if (e.type === "start" || e.run === viewId.current) {
+        setView((v) => reduce(v, e));
+        // Jarvis mode: say the reply when the turn ends, ask aloud for approvals, own up to failures
+        if (e.type === "text") lastText.current = String(e.text ?? "");
+        if (jarvisRef.current && e.type === "approval") say(S.jarvis.approval(String(e.action ?? "")));
+        if (jarvisRef.current && e.type === "state" && (e.state === "waiting" || e.state === "done") && lastText.current) { say(lastText.current); lastText.current = ""; }
+        if (jarvisRef.current && e.type === "state" && e.state === "failed") say(S.jarvis.failed);
+      }
       if (e.type === "start" || e.type === "state" || e.type === "step") refreshRuns();
     });
     const un2 = listen("hotkey-stop", () => flash(S.banners.stoppedByHotkey));
+    const un3 = listen("jarvis-listen", () => talkRef.current());
     const onResize = () => { setNarrow(window.innerWidth < NARROW); setSmall(window.innerWidth < SMALL); };
     window.addEventListener("resize", onResize);
-    return () => { un1.then((f) => f()); un2.then((f) => f()); window.removeEventListener("resize", onResize); };
+    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); window.removeEventListener("resize", onResize); };
   }, []);
 
   const steps = view.items.filter((i): i is { k: "step" } & Step => i.k === "step");
@@ -176,9 +190,19 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  /** The mic button and Ctrl+Alt+Space: focus the task box (or the reply box) and start Windows voice typing. */
+  function talk() {
+    hush();
+    if (waiting && screen === "run") inputRef.current?.focus(); else newTask();
+    setTimeout(() => { inputRef.current?.focus(); invoke("dictate").catch((e) => flash(S.jarvis.noMic(String(e)))); }, 150);
+  }
+  const talkRef = useRef(talk);
+  talkRef.current = talk;
+
   async function submit() {
     const text = input.trim();
     if (!text) return;
+    hush();
     setError("");
     try {
       if (waiting && screen === "run") await invoke("send_message", { text });
@@ -204,6 +228,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
 
   const controls = (
     <>
+      <IconButton icon={Mic} label={S.jarvis.talkTip} tip="top" size={16} onClick={talk} disabled={!ready || running} />
       <Menu label={S.controls.agent} value={agent} disabled={!!liveRun} title={liveRun ? S.controls.agentBusy : undefined}
         lead={brain.state === "checking" ? <LoaderCircle size={14} className="spin" aria-hidden /> : <span className={`dot ${ready ? "ok" : "bad"}`} aria-hidden />}
         items={agentItems()} onPick={(v) => pickAgent(v as "claude" | "codex")} />
@@ -221,7 +246,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const home = (
     <main className="home">
       <div className="home-col">
-        <h1 className="greeting">{S.home.greeting.join("")}</h1>
+        <h1 className="greeting">{jarvis ? greeting() : S.home.greeting.join("")}</h1>
         {brain.state !== "ready" && brain.state !== "checking" && (
           <div className="notice warn" role="alert"><TriangleAlert size={16} aria-hidden /><span>{rich(brain.text)}</span><Button size="sm" onClick={() => check()}>{S.retry}</Button></div>
         )}
@@ -307,7 +332,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)} />
-      {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onError={flash} />
+      {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onJarvis={setJarvis} onError={flash} />
         : screen === "run" && view.id ? runScreen : home}
       {zoom && (
         <div className="zoom" role="dialog" aria-modal="true" aria-label={S.zoom.label} onClick={() => setZoom(null)}>

@@ -1,4 +1,4 @@
-//! Approval guard: right before Reach presses a control whose name says it sends, posts,
+//! Approval guard: right before Nebula presses a control whose name says it sends, posts,
 //! submits, pays, deletes, installs, shares or signs in, it asks the host to approve.
 //! The app sets HOOK (it shows the approval card); `reach serve` leaves it unset.
 //! Coverage: UIA invoke, left clicks (the control under the point) and Enter/Space on the

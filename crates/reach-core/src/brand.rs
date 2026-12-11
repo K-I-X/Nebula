@@ -1,5 +1,5 @@
-//! Reach's icon for the tray and the taskbar, following Windows' taskbar theme: the #111 mark on a light
-//! taskbar, the white one on a dark taskbar. 16 px is the hand only (no dot). PNGs from assets/brand/logo.py.
+//! Nebula's icon for the tray and the taskbar, following Windows' taskbar theme: the #111 mark on a light
+//! taskbar, the white one on a dark taskbar. 16 px has no star. PNGs from assets/brand/nebula_logo.py.
 
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi};

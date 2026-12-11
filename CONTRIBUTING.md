@@ -1,4 +1,4 @@
-# Contributing to Reach
+# Contributing to Nebula
 
 Thanks for helping. Small, focused pull requests are easiest to review.
 
@@ -13,7 +13,7 @@ See [Build from source](README.md#build-from-source). Run `cargo test -p reach-c
 - `tests/`: test fixtures (fake windows and forms) and the scripts that drive them.
 
 ## Testing safely
-Reach controls a real desktop, so tests need care:
+Nebula controls a real desktop, so tests need care:
 - Test only in windows you open yourself, such as the fixtures in `tests/`. Set `REACH_TEST_SCREEN` to the fixture's title so the agent's screenshots stay inside it.
 - Never send, post, pay, delete or sign in to anything real. Use the local fake forms (`tests/` has a fake mail window and form).
 - Keep the stop hotkey, **Ctrl+Alt+Esc**, working.

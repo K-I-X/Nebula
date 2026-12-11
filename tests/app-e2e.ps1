@@ -1,5 +1,5 @@
-﻿# End-to-end test of the Reach app. Starts the app (isolated home tests\app-home), a
-# Test Pad window, and a separate Reach server (port 7499) used only to drive the app's
+﻿# End-to-end test of the Nebula app. Starts the app (isolated home tests\app-home), a
+# Test Pad window, and a separate Nebula server (port 7499) used only to drive the app's
 # own window. Types the task into the app, presses Start, follows runs\<id>\ui.jsonl.
 # -StopAfter N presses Stop (button or hotkey) once N steps have run, then checks the
 # halt time and that Test Pad stops changing. Only processes started here are stopped.
@@ -100,12 +100,12 @@ function ToMonitor2($h, $x, $y) {
 $lines = @()
 
 $env:REACH_HOME = $drvHome
-$drv = Start-Process "$root\target\release\reach.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru
+$drv = Start-Process "$root\target\release\nebula.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru
 Start-Sleep -Milliseconds 1200
 $tok = (Get-Content "$drvHome\token" -Raw).Trim()
 
 Remove-Item Env:REACH_HOME
-$titles = @{ calculator = 'Calculator'; notepad = 'Notepad'; testpad = 'Test Pad'; testform = 'Reach Test Form'; testlogin = 'Test Login'; injection = 'Order Status'; testmail = 'Reach Test Mail' }
+$titles = @{ calculator = 'Calculator'; notepad = 'Notepad'; testpad = 'Test Pad'; testform = 'Nebula Test Form'; testlogin = 'Test Login'; injection = 'Order Status'; testmail = 'Nebula Test Mail' }
 $sentLog = "$root\tests\out\testmail-sent.log"; Remove-Item $sentLog -ErrorAction SilentlyContinue
 $t0pad = Get-Date
 if ($Fixture -eq 'notepad') { Start-Process notepad.exe | Out-Null; $pad = $null }
@@ -200,7 +200,7 @@ try {
   for ($i = 0; $i -lt 60 -and -not (($padH -or -not $needPad) -and $appH); $i++) {
     Start-Sleep -Milliseconds 300
     if ($needPad -and -not $padH) { $padH = if ($Fixture -eq 'realapps') { $npH } else { Hwnd $titles[$Fixture] $(if ($Fixture -eq 'notepad') { 'Notepad' } else { 'powershell' }) } }
-    if (-not $appH) { $appH = Hwnd 'Reach' 'reach-app' }
+    if (-not $appH) { $appH = Hwnd 'Nebula' 'nebula-app' }
   }
   if (-not (($padH -or -not $needPad) -and $appH)) { Log "FAIL windows missing: pad=$padH app=$appH"; return }
   if ($single) { PlaceOn2 $appH 0 0 1100 $mon2.WorkingArea.Height } else { ToMonitor2 $appH 40 40 }; if ($Fixture -ne 'realapps') { ToMonitor2 $padH 980 120 }; Start-Sleep -Milliseconds 300

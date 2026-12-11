@@ -1,4 +1,4 @@
-/* Reach design system, v2. Every value comes from these tokens; docs/design.md describes the system. */
+/* Nebula design system, v2. Every value comes from these tokens; docs/design.md describes the system. */
 :root {
   /* spacing: 4 px grid */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px; --s10: 40px; --s12: 48px; --s16: 64px;

@@ -99,7 +99,7 @@ fn main() {
         check("real cursor not moved by glides", !near(cur1), format!("{cur0:?} -> {cur1:?}, targets {a:?} {b:?} {c:?}"));
         check("focus never moved", GetForegroundWindow() == fg0, format!("{:?} -> {:?}", fg0.0, GetForegroundWindow().0));
 
-        let ov = FindWindowW(w!("ReachAgentOverlay"), None).unwrap_or_default();
+        let ov = FindWindowW(w!("NebulaAgentOverlay"), None).unwrap_or_default();
         let ex = GetWindowLongW(ov, GWL_EXSTYLE) as u32;
         let want = (WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW).0;
         check("overlay window styles", !ov.0.is_null() && ex & want == want, format!("exstyle {ex:#x}"));

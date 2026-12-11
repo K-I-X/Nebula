@@ -1,6 +1,6 @@
-# Reach 0.3.0 gallery
+# Nebula 0.3.0 gallery
 
-Pictures of every part of Reach, made on 2026-11-25 from the current build. Light and dark follow the Windows setting. Every task in these pictures is a test run; no real account, file or window of the user's appears.
+Pictures of every part of Nebula, made on 2026-11-25 from the current build. Light and dark follow the Windows setting. Every task in these pictures is a test run; no real account, file or window of the user's appears.
 
 ## 1. The agent's pointer and its tag (`1-pointer-and-pill/`)
 
@@ -27,7 +27,7 @@ Every screen from the design preview, with sample tasks, light and dark:
 - `start`, `start-empty`, `start-loading`: the task box, with and without past tasks, and while tasks load
 - `signed-out`: the agent CLI isn't signed in
 - `running-early`, `running`, `paused`, `held`, `waiting`: before the first screenshot; steps and the screen panel; paused for you; you took over; the agent asks a question
-- `approval`, `approval-engine`, `approval-denied`: the approval card (asked by the agent, by Reach's own check, and after Deny)
+- `approval`, `approval-engine`, `approval-denied`: the approval card (asked by the agent, by Nebula's own check, and after Deny)
 - `done`, `long`, `failed`: the end of a task (with a table in the summary), and a failure
 - `settings`, `settings-loading`, `settings-error`: Settings, and its loading and error states
 

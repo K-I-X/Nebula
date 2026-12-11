@@ -17,8 +17,8 @@ function Find($h, $q) { ((Drv @{ tool = 'ui'; action = 'find'; query = $q; json 
 $brainFile = "$appHome\brain.txt"; $brain0 = if (Test-Path $brainFile) { Get-Content $brainFile -Raw } else { $null }
 'codex' | Set-Content -Encoding ascii -NoNewline $brainFile
 $env:REACH_HOME = $drvHome; '{"port":7499,"autoPath":false,"agentCursor":false}' | Set-Content -Encoding ascii "$drvHome\config.json"
-$drv = Start-Process "$root\target\release\reach.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
-$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Reach'
+$drv = Start-Process "$root\target\release\nebula.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
+$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Nebula'
 $app = Start-Process "$root\target\release\reach-app.exe" -PassThru
 Remove-Item Env:REACH_HOME, Env:REACH_TEST_SCREEN
 $cx = $null
@@ -27,7 +27,7 @@ try {
   $appH = $null
   for ($i = 0; $i -lt 60 -and -not $appH; $i++) {
     Start-Sleep -Milliseconds 300
-    $appH = (((Drv @{ tool = 'apps'; action = 'list'; json = $true }).text | ConvertFrom-Json) | Where-Object { $_.process -eq 'reach-app' } | Select-Object -First 1).hwnd
+    $appH = (((Drv @{ tool = 'apps'; action = 'list'; json = $true }).text | ConvertFrom-Json) | Where-Object { $_.process -eq 'nebula-app' } | Select-Object -First 1).hwnd
   }
   $note = $null
   for ($i = 0; $i -lt 80 -and -not $note; $i++) { Start-Sleep -Milliseconds 300; $note = Find $appH 'signed in' | Select-Object -First 1 }

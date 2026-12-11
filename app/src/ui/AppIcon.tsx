@@ -1,5 +1,5 @@
 // An installed app's own icon, read from Windows (desk.rs app_icon) and cached; a neutral glyph when
-// there is none. No third-party icons ship with Reach.
+// there is none. No third-party icons ship with Nebula.
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { AppWindow, type LucideIcon } from "lucide-react";

@@ -47,8 +47,8 @@ $p = Start-Process $Exe -PassThru
 Remove-Item Env:REACH_WINDOW_POS -ErrorAction SilentlyContinue
 try {
   $h = [IntPtr]::Zero
-  # the main window (titled Reach) shows once placed; until then the first window found can be the pill's overlay
-  for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh(); if ($p.MainWindowTitle -eq 'Reach') { $h = $p.MainWindowHandle } }
+  # the main window (titled Nebula) shows once placed; until then the first window found can be the pill's overlay
+  for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 250; $p.Refresh(); if ($p.MainWindowTitle -eq 'Nebula') { $h = $p.MainWindowHandle } }
   if ($h -eq [IntPtr]::Zero) { throw "no window" }
   $k = [W]::GetDpiForWindow($h) / 96
   # on the second monitor (tests stay off the primary screen)

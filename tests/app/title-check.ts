@@ -7,7 +7,7 @@ const cases: [string, string][] = [
   ["Open Excel (or Notepad if Excel is not installed), and enter these three invoices into a table: Acme 1200, Northwind 850, Contoso 430. Then save the file.", "Enter three invoices into a table"],
   ["Fill in the test form and stop before submitting", "Fill in the test form"],
   ["Please can you rename the file in the test window", "Rename the file in the test window"],
-  ["In the window titled “Reach Test Pad”, type hello and press Ctrl+S", "Type hello"],
+  ["In the window titled “Nebula Test Pad”, type hello and press Ctrl+S", "Type hello"],
   ["Rename every photo in Downloads from this week by the date it was taken and move them to Pictures", "Rename every photo in Downloads…"],
   ["Work out 15% of 2480 in Calculator and write it in Notepad", "Work out 15% of 2480 in Calculator"],
   ["Find the oven temperature in the recipe open in Edge and write it in Notepad", "Find the oven temperature…"],

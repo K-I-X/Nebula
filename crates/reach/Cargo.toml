@@ -1,11 +1,11 @@
 [package]
-name = "reach"
+name = "nebula"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [[bin]]
-name = "reach"
+name = "nebula"
 path = "src/main.rs"
 
 [dependencies]

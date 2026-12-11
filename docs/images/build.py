@@ -35,13 +35,13 @@ def arrow(x1, y1, x2, y2, label, t, lx=None, ly=None, both=False, anchor='middle
 def diagram(t):
     W, H = 960, 330
     s = f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="Inter Variable, Inter, Segoe UI, system-ui, sans-serif">'
-    s += f'<title>How Reach works</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{t["muted"]}"/></marker></defs>'
+    s += f'<title>How Nebula works</title><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{t["muted"]}"/></marker></defs>'
     s += f'<rect width="{W}" height="{H}" fill="{t["bg"]}"/>'
     s += box(20, 30, 120, 70, 'You', ['type a task,', 'approve or stop'], t)
-    s += box(180, 20, 240, 110, 'Reach app', ['timeline and live view', 'approval cards', 'Stop, Ctrl+Alt+Esc', 'run log and replay'], t, True)
+    s += box(180, 20, 240, 110, 'Nebula app', ['timeline and live view', 'approval cards', 'Stop, Ctrl+Alt+Esc', 'run log and replay'], t, True)
     s += box(540, 30, 200, 90, 'Agent CLI', ['Claude Code or Codex,', 'signed in with your', 'own account'], t)
     s += box(800, 30, 140, 90, 'The model', ['Anthropic (Claude)', 'or OpenAI', '(ChatGPT)'], t)
-    s += box(180, 200, 240, 110, 'Reach engine', ['approval check before', 'risky presses', 'pause while you use the PC', 'stop at once'], t, True)
+    s += box(180, 200, 240, 110, 'Nebula engine', ['approval check before', 'risky presses', 'pause while you use the PC', 'stop at once'], t, True)
     s += box(540, 210, 200, 90, 'Your Windows apps', ['Excel, Notepad, forms,', 'any window'], t)
     s += arrow(140, 65, 178, 65, '', t, both=True)
     s += arrow(422, 75, 538, 75, 'task, replies', t, ly=67)

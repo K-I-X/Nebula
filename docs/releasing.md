@@ -1,6 +1,6 @@
-# Releasing Reach
+# Releasing Nebula
 
-The app's update check reads GitHub Releases for the repository named in `REPO` in `app/src-tauri/src/update.rs` (now `carbongotfound/reach`). A release is offered to users only when all of this is true:
+The app's update check reads GitHub Releases for the repository named in `REPO` in `app/src-tauri/src/update.rs` (now `K-I-X/Nebula`). A release is offered to users only when all of this is true:
 
 - it is **published**: drafts are ignored;
 - its tag is a semver version with a `v` in front (`v0.3.1`, `v0.4.0-beta.1`); other tags are ignored;
@@ -23,7 +23,7 @@ The installed version the updater compares against comes from the build (`CARGO_
 
 ```powershell
 git commit -am "Release 0.3.1"
-git tag -a v0.3.1 -m "Reach 0.3.1"
+git tag -a v0.3.1 -m "Nebula 0.3.1"
 git push origin main v0.3.1
 ```
 

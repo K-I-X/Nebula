@@ -848,7 +848,7 @@ fn run(rx: mpsc::Receiver<Event>) -> Result<(), String> {
     if std::env::var("REACH_OVERLAY_CAPTURE").is_ok_and(|v| v == "1") { FORCE_CAPTURE.store(true, SeqCst); }
     unsafe {
         let hinst = GetModuleHandleW(None).map_err(|e| e.to_string())?;
-        let cls = w!("ReachAgentOverlay");
+        let cls = w!("NebulaAgentOverlay");
         let wc = WNDCLASSEXW { cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32, lpfnWndProc: Some(wndproc), hInstance: hinst.into(), lpszClassName: cls,
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(), ..Default::default() };
         RegisterClassExW(&wc);

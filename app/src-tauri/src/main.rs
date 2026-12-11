@@ -1,4 +1,4 @@
-//! Reach app: Tauri window + reach-core engine and MCP server in-process. The brain
+//! Nebula app: Tauri window + reach-core engine and MCP server in-process. The brain
 //! (claude CLI) gets this process's server on a random loopback port with a fresh token.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -13,17 +13,28 @@ use reach_core::{config, server, Engine};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use tauri::Emitter;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_MENU};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_ESCAPE, VK_MENU, VK_SPACE};
 
 pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 /// (port, token) of the in-process MCP server.
 pub static MCP: OnceLock<(u16, String)> = OnceLock::new();
 
-/// Ctrl+Alt+Esc from the physical keyboard, wherever focus is: stop the run.
+/// From the physical keyboard, wherever focus is: Ctrl+Alt+Esc stops the run; Ctrl+Alt+Space
+/// (Jarvis mode) brings Nebula to the front and starts voice typing into its task box.
 fn hotkey(vk: u32, down: bool) -> bool {
-    if !down || vk != VK_ESCAPE.0 as u32 { return false; }
+    if !down || (vk != VK_ESCAPE.0 as u32 && vk != VK_SPACE.0 as u32) { return false; }
     let held = |k: i32| unsafe { GetAsyncKeyState(k) } < 0;
     if !(held(VK_CONTROL.0 as i32) && held(VK_MENU.0 as i32)) { return false; }
+    if vk == VK_SPACE.0 as u32 {
+        if !config::get().jarvis { return false; }
+        std::thread::spawn(|| {
+            use tauri::Manager;
+            let Some(a) = APP.get() else { return };
+            if let Some(w) = a.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+            let _ = a.emit("jarvis-listen", ());
+        });
+        return true;
+    }
     reach_core::stop(); // instant; the rest runs off the hook thread
     std::thread::spawn(|| {
         brain::stop("hotkey");
@@ -34,10 +45,10 @@ fn hotkey(vk: u32, down: bool) -> bool {
 
 fn main() {
     reach_core::dpi::make_aware();
-    // The app keeps its own Reach home, so it never fights a CLI server over ~/.reach.
+    // The app keeps its own Nebula home, so it never fights a CLI server over ~/.nebula.
     if std::env::var("REACH_HOME").map(|h| h.is_empty()).unwrap_or(true) {
         let base = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into());
-        std::env::set_var("REACH_HOME", PathBuf::from(base).join("Reach"));
+        std::env::set_var("REACH_HOME", PathBuf::from(base).join("Nebula"));
     }
     let fresh = !config::path("config.json").exists();
     config::load();
@@ -80,9 +91,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             brain::check_brain, brain::start_task, brain::send_message, brain::stop_task, brain::take_over, brain::resume, brain::get_speed, brain::set_speed, brain::list_runs, brain::load_run, brain::rename_run, brain::delete_run, brain::open_run_folder, brain::answer_approval, brain::get_brain, brain::set_brain,
             desk::app_icon, desk::list_screens, desk::screen_thumb,
-            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar,
+            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::dictate,
             update::update_state, update::update_check, update::update_install, update::update_cancel, update::update_run, update::update_skip, update::update_later, update::update_open
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Reach");
+        .expect("error while running Nebula");
 }

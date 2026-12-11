@@ -19,9 +19,9 @@ static TASKBAR_CREATED: AtomicIsize = AtomicIsize::new(0);
 static ICON: AtomicIsize = AtomicIsize::new(0);
 
 fn tip() -> String {
-    if USER_PAUSED.load(SeqCst) != 0 { "Reach: paused, you're using the PC".into() }
-    else if config::get().paused { "Reach: paused".into() }
-    else { "Reach: desktop control".into() }
+    if USER_PAUSED.load(SeqCst) != 0 { "Nebula: paused, you're using the PC".into() }
+    else if config::get().paused { "Nebula: paused".into() }
+    else { "Nebula: desktop control".into() }
 }
 
 fn nid(h: HWND) -> NOTIFYICONDATAW {
@@ -68,7 +68,7 @@ unsafe extern "system" fn proc_(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESUL
 unsafe fn menu(h: HWND) {
     let Ok(m) = CreatePopupMenu() else { return };
     let paused = config::get().paused;
-    let status = wide(if paused { "Reach is paused" } else { "Reach is running" });
+    let status = wide(if paused { "Nebula is paused" } else { "Nebula is running" });
     let pause = wide(if paused { "Resume" } else { "Pause" });
     let log = wide("Open usage log");
     let exit = wide("Exit");
@@ -89,10 +89,10 @@ unsafe fn menu(h: HWND) {
 
 pub fn run() {
     unsafe {
-        let class = wide("ReachTray");
+        let class = wide("NebulaTray");
         let wc = WNDCLASSW { lpfnWndProc: Some(proc_), lpszClassName: PCWSTR(class.as_ptr()), ..Default::default() };
         RegisterClassW(&wc);
-        let title = wide("Reach");
+        let title = wide("Nebula");
         let Ok(h) = CreateWindowExW(WINDOW_EX_STYLE(0), PCWSTR(class.as_ptr()), PCWSTR(title.as_ptr()), WS_OVERLAPPED, 0, 0, 0, 0, None, None, None, None) else { return };
         HWND_TRAY.store(h.0 as isize, SeqCst);
         let tc = wide("TaskbarCreated");

@@ -1,4 +1,4 @@
-//! ~/.reach paths, token, config.json, usage.jsonl and reach.log. Same files and
+//! ~/.nebula paths, token, config.json, usage.jsonl and nebula.log. Same files and
 //! formats as the C# build so both can share one home.
 
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ pub const MAX_DIM: i32 = 1280;
 pub fn home() -> PathBuf {
     match std::env::var("REACH_HOME") {
         Ok(h) if !h.is_empty() => PathBuf::from(h),
-        _ => PathBuf::from(std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into())).join(".reach"),
+        _ => PathBuf::from(std::env::var("USERPROFILE").unwrap_or_else(|_| ".".into())).join(".nebula"),
     }
 }
 pub fn isolated() -> bool {
@@ -50,6 +50,9 @@ pub struct Config {
     pub update_last_check: u64,
     /// "Remind me later": no card until this time (Unix seconds)
     pub update_later_until: u64,
+    /// Jarvis mode (app only): replies are read aloud in a British voice, the agent talks like a butler,
+    /// and Ctrl+Alt+Space starts voice typing from anywhere
+    pub jarvis: bool,
     #[serde(skip)]
     pub token: String,
 }
@@ -73,6 +76,7 @@ impl Default for Config {
             update_skipped: Vec::new(),
             update_last_check: 0,
             update_later_until: 0,
+            jarvis: true,
             token: String::new(),
         }
     }
@@ -142,7 +146,7 @@ fn save(c: &Config) {
 
 pub fn log(s: &str) {
     let _ = fs::create_dir_all(home());
-    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path("reach.log")) {
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(path("nebula.log")) {
         let _ = f.write_all(format!("{} {}\n", crate::util::now_iso(), s).as_bytes());   // one write, no interleaving
     }
 }

@@ -1,4 +1,4 @@
-# Windows build: tests, the app's NSIS installer, a portable app exe and the reach CLI.
+# Windows build: tests, the app's NSIS installer, a portable app exe and the nebula CLI.
 # Runs only when a v* tag is pushed. It uploads the files as a build artifact and makes a DRAFT
 # GitHub release with them and SHA256SUMS.txt; a person publishes the draft after checking it.
 # Builds are unsigned (see docs/signing.md).
@@ -44,8 +44,8 @@ jobs:
         working-directory: app
         run: npx tauri build --bundles nsis
 
-      - name: Build the reach CLI
-        run: cargo build --release -p reach
+      - name: Build the nebula CLI
+        run: cargo build --release -p nebula
 
       - name: Collect files
         shell: pwsh
@@ -53,8 +53,8 @@ jobs:
           $v = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force dist-release | Out-Null
           Copy-Item target/release/bundle/nsis/*.exe dist-release/
-          Copy-Item target/release/reach-app.exe "dist-release/Reach-$v-portable.exe"
-          Copy-Item target/release/reach.exe "dist-release/reach-cli-$v.exe"
+          Copy-Item target/release/nebula-app.exe "dist-release/Nebula-$v-portable.exe"
+          Copy-Item target/release/nebula.exe "dist-release/nebula-cli-$v.exe"
           Get-ChildItem dist-release | ForEach-Object { "{0}  {1:n1} MB" -f $_.Name, ($_.Length / 1MB) }
           Get-FileHash dist-release/*.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content dist-release/SHA256SUMS.txt
           Get-Content dist-release/SHA256SUMS.txt
@@ -76,7 +76,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          name: Reach ${{ github.ref_name }} (public beta)
+          name: Nebula ${{ github.ref_name }} (public beta)
           body_path: release-notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}  # v0.4.0-beta.1 is a beta; v0.3.0 is a normal release the updater offers
           files: dist-release/*

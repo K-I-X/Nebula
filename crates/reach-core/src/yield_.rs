@@ -1,5 +1,5 @@
 //! Pause-on-user: passive low-level keyboard and mouse hooks note the last
-//! physical (non-injected) input. Before an action that injects input, Reach waits
+//! physical (non-injected) input. Before an action that injects input, Nebula waits
 //! until the user has been idle for user_pause_idle_ms, and fails after
 //! user_pause_timeout_ms. Input while inputlock.exe runs is ignored.
 

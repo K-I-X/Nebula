@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest something Reach should do
+about: Suggest something Nebula should do
 labels: enhancement
 ---
 
@@ -10,5 +10,5 @@ labels: enhancement
 **What gets in the way today**
 
 
-**What you'd like Reach to do**
+**What you'd like Nebula to do**
 

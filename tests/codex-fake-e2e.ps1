@@ -30,13 +30,13 @@ function Summary($d) { Events $d | Where-Object { $_.type -in 'start', 'step', '
 $brainFile = "$appHome\brain.txt"; $brain0 = if (Test-Path $brainFile) { Get-Content $brainFile -Raw } else { $null }
 'codex' | Set-Content -Encoding ascii -NoNewline $brainFile
 $env:REACH_HOME = $drvHome; '{"port":7499,"autoPath":false,"agentCursor":false}' | Set-Content -Encoding ascii "$drvHome\config.json"
-$drv = Start-Process "$root\target\release\reach.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
-$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Reach'; $env:REACH_CODEX = "$root\tests\fake-codex.cmd"
+$drv = Start-Process "$root\target\release\nebula.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
+$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Nebula'; $env:REACH_CODEX = "$root\tests\fake-codex.cmd"
 $app = Start-Process "$root\target\release\reach-app.exe" -PassThru
 Remove-Item Env:REACH_HOME, Env:REACH_TEST_SCREEN, Env:REACH_CODEX
 try {
   Start-Sleep 2; $dtok = (Get-Content "$drvHome\token" -Raw).Trim()
-  for ($i = 0; $i -lt 60 -and -not $appH; $i++) { Start-Sleep -Milliseconds 300; $appH = (((Drv @{ tool = 'apps'; action = 'list'; json = $true }).text | ConvertFrom-Json) | Where-Object { $_.process -eq 'reach-app' } | Select-Object -First 1).hwnd }
+  for ($i = 0; $i -lt 60 -and -not $appH; $i++) { Start-Sleep -Milliseconds 300; $appH = (((Drv @{ tool = 'apps'; action = 'list'; json = $true }).text | ConvertFrom-Json) | Where-Object { $_.process -eq 'nebula-app' } | Select-Object -First 1).hwnd }
   for ($i = 0; $i -lt 40; $i++) { if (-not (Find 'signed in')) { if ($i -gt 3) { break } }; Start-Sleep -Milliseconds 300 }
 
   $d = NewRun 'Make a test file'

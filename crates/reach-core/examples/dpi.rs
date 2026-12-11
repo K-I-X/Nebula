@@ -1,4 +1,4 @@
-// Debug: physical monitor layout and DPI as Reach sees it (per-monitor-v2 aware).
+// Debug: physical monitor layout and DPI as Nebula sees it (per-monitor-v2 aware).
 fn main() {
     reach_core::dpi::make_aware();
     for d in reach_core::dpi::displays() {

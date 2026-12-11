@@ -1,6 +1,6 @@
 # Design
 
-How the Reach app looks and why. The tokens at the top of `app/src/styles.css` are the source of truth; this page explains them.
+How the Nebula app looks and why. The tokens at the top of `app/src/styles.css` are the source of truth; this page explains them.
 
 ## Principles
 
@@ -32,7 +32,7 @@ Text keeps at least 4.5:1 contrast against its background in both themes.
 - **Composer:** one large rounded box with its controls in the bottom row and a round send button.
 - **Start:** a large bold heading, the composer (agent, speed, send), and suggestion chips with the app's own icon.
 - **Task:** the conversation on the left, the screen panel on the right. The header has the title, the status, Take over and Stop. The screen panel shows the screen after each step with the agent's pointer where it acted, a Live badge, a scrubber to replay, and a thumbnail of each window the agent worked in (click to enlarge). Below 860 px they become two tabs.
-- **App icons** come from the installed apps through Windows (Store apps too) and are cached; nothing third-party ships with Reach, and a neutral glyph stands in when there's none.
+- **App icons** come from the installed apps through Windows (Store apps too) and are cached; nothing third-party ships with Nebula, and a neutral glyph stands in when there's none.
 
 ## Conversation
 

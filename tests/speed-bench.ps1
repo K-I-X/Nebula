@@ -17,7 +17,7 @@ try {
   foreach ($mode in 'instant', 'fast', 'smooth') {
     "{`"port`":7499,`"autoPath`":false,`"agentCursor`":false,`"motion`":`"$mode`",`"pauseOnUser`":false}" | Set-Content -Encoding ascii "$drvHome\config.json"
     $env:REACH_HOME = $drvHome
-    $drv = Start-Process "$root\target\release\reach.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru
+    $drv = Start-Process "$root\target\release\nebula.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru
     Remove-Item Env:REACH_HOME
     Start-Sleep -Milliseconds 1200
     $tok = (Get-Content "$drvHome\token" -Raw).Trim()

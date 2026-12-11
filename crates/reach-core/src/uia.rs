@@ -79,7 +79,7 @@ impl Uia {
         unsafe {
             let auto: IUIAutomation = e(CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER))
                 .or_else(|_| e(CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)))?;
-            // A hung app can't block Reach forever.
+            // A hung app can't block Nebula forever.
             if let Ok(a2) = auto.cast::<IUIAutomation2>() {
                 let _ = a2.SetConnectionTimeout(3000);
                 let _ = a2.SetTransactionTimeout(8000);

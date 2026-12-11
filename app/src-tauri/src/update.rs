@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Emitter;
 
 /// Where releases come from. The one place to change if the repository is renamed.
-pub const REPO: &str = "carbongotfound/reach";
+pub const REPO: &str = "K-I-X/Nebula";
 /// Installed version: the build's own version, never a file the user can edit.
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 const EVERY: u64 = 6 * 3600;
@@ -97,7 +97,7 @@ fn loopback(url: &str) -> bool { url.starts_with("http://127.0.0.1:") || url.sta
 /// HTTPS only (redirects included), except to the tests' loopback server.
 fn agent(url: &str) -> ureq::Agent {
     let mut b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(10)).timeout_read(Duration::from_secs(30))
-        .user_agent("Reach-update-check").https_only(!loopback(url));
+        .user_agent("Nebula-update-check").https_only(!loopback(url));
     if let Ok(tls) = native_tls::TlsConnector::new() { b = b.tls_connector(Arc::new(tls)); }
     b.build()
 }
@@ -365,8 +365,8 @@ pub fn update_cancel() {
     set(|s| if s.phase == "ready" { if let Some((f, _)) = s.file.take() { let _ = std::fs::remove_file(f); } s.phase = "available"; });
 }
 
-/// Continue pressed after "Reach will close and install version X": check the file once more,
-/// start the installer, and quit so it can replace the app. It relaunches Reach when done.
+/// Continue pressed after "Nebula will close and install version X": check the file once more,
+/// start the installer, and quit so it can replace the app. It relaunches Nebula when done.
 #[tauri::command]
 pub fn update_run(app: tauri::AppHandle) -> Result<(), String> {
     if crate::brain::busy() { return Err(strings::UPDATE_TASK_RUNNING.into()); }
@@ -431,7 +431,7 @@ mod tests {
 
     fn rel_json(base: &str, tag: &str, pre: bool, draft: bool) -> Value {
         json!({ "tag_name": tag, "draft": draft, "prerelease": pre, "published_at": "2026-12-01T10:00:00Z", "body": "<b>Fixes</b>", "html_url": format!("{base}/rel"),
-            "assets": [ { "name": format!("Reach_{}_x64-setup.exe", tag.trim_start_matches('v')), "browser_download_url": format!("{base}/dl/setup.exe"), "size": 5 },
+            "assets": [ { "name": format!("Nebula_{}_x64-setup.exe", tag.trim_start_matches('v')), "browser_download_url": format!("{base}/dl/setup.exe"), "size": 5 },
                         { "name": "SHA256SUMS.txt", "browser_download_url": format!("{base}/dl/SHA256SUMS.txt"), "size": 1 } ] })
     }
 
@@ -461,7 +461,7 @@ mod tests {
     #[test]
     fn sums_and_sources() {
         let h = "a".repeat(64);
-        assert_eq!(sum_for(&format!("{h}  Reach_0.4.0_x64-setup.exe\n{}  other.exe", "b".repeat(64)), "Reach_0.4.0_x64-setup.exe"), Some(h.clone()));
+        assert_eq!(sum_for(&format!("{h}  Nebula_0.4.0_x64-setup.exe\n{}  other.exe", "b".repeat(64)), "Nebula_0.4.0_x64-setup.exe"), Some(h.clone()));
         assert_eq!(sum_for(&format!("{h} *x.exe"), "x.exe"), Some(h));
         assert_eq!(sum_for("zz  x.exe", "x.exe"), None);
         assert!(allowed(&format!("https://github.com/{REPO}/releases/download/v1/x.exe"), None));
@@ -497,8 +497,8 @@ mod tests {
         let good = format!("{:x}", Sha256::digest(&payload));
         let base = serve(move |p, _| match p {
             "/dl/setup.exe" => (200, vec![], payload.clone()),
-            "/dl/SHA256SUMS.txt" => (200, vec![], format!("{good}  Reach_0.4.0_x64-setup.exe\n").into_bytes()),
-            "/bad/SHA256SUMS.txt" => (200, vec![], format!("{}  Reach_0.4.0_x64-setup.exe\n", "0".repeat(64)).into_bytes()),
+            "/dl/SHA256SUMS.txt" => (200, vec![], format!("{good}  Nebula_0.4.0_x64-setup.exe\n").into_bytes()),
+            "/bad/SHA256SUMS.txt" => (200, vec![], format!("{}  Nebula_0.4.0_x64-setup.exe\n", "0".repeat(64)).into_bytes()),
             "/big/setup.exe" => (200, vec![], vec![0u8; 4 * 1024 * 1024]),
             _ => (404, vec![], vec![]),
         });
@@ -510,13 +510,13 @@ mod tests {
 
         let mut bad = rel.clone(); bad.sums = Some(format!("{base}/bad/SHA256SUMS.txt"));
         assert_eq!(download(&bad, &dir, Some(&base), &no, |_, _| {}).unwrap_err(), strings::UPDATE_BAD_CHECKSUM);
-        assert!(!dir.join("Reach_0.4.0_x64-setup.exe.part").exists());
+        assert!(!dir.join("Nebula_0.4.0_x64-setup.exe.part").exists());
 
-        let mut big = rel.clone(); big.installer = Some(("Reach_0.4.0_x64-setup.exe".into(), format!("{base}/big/setup.exe"), 0));
+        let mut big = rel.clone(); big.installer = Some(("Nebula_0.4.0_x64-setup.exe".into(), format!("{base}/big/setup.exe"), 0));
         let stop = AtomicBool::new(false);
         let r = download(&big, &dir, Some(&base), &stop, |got, _| if got > 512 * 1024 { stop.store(true, SeqCst) });
         assert_eq!(r.unwrap_err(), CANCELLED);
-        assert!(!dir.join("Reach_0.4.0_x64-setup.exe.part").exists());
+        assert!(!dir.join("Nebula_0.4.0_x64-setup.exe.part").exists());
 
         let mut elsewhere = rel.clone(); elsewhere.installer = Some(("x.exe".into(), "https://evil.example/x.exe".into(), 0));
         assert_eq!(download(&elsewhere, &dir, Some(&base), &no, |_, _| {}).unwrap_err(), strings::UPDATE_BAD_SOURCE);

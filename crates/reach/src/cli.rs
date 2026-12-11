@@ -1,4 +1,4 @@
-//! `reach <command>`: builds the same JSON payloads as the C# CLI and POSTs them
+//! `nebula <command>`: builds the same JSON payloads as the C# CLI and POSTs them
 //! to the local server, starting it if needed.
 
 use reach_core::config;
@@ -12,7 +12,7 @@ type R<T> = Result<T, String>;
 pub fn run(args: Vec<String>) -> R<i32> {
     if args.is_empty() || is_help(&args[0]) { print_help(); return Ok(0); }
     let cmd = args[0].to_lowercase();
-    if cmd == "stop" { println!("Use the tray icon > Exit to stop Reach."); return Ok(0); }
+    if cmd == "stop" { println!("Use the tray icon > Exit to stop Nebula."); return Ok(0); }
     let mut agent = std::env::var("REACH_AGENT").unwrap_or_default();
     let (mut no_cursor, mut no_yield, mut fast) = (false, false, false);
     let args = strip_global_flags(args, &mut agent, &mut no_cursor, &mut no_yield, &mut fast);
@@ -70,7 +70,7 @@ fn build_payload(args: &[String]) -> R<Map<String, Value>> {
         "screenshot" | "shot" => { set(&mut d, "tool", "screenshot".into()); parse_flags(args, 1, &mut d)?; }
         "zoom" => {
             set(&mut d, "tool", "screenshot".into());
-            if args.len() < 5 { return Err("usage: reach zoom X Y W H".into()); }
+            if args.len() < 5 { return Err("usage: nebula zoom X Y W H".into()); }
             set(&mut d, "region", Value::from(vec![int(&args[1])?, int(&args[2])?, int(&args[3])?, int(&args[4])?]));
             parse_flags(args, 5, &mut d)?;
         }
@@ -82,7 +82,7 @@ fn build_payload(args: &[String]) -> R<Map<String, Value>> {
         "open" => {
             set(&mut d, "tool", "apps".into()); set(&mut d, "action", "open".into());
             let n = join(args, 1);
-            if n.is_empty() { return Err("usage: reach open <app>".into()); }
+            if n.is_empty() { return Err("usage: nebula open <app>".into()); }
             set(&mut d, "name", n.into());
         }
         "focus" | "close" | "minimize" | "maximize" => { set(&mut d, "tool", "apps".into()); set(&mut d, "action", cmd.clone().into()); set(&mut d, "window", win(args)); }
@@ -90,12 +90,12 @@ fn build_payload(args: &[String]) -> R<Map<String, Value>> {
         "click" | "right-click" | "rightclick" | "double-click" | "doubleclick" | "move" => {
             let action = match cmd.as_str() { "click" => "click", "move" => "move", "right-click" | "rightclick" => "right_click", _ => "double_click" };
             set(&mut d, "tool", "mouse".into()); set(&mut d, "action", action.into());
-            if args.len() < 3 { return Err(format!("usage: reach {} X Y", args[0])); }
+            if args.len() < 3 { return Err(format!("usage: nebula {} X Y", args[0])); }
             set(&mut d, "coordinate", Value::from(vec![int(&args[1])?, int(&args[2])?]));
         }
         "drag" => {
             set(&mut d, "tool", "mouse".into()); set(&mut d, "action", "drag".into());
-            if args.len() < 5 { return Err("usage: reach drag X1 Y1 X2 Y2".into()); }
+            if args.len() < 5 { return Err("usage: nebula drag X1 Y1 X2 Y2".into()); }
             set(&mut d, "coordinate", Value::from(vec![int(&args[1])?, int(&args[2])?]));
             set(&mut d, "to", Value::from(vec![int(&args[3])?, int(&args[4])?]));
         }
@@ -141,7 +141,7 @@ fn build_payload(args: &[String]) -> R<Map<String, Value>> {
         }
         "usage" => { set(&mut d, "tool", "usage".into()); if args.len() > 1 { set(&mut d, "limit", int(&args[1])?.into()); } }
         "pause" | "resume" => set(&mut d, "tool", cmd.clone().into()),
-        _ => return Err(format!("Unknown command `{cmd}`. Run `reach help`.")),
+        _ => return Err(format!("Unknown command `{cmd}`. Run `nebula help`.")),
     }
     Ok(d)
 }
@@ -251,49 +251,49 @@ pub fn ensure_server() -> R<()> {
         std::thread::sleep(Duration::from_millis(150));
         if health().is_some() { return Ok(()); }
     }
-    Err("Reach server did not start. Try `reach serve`.".into())
+    Err("Nebula server did not start. Try `nebula serve`.".into())
 }
 
 pub fn print_help() {
-    println!(r#"reach {} - desktop control for AI agents
+    println!(r#"nebula {} - desktop control for AI agents
 
 Apps and windows
-  reach open notepad             launch, or focus if already open
-  reach apps [filter] [--json]   one line per window: hwnd title [process] x,y wxh
-  reach focus 0xHWND | close 0xHWND | displays
+  nebula open notepad             launch, or focus if already open
+  nebula apps [filter] [--json]   one line per window: hwnd title [process] x,y wxh
+  nebula focus 0xHWND | close 0xHWND | displays
 
 Screen
-  reach screenshot [--max 1280] [--quality 72] [--region x,y,w,h] [--force]
-  reach zoom X Y W H
+  nebula screenshot [--max 1280] [--quality 72] [--region x,y,w,h] [--force]
+  nebula zoom X Y W H
 
 Mouse and keyboard (screenshot image coordinates)
-  reach click X Y | double-click X Y | right-click X Y | move X Y
-  reach drag X1 Y1 X2 Y2 | scroll down 3 [X Y]
-  reach type hello world | key ctrl+shift+t | key "ctrl+c, ctrl+v" | key win+r --hold 500
-  reach motion smooth | fast | instant        how input moves (default smooth)
+  nebula click X Y | double-click X Y | right-click X Y | move X Y
+  nebula drag X1 Y1 X2 Y2 | scroll down 3 [X Y]
+  nebula type hello world | key ctrl+shift+t | key "ctrl+c, ctrl+v" | key win+r --hold 500
+  nebula motion smooth | fast | instant        how input moves (default smooth)
 
 UI controls (preferred over pixels)
-  reach ui find Save [--limit 25] [--json] [--all]
-  reach ui inspect [--limit 60] [--json] [--all] [--window 0xHWND]
-  reach ui invoke e3 | set e3 text | read e3 | toggle e3
-  reach ui invoke Save           a name works too (resolved fresh)
+  nebula ui find Save [--limit 25] [--json] [--all]
+  nebula ui inspect [--limit 60] [--json] [--all] [--window 0xHWND]
+  nebula ui invoke e3 | set e3 text | read e3 | toggle e3
+  nebula ui invoke Save           a name works too (resolved fresh)
 
 Agent pill (name tag next to the real cursor while an agent acts)
-  reach --agent "Claude" click X Y      or set REACH_AGENT
-  reach cursor on | off | status | show [move|type|click] | ripple on|off
+  nebula --agent "Claude" click X Y      or set REACH_AGENT
+  nebula cursor on | off | status | show [move|type|click] | ripple on|off
   --no-cursor                             skip it for one command
-  reach screenshot --include-overlay      debug: capture with it visible
+  nebula screenshot --include-overlay      debug: capture with it visible
 
 Pause on user
-  reach pause-on-user on | off | status | idle <ms> | timeout <ms>
+  nebula pause-on-user on | off | status | idle <ms> | timeout <ms>
   --no-yield                              act now even if you are using the PC
   --fast                                  quick glides and bulk typing for this call
-  --no-path                               don't add reach's folder to your PATH this run
+  --no-path                               don't add nebula's folder to your PATH this run
 
 Stop
-  Ctrl+Alt+Esc                            stop the current action and pause Reach
+  Ctrl+Alt+Esc                            stop the current action and pause Nebula
 
 Server
-  reach path add | remove | status            reach's folder on your user PATH
-  reach status [--json] | pause | resume | usage | serve | help"#, config::VERSION);
+  nebula path add | remove | status            nebula's folder on your user PATH
+  nebula status [--json] | pause | resume | usage | serve | help"#, config::VERSION);
 }

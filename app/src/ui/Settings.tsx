@@ -1,15 +1,16 @@
 // Settings: one column of grouped rows, each a label, a one-line explanation and a control.
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw } from "lucide-react";
+import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw, Volume2 } from "lucide-react";
 import { Button, Menu, Switch } from "./primitives";
 import { SPEEDS, agentItems } from "./options";
 import type { Brain } from "../model";
 import { UpdateCard, fmtDate, type Update } from "./UpdateCard";
 import { S } from "../strings";
+import { say } from "../jarvis";
 
 const T = S.settings;
-type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean };
+type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean };
 
 function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -20,8 +21,8 @@ function Row({ title, hint, children }: { title: string; hint: string; children:
   );
 }
 
-export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onError }: {
-  agent: string; brain: Brain; busy: boolean; update: Update | null; onAgent: (v: "claude" | "codex") => void; onSpeed: (v: string) => void; onError: (t: string) => void;
+export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onJarvis, onError }: {
+  agent: string; brain: Brain; busy: boolean; update: Update | null; onAgent: (v: "claude" | "codex") => void; onSpeed: (v: string) => void; onJarvis: (on: boolean) => void; onError: (t: string) => void;
 }) {
   const [s, setS] = useState<Conf | null>(null);
   const [failed, setFailed] = useState("");
@@ -48,6 +49,15 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onError
                 <Menu label={T.theme} value={s.theme} up={false} items={(["system", "light", "dark"] as const).map((value) => ({ value, label: T.themes[value] }))} onPick={(v) => set("theme", v)} />
               </Row>
 
+            </section>
+            <section className="set-group" aria-labelledby="gj"><h2 id="gj">{T.groupJarvis}</h2>
+              <Row title={T.jarvis} hint={T.jarvisHint}>
+                <Switch label={T.jarvis} on={s.jarvis} onChange={(v) => { set("jarvis", v); onJarvis(v); }} />
+              </Row>
+              <Row title={T.talk} hint={T.talkHint}><kbd>{S.jarvis.talkKeys}</kbd></Row>
+              <Row title={T.voice} hint={T.voiceHint}>
+                <Button size="sm" icon={Volume2} disabled={!s.jarvis} onClick={() => say(S.jarvis.sample)}>{T.hearIt}</Button>
+              </Row>
             </section>
             <section className="set-group" aria-labelledby="g1"><h2 id="g1">{T.groupAgent}</h2>
               <Row title={T.model} hint={brain.state === "ready" ? T.modelHint : brain.text}>

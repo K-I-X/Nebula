@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in Reach didn't work as expected
+about: Something in Nebula didn't work as expected
 labels: bug
 ---
 
@@ -18,9 +18,9 @@ labels: bug
 
 
 **Versions**
-- Reach:
+- Nebula:
 - Windows:
 - Agent: Claude Code / Codex, version:
 
 **Run log**
-If it happened during a task, the run folder is in `%LOCALAPPDATA%\Reach\runs\<id>\`. `ui.jsonl` shows each step. Check it for private content before attaching; it can contain text read from your apps.
+If it happened during a task, the run folder is in `%LOCALAPPDATA%\Nebula\runs\<id>\`. `ui.jsonl` shows each step. Check it for private content before attaching; it can contain text read from your apps.

@@ -13,7 +13,7 @@ dist/
 *.log
 *.pid
 pill-preview/
-# secrets / machine state: never commit tokens, configs, shortcuts or a Reach home
+# secrets / machine state: never commit tokens, configs, shortcuts or a Nebula home
 *.reg
 *.lnk
 token

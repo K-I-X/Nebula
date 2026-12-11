@@ -263,7 +263,7 @@ fn wait_for_new(name: &str) -> String {
             return format!("opened {}  {}  [{}]", fmt_hwnd(i.h), i.title, i.process);
         }
     }
-    format!("launched `{name}`, but no window showed up yet. Run `reach apps` to check.")
+    format!("launched `{name}`, but no window showed up yet. Run `nebula apps` to check.")
 }
 
 fn known(id: &windows::core::GUID) -> Option<PathBuf> {

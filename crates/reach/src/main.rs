@@ -58,7 +58,7 @@ fn path_cmd(args: &[String]) -> i32 {
 }
 
 fn mutex_name() -> String {
-    let mut n = "Local\\ReachDesktopControl.1".to_string();
+    let mut n = "Local\\NebulaDesktopControl.1".to_string();
     if config::isolated() {
         let h = config::home().to_string_lossy().to_lowercase().bytes().fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619));
         n.push_str(&format!(".rs{h}"));
@@ -66,7 +66,7 @@ fn mutex_name() -> String {
     n
 }
 
-/// Ctrl+Alt+Esc (physical keys only): stop the action in progress and pause Reach.
+/// Ctrl+Alt+Esc (physical keys only): stop the action in progress and pause Nebula.
 fn stop_hotkey(vk: u32, down: bool) -> bool {
     if !down || vk != VK_ESCAPE.0 as u32 { return false; }
     let held = |k: i32| unsafe { GetAsyncKeyState(k) } < 0;
@@ -82,7 +82,7 @@ fn serve() -> i32 {
     let name = wide(&mutex_name());
     let _m = unsafe { CreateMutexW(None, true, PCWSTR(name.as_ptr())) };
     if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-        println!("Reach is already running.");
+        println!("Nebula is already running.");
         return 0;
     }
     unsafe {

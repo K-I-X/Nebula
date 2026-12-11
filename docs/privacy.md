@@ -1,12 +1,12 @@
 # What leaves your PC
 
-Reach itself sends nothing about you over the internet. It has no telemetry and no account. The one request it makes on its own is the update check (below). Its only network listener is the control server on `127.0.0.1` (this PC only), protected by a random token.
+Nebula itself sends nothing about you over the internet. It has no telemetry and no account. The one request it makes on its own is the update check (below). Its only network listener is the control server on `127.0.0.1` (this PC only), protected by a random token.
 
-The AI does leave your PC. Reach runs the agent CLI you picked (Claude Code or Codex), and that CLI sends the conversation to its company to be answered. Everything below goes to **Anthropic** (Claude) or **OpenAI** (ChatGPT), under your own account and their terms.
+The AI does leave your PC. Nebula runs the agent CLI you picked (Claude Code or Codex), and that CLI sends the conversation to its company to be answered. Everything below goes to **Anthropic** (Claude) or **OpenAI** (ChatGPT), under your own account and their terms.
 
 ## The update check
 
-The app asks GitHub for the latest release of Reach after it starts and then every 6 hours: one HTTPS request to `api.github.com/repos/carbongotfound/reach/releases/latest` (or `/releases` when **Include beta versions** is on). The request carries no identifiers. It has no user ID, install ID or settings, and no information about your PC beyond what any HTTPS request carries (your IP address and the fixed user agent `Reach-update-check`). It repeats the cached ETag so an unchanged answer costs nothing.
+The app asks GitHub for the latest release of Nebula after it starts and then every 6 hours: one HTTPS request to `api.github.com/repos/K-I-X/Nebula/releases/latest` (or `/releases` when **Include beta versions** is on). The request carries no identifiers. It has no user ID, install ID or settings, and no information about your PC beyond what any HTTPS request carries (your IP address and the fixed user agent `Nebula-update-check`). It repeats the cached ETag so an unchanged answer costs nothing.
 
 Downloading an update happens only when you press **Install**, and only from that release's own files on GitHub.
 
@@ -28,12 +28,12 @@ What each company keeps, for how long and whether it trains on it depends on you
 
 ## Kept on your PC only
 
-- **Run logs** in `<Reach home>\runs\<id>\`: every step, message and approval with timestamps (`ui.jsonl`), the agent's raw output (`events.jsonl`), the prompt used (`system.md`), and step and approval screenshots. Delete a folder to delete that run.
+- **Run logs** in `<Nebula home>\runs\<id>\`: every step, message and approval with timestamps (`ui.jsonl`), the agent's raw output (`events.jsonl`), the prompt used (`system.md`), and step and approval screenshots. Delete a folder to delete that run.
 - **Settings**: `config.json` (Speed, port, update settings, skipped versions and the last check time), `brain.txt` (Claude or ChatGPT), `update-cache.json` (GitHub's last answer and its ETag).
 - **The control-server tokens**: `mcp.json` (the app's token, new on every launch) and `token` (the `reach` command-line server's token, kept until you delete it). Neither is sent anywhere.
-- **Your sign-ins**: Reach never sees your Anthropic or OpenAI password or tokens. The CLIs store them in their own folders.
+- **Your sign-ins**: Nebula never sees your Anthropic or OpenAI password or tokens. The CLIs store them in their own folders.
 
-`<Reach home>` is `%LOCALAPPDATA%\Reach` for the app and `%USERPROFILE%\.reach` for the `reach` command-line tool, unless `REACH_HOME` is set.
+`<Nebula home>` is `%LOCALAPPDATA%\Nebula` for the app and `%USERPROFILE%\.reach` for the `reach` command-line tool, unless `REACH_HOME` is set.
 
 ## How to send less
 

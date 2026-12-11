@@ -146,7 +146,7 @@ impl Engine {
 
     fn run_inner(&self, tool: &str, action: &str, args: Args, gen: u64) -> ActResult {
         if config::get().paused && !pause_exempt(tool, action) {
-            return ActResult::fail("Reach is paused. Resume it from the tray icon, or run `reach resume`.");
+            return ActResult::fail("Nebula is paused. Resume it from the tray icon, or run `nebula resume`.");
         }
         // Light tools answer here so status stays responsive while the engine is busy.
         if let Some(r) = light(tool, action, &args) { return r; }
@@ -222,7 +222,7 @@ pub fn status(json: bool) -> ActResult {
             "pid": pid, "ramKB": mem_bytes() / 1024,
         }).to_string());
     }
-    ActResult::say(format!("reach {} {} port {} cursor {} yield {} image {}x{} displays {} pid {} {}MB",
+    ActResult::say(format!("nebula {} {} port {} cursor {} yield {} image {}x{} displays {} pid {} {}MB",
         config::VERSION, if c.paused { "paused" } else { "running" }, c.port, onoff(c.agent_cursor), onoff(c.pause_on_user),
         map.out_w, map.out_h, n, pid, mb))
 }
@@ -243,11 +243,11 @@ fn pause_on_user(action: &str, a: &Args) -> R<ActResult> {
     match if action.is_empty() { "status".to_string() } else { action.to_lowercase() }.as_str() {
         "on" => config::update(|c| c.pause_on_user = true),
         "off" => config::update(|c| c.pause_on_user = false),
-        "idle" => { if v < 100 { return Err("usage: reach pause-on-user idle <ms>".into()); } config::update(|c| c.user_pause_idle_ms = v) }
-        "timeout" => { if v < 1000 { return Err("usage: reach pause-on-user timeout <ms> (min 1000)".into()); } config::update(|c| c.user_pause_timeout_ms = v) }
+        "idle" => { if v < 100 { return Err("usage: nebula pause-on-user idle <ms>".into()); } config::update(|c| c.user_pause_idle_ms = v) }
+        "timeout" => { if v < 1000 { return Err("usage: nebula pause-on-user timeout <ms> (min 1000)".into()); } config::update(|c| c.user_pause_timeout_ms = v) }
         "simulate" => { let ms = if v > 0 { v } else { 1000 }; yield_::simulate(ms as u64); return Ok(ActResult::say(format!("simulating your input for {ms} ms"))); }
         "status" => {}
-        _ => return Err("usage: reach pause-on-user on|off|status|idle <ms>|timeout <ms>".into()),
+        _ => return Err("usage: nebula pause-on-user on|off|status|idle <ms>|timeout <ms>".into()),
     }
     let c = config::get();
     let idle = yield_::idle_ms();

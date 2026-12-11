@@ -1,6 +1,6 @@
-﻿# A harmless test window for Reach: a text box, a button, a checkbox, a list.
+﻿# A harmless test window for Nebula: a text box, a button, a checkbox, a list.
 # Nothing here sends, saves or submits anything. Run: powershell -STA -File tests\testform.ps1
-param([string]$Title = 'Reach Test Form', [int]$X = 200, [int]$Y = 200)
+param([string]$Title = 'Nebula Test Form', [int]$X = 200, [int]$Y = 200)
 Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $f = New-Object System.Windows.Forms.Form

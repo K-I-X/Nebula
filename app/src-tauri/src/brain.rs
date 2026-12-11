@@ -1,5 +1,5 @@
 //! One run = one signed-in `claude` CLI child in headless stream-json mode, with
-//! this app's in-process Reach MCP server attached. Every UI event of a run goes
+//! this app's in-process Nebula MCP server attached. Every UI event of a run goes
 //! through `ui()`, which emits it and appends it to runs/<id>/ui.jsonl (the replay log).
 
 use crate::{prompts, strings};
@@ -199,7 +199,7 @@ fn fence_block(tool: &str, args: &Map<String, Value>) -> Option<&'static str> {
             .filter_map(|k| args.get(*k).and_then(|v| v.as_array()).filter(|a| a.len() == 2).and_then(|a| Some((a[0].as_i64()?, a[1].as_i64()?)))).collect();
         let map = reach_core::dpi::ScreenMap::build(reach_core::config::get().max_dim);
         // the window on top at the point, not just one whose rectangle has it: a covered fixture (maximized but
-        // behind Reach, 2026-11-25) would send the click to the window covering it
+        // behind Nebula, 2026-11-25) would send the click to the window covering it
         let on_fixture = |(x, y): (i64, i64)| { let (sx, sy) = map.to_screen(x, y); fixture(reach_core::apps::top_at(sx, sy)) };
         return (!pts.into_iter().all(on_fixture)).then_some(strings::TOOL_TEST_FENCE_WINDOW);
     }
@@ -279,7 +279,7 @@ fn thumb(dir: PathBuf, n: u32, target: Option<isize>) {
     ui(&dir, e, Some(("src", src)));
 }
 
-/// The window a step worked in (its target, else the focused window; not Reach itself): the app's
+/// The window a step worked in (its target, else the focused window; not Nebula itself): the app's
 /// name and icon key, the screen it's on, and where it sits in the step's screenshot (fractions).
 fn step_window(target: Option<isize>, shot: reach_core::dpi::Rect) -> Option<Value> {
     let wins = reach_core::apps::enumerate();
@@ -422,8 +422,8 @@ fn read_output(mut child: std::process::Child, dir: PathBuf, id: String, brain: 
     });
 }
 
-/// `codex exec` with only Reach's MCP server: Codex's own shell, computer-use, browser, web
-/// search, plugins and user config are off, so every action goes through Reach's gate.
+/// `codex exec` with only Nebula's MCP server: Codex's own shell, computer-use, browser, web
+/// search, plugins and user config are off, so every action goes through Nebula's gate.
 /// The prompt comes on stdin. `resume` = Codex thread id of a follow-up.
 fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>) -> Command {
     let (port, token) = crate::MCP.get().cloned().unwrap_or_default();
@@ -626,7 +626,7 @@ const APPROVAL_WAIT_S: u64 = 120;
 pub fn approval_tool() -> Value {
     json!({
         "name": "request_approval",
-        "description": "Ask the user to approve an action that cannot be undone or leaves the machine (send, post, submit, pay, delete, install, sign in, share) before you do it. Shows an approval card and waits for the answer, up to 2 minutes; no answer counts as denied. If you press a Send, Submit, Pay, Delete or similar control without an approval, Reach stops and asks the user anyway.",
+        "description": "Ask the user to approve an action that cannot be undone or leaves the machine (send, post, submit, pay, delete, install, sign in, share) before you do it. Shows an approval card and waits for the answer, up to 2 minutes; no answer counts as denied. If you press a Send, Submit, Pay, Delete or similar control without an approval, Nebula stops and asks the user anyway.",
         "inputSchema": { "type": "object", "properties": {
             "action": { "type": "string", "description": "One line, verb first, e.g. Send email" },
             "where": { "type": "string", "description": "App and window, e.g. Outlook, new message to maria@northwind.com" },
@@ -670,8 +670,8 @@ fn ask(mut card: Value) -> Result<(String, String), String> {
     };
     *APPROVAL.lock().unwrap() = None;
     if answer.is_some() { reach_core::overlay::status(agent, "thinking", "", 0); }
-    // pressing Approve in Reach takes the focus; give it back to the window the agent was working in, but only
-    // if Reach is still in front (2026-11-25: both demo runs lost VS Code's focus and needed extra steps to save)
+    // pressing Approve in Nebula takes the focus; give it back to the window the agent was working in, but only
+    // if Nebula is still in front (2026-11-25: both demo runs lost VS Code's focus and needed extra steps to save)
     if matches!(answer.as_ref().map(|a| a.0.as_str()), Some("approve" | "edit")) {
         let me = std::process::id();
         let now = reach_core::apps::enumerate().into_iter().find(|w| w.focused);

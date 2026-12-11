@@ -9,7 +9,7 @@ pub fn get_settings() -> Value {
     json!({
         "speed": c.motion, "pauseOnUser": c.pause_on_user, "pauseIdleMs": c.user_pause_idle_ms,
         "agentCursor": c.agent_cursor, "cursorRipple": c.cursor_ripple, "maxDim": c.max_dim, "theme": c.theme,
-        "updateAuto": c.update_auto, "updateBeta": c.update_beta,
+        "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis,
         "home": config::path("").display().to_string(), "version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -23,6 +23,7 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
         "agentCursor" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.agent_cursor = v) }
         "cursorRipple" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.cursor_ripple = v) }
         "updateAuto" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.update_auto = v) }
+        "jarvis" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.jarvis = v) }
         "updateBeta" => {
             let v = value.as_bool().ok_or_else(bad)?;
             config::update(|c| c.update_beta = v);
@@ -51,6 +52,13 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
 pub fn apply_theme(window: &tauri::WebviewWindow) {
     let t = match config::get().theme.as_str() { "light" => Some(tauri::Theme::Light), "dark" => Some(tauri::Theme::Dark), _ => None };
     let _ = window.set_theme(t);
+}
+
+/// Jarvis mode's microphone: Windows voice typing (Win+H) into whatever has focus, which the
+/// window has just given to its task box. Windows does the listening; nothing is recorded here.
+#[tauri::command]
+pub fn dictate() -> Result<(), String> {
+    reach_core::input::press_chord("win+h", 0)
 }
 
 /// Opens the folder with run history and settings in Explorer.

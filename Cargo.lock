@@ -2101,6 +2101,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "nebula"
+version = "2.0.0"
+dependencies = [
+ "reach-core",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
 name = "new_debug_unreachable"
 version = "1.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2727,17 +2736,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 
 [[package]]
-name = "reach"
-version = "0.3.0"
-dependencies = [
- "reach-core",
- "serde_json",
- "windows",
-]
-
-[[package]]
 name = "reach-app"
-version = "0.3.0"
+version = "2.0.0"
 dependencies = [
  "native-tls",
  "reach-core",
@@ -2753,7 +2753,7 @@ dependencies = [
 
 [[package]]
 name = "reach-core"
-version = "0.3.0"
+version = "2.0.0"
 dependencies = [
  "axum",
  "jpeg-encoder",

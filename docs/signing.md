@@ -2,7 +2,7 @@
 
 ## Why Windows warns you
 
-Reach's builds are **not code-signed yet**. When you run the installer or the portable exe, Windows SmartScreen may show "Windows protected your PC". The warning means Windows doesn't know who published the file. It doesn't mean a virus was found.
+Nebula's builds are **not code-signed yet**. When you run the installer or the portable exe, Windows SmartScreen may show "Windows protected your PC". The warning means Windows doesn't know who published the file. It doesn't mean a virus was found.
 
 To run it anyway:
 1. Click **More info**.
@@ -12,7 +12,7 @@ To run it anyway:
 To check that the file wasn't changed, compare its SHA-256 hash with `SHA256SUMS.txt` from the same release:
 
 ```powershell
-Get-FileHash .\Reach_0.3.0_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\Nebula_0.3.0_x64-setup.exe -Algorithm SHA256
 ```
 
 Each CI build writes `SHA256SUMS.txt` next to the files (see `.github/workflows/build.yml`).
@@ -43,16 +43,16 @@ Everything the application form asks for, ready to paste. Check SignPath's curre
 
 | Field | Answer |
 |---|---|
-| Project name | Reach |
+| Project name | Nebula |
 | Repository | https://github.com/carbongotfound/reach |
 | Publisher | Carbon (GitHub: carbongotfound) |
 | Licence | MIT (OSI-approved), see `LICENSE` |
 | Homepage / downloads | https://github.com/carbongotfound/reach/releases |
 | Build system | GitHub Actions (`.github/workflows/build.yml`), from source in the repository |
-| Files to sign | `reach-app.exe`, `reach.exe`, `Reach_<version>_x64-setup.exe` |
+| Files to sign | `reach-app.exe`, `reach.exe`, `Nebula_<version>_x64-setup.exe` |
 | Platform | Windows 10 and 11, x64 |
 
-**Short description:** Reach is a free, open-source Windows desktop app that lets an AI agent (Claude Code or Codex, signed in with the user's own account) carry out tasks in the apps on the user's PC, while the user watches every step.
+**Short description:** Nebula is a free, open-source Windows desktop app that lets an AI agent (Claude Code or Codex, signed in with the user's own account) carry out tasks in the apps on the user's PC, while the user watches every step.
 
 **What the app does:**
 - Reads app controls through Windows UI Automation, takes screenshots, and moves the mouse and types when the user asks it to do a task.
@@ -62,7 +62,7 @@ Everything the application form asks for, ready to paste. Check SignPath's curre
 - Runs a local server on 127.0.0.1 only, protected by a random token, for the agent CLI to call.
 
 **What it doesn't do:**
-- No telemetry, no accounts, no update checks, no ads. Reach itself sends nothing over the network; the agent CLI the user chose talks to its own company.
+- No telemetry, no accounts, no update checks, no ads. Nebula itself sends nothing over the network; the agent CLI the user chose talks to its own company.
 - It doesn't run as administrator, doesn't install drivers or services, and doesn't change system settings.
 - It doesn't collect, store or upload passwords or files. Run logs and screenshots stay on the user's PC.
 - It doesn't hide from the user: a visible pointer and label show while the agent acts, and the app window lists every action.

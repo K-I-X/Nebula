@@ -65,7 +65,7 @@ fn authed(h: &HeaderMap, token: &Option<String>) -> bool {
 
 async fn serve(st: St, m: Method, u: Uri, h: HeaderMap, body: Bytes) -> Response {
     let mut r = route(st, m, u, h, body).await;
-    r.headers_mut().insert("server", HeaderValue::from_str(&format!("Reach/{}", config::VERSION)).unwrap());
+    r.headers_mut().insert("server", HeaderValue::from_str(&format!("Nebula/{}", config::VERSION)).unwrap());
     r
 }
 

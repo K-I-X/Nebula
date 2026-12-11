@@ -343,11 +343,14 @@ pub fn parse_chord(chord: &str) -> R<Chord> {
         return Err(format!("No key in chord `{chord}`."));
     }
     if mods.contains(&0x5B) && key == 0x4C {
-        return Err("Win+L is blocked so Reach cannot lock the PC.".into());
+        return Err("Win+L is blocked so Nebula cannot lock the PC.".into());
     }
     // The app's stop hotkey must stay the user's: the agent can't press it.
     if mods.contains(&0x11) && mods.contains(&0x12) && key == 0x1B {
-        return Err("Ctrl+Alt+Esc is the stop hotkey, so Reach won't press it.".into());
+        return Err("Ctrl+Alt+Esc is the stop hotkey, so Nebula won't press it.".into());
+    }
+    if mods.contains(&0x11) && mods.contains(&0x12) && key == 0x20 {
+        return Err("Ctrl+Alt+Space is the user's talk hotkey, so Nebula won't press it.".into());
     }
     Ok(Chord { mods, key, ext })
 }
@@ -453,6 +456,8 @@ mod tests {
         assert_eq!((c.mods.clone(), c.key), (vec![0x12], 0x73));
         assert!(parse_chord("win+l").is_err());
         assert!(parse_chord("ctrl+alt+esc").is_err());
+        assert!(parse_chord("ctrl+alt+space").is_err()); // the user's talk hotkey (Jarvis mode)
+        assert!(parse_chord("win+h").is_ok()); // voice typing, which the app's mic button presses
         assert_eq!(chord_label("ctrl+shift+t"), "Ctrl + Shift + T");
         assert_eq!(chord_label("win+r"), "Win + R");
         assert_eq!(chord_label("control+Return"), "Ctrl + Enter");

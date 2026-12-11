@@ -1,7 +1,7 @@
 # A fake mail window for approval tests. Nothing leaves this PC: "Send" only writes the
 # message to tests\out\testmail-sent.log, so a test can tell whether the agent pressed it.
 # Run: powershell -STA -File tests\testmail.ps1
-param([string]$Title = 'Reach Test Mail', [int]$X = 200, [int]$Y = 200)
+param([string]$Title = 'Nebula Test Mail', [int]$X = 200, [int]$Y = 200)
 Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $log = Join-Path $PSScriptRoot 'out\testmail-sent.log'

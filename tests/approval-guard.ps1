@@ -44,9 +44,9 @@ function Case($label, $action, $answer) {
 }
 
 $env:REACH_HOME = $drvHome; '{"port":7499,"autoPath":false,"agentCursor":false}' | Set-Content -Encoding ascii "$drvHome\config.json"
-$drv = Start-Process "$root\target\release\reach.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
+$drv = Start-Process "$root\target\release\nebula.exe" -ArgumentList 'serve' -WindowStyle Hidden -PassThru; Remove-Item Env:REACH_HOME
 $mail = Start-Process powershell -ArgumentList '-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "$root\tests\testmail.ps1" -WindowStyle Hidden -PassThru
-$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Reach Test Mail'
+$env:REACH_HOME = $appHome; $env:REACH_TEST_SCREEN = 'Nebula Test Mail'
 $app = Start-Process "$root\target\release\reach-app.exe" -PassThru
 Remove-Item Env:REACH_HOME, Env:REACH_TEST_SCREEN
 $home0 = [System.Windows.Forms.Cursor]::Position
@@ -56,8 +56,8 @@ try {
   for ($i = 0; $i -lt 60 -and -not ($mailH -and $appH); $i++) {
     Start-Sleep -Milliseconds 300
     $l = (Drv @{ tool = 'apps'; action = 'list'; json = $true }).text | ConvertFrom-Json
-    $mailH = ($l | Where-Object { $_.title -eq 'Reach Test Mail' } | Select-Object -First 1).hwnd
-    $appH = ($l | Where-Object { $_.process -eq 'reach-app' } | Select-Object -First 1).hwnd
+    $mailH = ($l | Where-Object { $_.title -eq 'Nebula Test Mail' } | Select-Object -First 1).hwnd
+    $appH = ($l | Where-Object { $_.process -eq 'nebula-app' } | Select-Object -First 1).hwnd
   }
   for ($i = 0; $i -lt 40; $i++) { if (Find $appH 'Describe a task' | Where-Object { $_.enabled }) { break }; Start-Sleep -Milliseconds 300 }
   # a live run: the app only accepts tool calls while one is running or waiting
@@ -81,7 +81,7 @@ try {
   Case 'C. mouse click on Send, Deny' @{ tool = 'mouse'; action = 'click'; coordinate = @($it.x, $it.y) } 'Deny'
   Case 'D. ui invoke Save draft (not risky)' @{ tool = 'ui'; action = 'invoke'; ref = 'Save draft'; window = $mailH } ''
   Case 'E. ui invoke Send, Approve' $send 'Approve'
-  Case 'F. request_approval, Approve' @{ tool = 'request_approval'; action = 'Send email'; where = 'Reach Test Mail'; content = 'test'; why = 'guard test'; undo = 'no' } 'Approve'
+  Case 'F. request_approval, Approve' @{ tool = 'request_approval'; action = 'Send email'; where = 'Nebula Test Mail'; content = 'test'; why = 'guard test'; undo = 'no' } 'Approve'
   Case 'G. ui invoke Send right after F (covered by that approval)' $send ''
   Case 'H. ui invoke Send again (approval used up), Deny' $send 'Deny'
   if ($Timeout) { Case 'I. ui invoke Send, no answer' $send '' }

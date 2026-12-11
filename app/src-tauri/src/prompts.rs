@@ -125,7 +125,8 @@ pub fn system_for(p: &Prompts, agent: &str) -> String {
         .iter().filter(|(e, _)| installed(e)).map(|(_, n)| *n).collect();
     rel.push("Notepad");
     let speed = match config::get().motion.as_str() { "instant" => "Instant", "smooth" => "Human", _ => "Fast" };
-    fill(&p.system, &[
+    let system = if config::get().jarvis { format!("{}\n\n{}", p.system, strings::JARVIS_PERSONA) } else { p.system.clone() };
+    fill(&system, &[
         ("agent_name", agent.to_string()),
         ("datetime", now_local()),
         ("windows_version", windows_version()),

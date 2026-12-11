@@ -32,7 +32,7 @@ def main(n, shots):
     sheet = Image.new('RGB', (W, sum(H + 56 for _ in rows) + 24), '#e8e8e8')
     d = ImageDraw.Draw(sheet); y = 12
     for label, a, b in rows:
-        d.text((24, y + 6), f'{label}   |   Reach: right', fill='#0d0d0d', font=font)
+        d.text((24, y + 6), f'{label}   |   Nebula: right', fill='#0d0d0d', font=font)
         sheet.paste(a, (24, y + 40)); sheet.paste(b, (48 + a.width, y + 40)); y += H + 56
     out = os.path.join(ROOT, 'docs', 'design-review'); os.makedirs(out, exist_ok=True)
     sheet.save(os.path.join(out, f'round-{n}.png')); print('wrote', os.path.join(out, f'round-{n}.png'), sheet.size)
