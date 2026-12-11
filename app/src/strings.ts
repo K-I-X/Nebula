@@ -118,7 +118,7 @@ export const S = {
     tabs: { routines: "Routines", memory: "Memory", knowledge: "Knowledge", phone: "Phone" },
     queue: (n: number) => (n ? `Up next · ${n}` : "Up next"),
     queueEmpty: "Nothing waiting. Tasks you add while one runs line up here.",
-    modes: { idle: "Standing by", listening: "Listening", thinking: "Working", asking: "Awaiting your approval", done: "Task complete", failed: "Task failed" } as Record<string, string>,
+    modes: { speaking: "Speaking", idle: "Standing by", listening: "Listening", thinking: "Working", asking: "Awaiting your approval", done: "Task complete", failed: "Task failed" } as Record<string, string>,
     sayWake: "Say \"Hey Nebula\"",
     you: "You",
     nebula: "Nebula",

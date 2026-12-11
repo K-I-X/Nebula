@@ -9,7 +9,7 @@ import { describe, live, type Brain, type Item, type Step, type View } from "../
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
 import { say } from "../jarvis";
-import { Sphere } from "./Sphere";
+import { Dust, Sphere } from "./Sphere";
 import { S } from "../strings";
 
 const T = S.settings;
@@ -80,6 +80,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
 }) {
   const [now, setNow] = useState(new Date());
   const [stats, setStats] = useState<Stats>({ cpu: null, mem: null });
+  const [speaking, setSpeaking] = useState(false);
   const [hist, setHist] = useState<{ cpu: number[]; mem: number[] }>({ cpu: [], mem: [] });
   const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
   const [wake, setWake] = useState<Wake>({ on: false, listening: false, error: "" });
@@ -109,17 +110,23 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
     invoke<string[]>("get_memory").then(setMemory).catch(() => {});
     invoke<{ folders: string[] }>("get_knowledge").then((k) => setFolders(k.folders)).catch(() => {});
     invoke<Phone>("phone_state").then(setPhone).catch(() => {});
+    let quiet = 0;
     const uns = [
+      listen<number>("jarvis-speaking", ({ payload }) => {
+        clearTimeout(quiet);
+        setSpeaking(payload > 0);
+        if (payload > 0) quiet = window.setTimeout(() => setSpeaking(false), payload + 300);
+      }),
       listen<Wake>("wake", ({ payload }) => setWake(payload)),
       listen<Routine[]>("routines", ({ payload }) => setRoutines(payload)),
       listen<string[]>("memory", ({ payload }) => setMemory(payload)),
       listen<string[]>("knowledge", ({ payload }) => setFolders(payload)),
     ];
-    return () => { clearInterval(t); clearInterval(p); uns.forEach((u) => u.then((f) => f())); };
+    return () => { clearInterval(t); clearInterval(p); clearTimeout(quiet); uns.forEach((u) => u.then((f) => f())); };
   }, []);
 
   const ask = live(view.state) ? view.items.find((a): a is Extract<Item, { k: "approval" }> => a.k === "approval" && !a.decision) : undefined;
-  const mode = ask ? "asking" : listening ? "listening" : view.state === "running" ? "thinking" : view.state === "failed" ? "failed" : view.state === "waiting" || view.state === "done" ? "done" : "idle";
+  const mode = ask ? "asking" : listening ? "listening" : speaking ? "speaking" : view.state === "running" ? "thinking" : view.state === "failed" ? "failed" : view.state === "waiting" || view.state === "done" ? "done" : "idle";
   const ready = brain.state === "ready";
   const lines = view.items.slice(-10).map((it, i) => {
     if (it.k === "step") return <p key={i} className="jv-line jv-step">{describe(it as Step, view.names)}</p>;
@@ -147,7 +154,13 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
   const addFact = () => { const f = fact.trim(); if (f) invoke("add_memory", { fact: f }).then(() => setFact("")).catch(err); };
 
   return (
-    <main className="jv" aria-label={J.title}>
+    <main className="jv" aria-label={J.title} onMouseMove={(e) => {
+      // the HUD leans a little toward the pointer
+      const r = e.currentTarget.getBoundingClientRect(), st = e.currentTarget.style;
+      st.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+      st.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+    }} onMouseLeave={(e) => { e.currentTarget.style.setProperty("--mx", "0"); e.currentTarget.style.setProperty("--my", "0"); }}>
+      <Dust />
       <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
       <header className="jv-top">
         <h1><span>NEBULA</span> <em>// {J.title}</em></h1>
@@ -194,7 +207,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
             <div className="jv-callout bl" aria-hidden><span>{J.link}</span><b>{agentItems().find((a) => a.value === agent)?.label ?? agent}</b></div>
             <div className="jv-callout br" aria-hidden><span>{J.voice}</span><b>{J.voiceName}</b></div>
           </div>
-          <p className="jv-word" aria-hidden>NEBULA</p>
+          <p className="jv-word" key={mode} data-text="NEBULA" aria-hidden>NEBULA</p>
           <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
           <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
           {wake.on && wake.listening && mode === "idle" && <p className="jv-hint">{J.sayWake}</p>}

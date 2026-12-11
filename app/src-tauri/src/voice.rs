@@ -133,17 +133,27 @@ fn synth(text: &str) -> Result<Vec<u8>, String> {
 
 fn stop() {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_PURGE};
-    *SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let was = SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).take();
     unsafe { let _ = PlaySoundW(windows::core::PCWSTR::null(), None, SND_PURGE); }
+    if was.is_some() { speaking_event(0); }
+}
+
+/// Tell the windows how long the voice will now be heard (0: it stopped), so the Jarvis core can
+/// move while Nebula talks.
+fn speaking_event(ms: u64) {
+    use tauri::Emitter;
+    if let Some(a) = crate::APP.get() { let _ = a.emit("jarvis-speaking", ms); }
 }
 
 fn play(wav: Vec<u8>) {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
     let mut cur = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     stop(); // the old buffer must not be freed while it plays
-    *SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now() + std::time::Duration::from_secs_f64(wav_secs(&wav) + 0.7));
+    let secs = wav_secs(&wav);
+    *SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now() + std::time::Duration::from_secs_f64(secs + 0.7));
     *cur = wav;
     unsafe { let _ = PlaySoundW(windows::core::PCWSTR(cur.as_ptr() as _), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); }
+    speaking_event((secs * 1000.0) as u64);
 }
 
 /// Say `text` in the Jarvis voice (downloads it the first time). Cuts off what was playing.

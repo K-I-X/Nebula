@@ -134,6 +134,7 @@ function Cursors() {
 }
 
 // ?s=start-menu: the task menu open on the first task; ?s=start-delete: its delete confirm
+if (s === "jarvis-speaking") setTimeout(() => emit("jarvis-speaking", 60000), 2600);
 if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   const row = document.querySelector<HTMLElement>("[data-run]");
   if (!row) return;

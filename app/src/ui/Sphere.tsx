@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 
 type P = [number, number, number];
 
-const COLOR: Record<string, string> = { idle: "56,212,255", thinking: "120,230,255", listening: "92,242,166", asking: "255,181,71", done: "56,212,255", failed: "255,107,120" };
-const SPEED: Record<string, number> = { idle: 0.18, thinking: 0.9, listening: 0.45, asking: 0.25, done: 0.15, failed: 0.08 };
+const COLOR: Record<string, string> = { speaking: "170,240,255", idle: "56,212,255", thinking: "120,230,255", listening: "92,242,166", asking: "255,181,71", done: "56,212,255", failed: "255,107,120" };
+const SPEED: Record<string, number> = { speaking: 0.6, idle: 0.18, thinking: 0.9, listening: 0.45, asking: 0.25, done: 0.15, failed: 0.08 };
 
 /** n points spread evenly over a sphere (golden-angle spiral), radius 0.82..1 so it looks organic. */
 export function points(n: number): P[] {
@@ -29,7 +29,9 @@ export function links(ps: P[], k: number): [number, number][] {
   return out;
 }
 
-const PTS = points(110);
+const PTS = points(150);
+/** Three tilted rings of particles orbiting the sphere (radius in sphere radii). */
+const ORBITS = [{ tilt: 1.15, yaw: 0.2, speed: 0.7, r: 1.28 }, { tilt: -0.9, yaw: 1.3, speed: -0.5, r: 1.36 }, { tilt: 0.25, yaw: 2.4, speed: 0.38, r: 1.18 }];
 const LINKS = links(PTS, 3);
 
 export function Sphere({ mode }: { mode: string }) {
@@ -55,7 +57,8 @@ export function Sphere({ mode }: { mode: string }) {
     function draw(dt: number) {
       const m = modeRef.current, rgb = COLOR[m] ?? COLOR.idle, t = performance.now() / 1000;
       angle += dt * (SPEED[m] ?? 0.2);
-      const R = Math.min(w, h) * 0.42 * (1 + (m === "listening" ? 0.04 : 0.015) * Math.sin(t * (m === "listening" ? 5 : 1.6)));
+      const beat = m === "speaking" ? 0.06 * Math.abs(Math.sin(t * 9)) * (0.6 + 0.4 * Math.sin(t * 2.3)) : (m === "listening" ? 0.04 : 0.015) * Math.sin(t * (m === "listening" ? 5 : 1.6));
+      const R = Math.min(w, h) * 0.34 * (1 + beat), spin = (SPEED[m] ?? 0.2) / 0.2;
       const cx = w / 2, cy = h / 2, ca = Math.cos(angle), sa = Math.sin(angle), tilt = 0.35, ct = Math.cos(tilt), st = Math.sin(tilt);
       // rotate about y, tilt about x, simple perspective
       const proj = PTS.map(([x, y, z]) => {
@@ -67,6 +70,18 @@ export function Sphere({ mode }: { mode: string }) {
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.75);
       glow.addColorStop(0, `rgba(255,255,255,0.9)`); glow.addColorStop(0.12, `rgba(${rgb},0.55)`); glow.addColorStop(1, `rgba(${rgb},0)`);
       ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, R * 0.75, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "lighter"; // overlapping light adds up, like a hologram
+      // orbiting particles with short trails, dimmer when behind the sphere
+      for (const o of ORBITS) {
+        const ct2 = Math.cos(o.tilt), st2 = Math.sin(o.tilt), cyw = Math.cos(o.yaw), syw = Math.sin(o.yaw);
+        for (let k = 0; k < 22; k++) for (let tr = 0; tr < 4; tr++) {
+          const a = (k / 22) * Math.PI * 2 + t * o.speed * Math.min(spin, 4) * 0.6 - tr * 0.04 * Math.sign(o.speed);
+          const x = Math.cos(a) * o.r, z = Math.sin(a) * o.r, y1 = -z * st2, z1 = z * ct2;
+          const x2 = x * cyw + z1 * syw, z2 = -x * syw + z1 * cyw, sc = 2.6 / (2.6 + z2 * 0.6);
+          ctx.fillStyle = `rgba(${tr ? rgb : "255,255,255"},${(tr ? 0.45 / tr : 0.9) * (z2 > 0 ? 0.3 : 1)})`;
+          ctx.beginPath(); ctx.arc(cx + x2 * R * sc, cy + y1 * R * sc, tr ? 1.1 : 1.7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
       ctx.lineWidth = 1;
       for (const [a, b] of LINKS) {
         const p = proj[a], q = proj[b], d = (p[2] + q[2]) / 2; // -1 front .. 1 back
@@ -86,6 +101,7 @@ export function Sphere({ mode }: { mode: string }) {
         ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.shadowColor = `rgb(${rgb})`; ctx.shadowBlur = 8;
         ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
       }
+      ctx.globalCompositeOperation = "source-over";
     }
     const loop = (now: number) => { draw(Math.min((now - last) / 1000, 0.05)); last = now; raf = requestAnimationFrame(loop); };
     if (still) draw(0); else raf = requestAnimationFrame(loop);
@@ -93,4 +109,43 @@ export function Sphere({ mode }: { mode: string }) {
   }, []);
 
   return <canvas ref={ref} className="jv-sphere" aria-hidden />;
+}
+
+/** The Jarvis background: slow drifting sparks and a few falling data streams. */
+export function Dust() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = ref.current!, maybe = c.getContext("2d");
+    if (!maybe) return;
+    const ctx = maybe;
+    let w = 0, h = 0, raf = 0, last = performance.now();
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    const sparks = Array.from({ length: 130 }, () => ({ x: Math.random(), y: Math.random(), v: rnd(0.004, 0.02), r: rnd(0.4, 1.6), ph: rnd(0, 6.28) }));
+    const streams = Array.from({ length: 7 }, () => ({ x: Math.random(), y: rnd(-1, 1), v: rnd(0.08, 0.2), len: rnd(0.08, 0.2) }));
+    const size = () => {
+      const r = c.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+      w = r.width; h = r.height; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    const ro = new ResizeObserver(size); ro.observe(c); size();
+    const loop = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05), t = now / 1000; last = now;
+      ctx.clearRect(0, 0, w, h);
+      for (const p of sparks) {
+        p.y -= p.v * dt; if (p.y < -0.02) { p.y = 1.02; p.x = Math.random(); }
+        ctx.fillStyle = `rgba(150,230,255,${0.15 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.5 + p.ph))})`;
+        ctx.beginPath(); ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      for (const s of streams) {
+        s.y += s.v * dt; if (s.y - s.len > 1) { s.y = rnd(-0.6, 0); s.x = Math.random(); }
+        const g = ctx.createLinearGradient(0, (s.y - s.len) * h, 0, s.y * h);
+        g.addColorStop(0, "rgba(56,212,255,0)"); g.addColorStop(1, "rgba(56,212,255,0.35)");
+        ctx.fillStyle = g; ctx.fillRect(Math.round(s.x * w), (s.y - s.len) * h, 1, s.len * h);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, []);
+  return <canvas ref={ref} className="jv-dust" aria-hidden />;
 }
