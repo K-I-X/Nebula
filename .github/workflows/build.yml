@@ -47,6 +47,10 @@ jobs:
       - name: Unit tests
         run: cargo test --release -p reach-core -p reach-app
 
+      - name: Find the C++ runtime for the voice
+        shell: pwsh
+        run: Get-ChildItem "$env:ProgramFiles\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140_1.dll" -ErrorAction SilentlyContinue | ForEach-Object FullName
+
       - name: Build the installer (also builds the frontend and the app exe)
         working-directory: app
         env:
