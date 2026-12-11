@@ -7,6 +7,7 @@
 - Fix: the wake word listener could stop straight away; its script is now passed to PowerShell encoded, and if it stops it says why (for example, no microphone access).
 - The microphone is now Nebula's own: **Unmute** and just talk, and each sentence becomes a command (Windows' offline recognizer, nothing recorded). **Mute** closes it. This replaces Windows voice typing (Win+H) and the separate wake word switch; Ctrl+Alt+Space now mutes and unmutes.
 - The Jarvis screen is a blue holographic HUD: a strip of the month's days, a date ring, round CPU/RAM/disk gauges, drive and uptime readouts, the core framed by a degree scale, the time on its outer ring and two diagnostic wings with live CPU and memory history, and a dock of round buttons, over a hologram projector and a grid floor. It scales to fill the window (four columns on super-wide screens), and **Full screen** (F11) covers the monitor without the sidebar.
+- A new look for the sidebar and the conversation: tasks as cards with a status tile (working, needs you, done, stopped, didn't finish), task count, a Jarvis card; messages with avatars, Nebula's replies in glass cards with its name, steps in their own card. The Jarvis conversation shows you and Nebula as HUD chat bubbles with the steps as a log between.
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 

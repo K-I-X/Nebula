@@ -324,3 +324,15 @@
   background: linear-gradient(180deg, transparent, rgba(63, 169, 255, 0.03) 85%, rgba(160, 220, 255, 0.1) 100%); animation: jv-scanline 9s linear infinite; }
 @keyframes jv-scanline { from { transform: translateY(-130px); } to { transform: translateY(110vh); } }
 @media (prefers-reduced-motion: reduce) { .app > .jv::before, .app > .jv::after { animation: none; } .app > .jv::after { display: none; } }
+
+/* the conversation as HUD chat: you on the right, Nebula on the left, its steps as a log between */
+.jv-transcript { gap: 8px; }
+.jv-line.user, .jv-line.agent { position: relative; max-width: 92%; padding: 8px 12px 9px; border: 1px solid var(--jline); background: rgba(63, 169, 255, 0.06);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+.jv-line.user { align-self: flex-end; border-color: var(--jline-hi); background: linear-gradient(135deg, rgba(63, 169, 255, 0.22), rgba(63, 169, 255, 0.08)); }
+.jv-line.agent { align-self: flex-start; border-left: 3px solid var(--jc); background: linear-gradient(90deg, rgba(63, 169, 255, 0.14), rgba(3, 14, 32, 0.5)); box-shadow: inset 12px 0 20px -14px var(--jc); }
+.jv-line.user .who, .jv-line.agent .who { display: block; margin-bottom: 4px; }
+.jv-line.agent .who { color: var(--jc2); text-shadow: 0 0 8px var(--jglow); }
+.jv-line.agent .who::before { content: "◆ "; color: var(--jc); }
+.jv-line.jv-step { margin-left: 10px; padding-left: 12px; border-left: 1px dashed var(--jline-hi); font-size: 13px; }
+.jv-line.jv-step::before { content: "▸ "; color: var(--jc); }

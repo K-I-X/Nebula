@@ -1,6 +1,6 @@
 // Left column: new task, search, tasks with a status line, the PC's screens, settings.
 // Collapses to an icon rail (Ctrl+B, and on its own in a narrow window).
-import { Copy, Ellipsis, FolderOpen, Orbit, PanelLeft, Pencil, Plus, Search, Settings, Square, Trash2, type LucideIcon } from "lucide-react";
+import { Check, Copy, Ellipsis, FolderOpen, Hand, LoaderCircle, MessageCircle, Orbit, PanelLeft, Pencil, Plus, Search, Settings, Square, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { clip, fmtDay, idDate, type RunMeta } from "../model";
@@ -13,6 +13,9 @@ import { S } from "../strings";
 const T = S.sidebar;
 /** One meaning per colour: the accent working, amber needs you, red didn't finish; no dot when done or stopped. */
 const DOT: Record<string, string> = { running: "live", asking: "ask", failed: "bad" };
+
+/** Each task's state as an icon in a small tile at the start of its row. */
+const ICON: Record<string, LucideIcon> = { running: LoaderCircle, asking: Hand, waiting: MessageCircle, done: Check, failed: X, stopped: Square };
 
 type Live = { id: string; doing: string; app: string; asking: boolean; screen: number };
 
@@ -95,7 +98,7 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
         </label>
       )}
       <div className="side-scroll" hidden={collapsed}>
-        <h3 className="side-h">{T.tasks}</h3>
+        <h3 className="side-h">{T.tasks}{!!runs?.length && <span className="side-count">{runs.length}</span>}</h3>
         {runs === null && <div className="side-skel" aria-label={T.loading}><i /><i /><i /><i /></div>}
         {runs?.length === 0 && <p className="side-empty">{T.empty}</p>}
         {runs && runs.length > 0 && shown.length === 0 && <p className="side-empty">{T.noMatch(clip(find, 30))}</p>}
@@ -104,14 +107,16 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
             {shown.map((r) => {
               const st = live?.id === r.id && live.asking ? "asking" : r.state;
               const line = status(r, live);
+              const Ic = ICON[st] ?? Check;
+              const ico = <span className={`side-run-ico ${st}`} aria-hidden><Ic size={14} strokeWidth={2.2} className={st === "running" ? "spin" : undefined} /></span>;
               const lineEl = <span className={`side-run-line ${DOT[st] ?? ""}`}>{DOT[st] && <span className={`dot ${DOT[st]}`} aria-hidden />}<span>{line}</span></span>;
               if (editing === r.id) return (
                 <li key={r.id} className="side-li">
                   <div className={`side-run ${r.id === current ? "sel" : ""}`}>
-                    <input className="side-rename" defaultValue={runName(r)} aria-label={T.renameLabel} autoFocus maxLength={80} onFocus={(e) => { renamed.current = ""; e.currentTarget.select(); }}
+                    {ico}<span className="side-run-tx"><input className="side-rename" defaultValue={runName(r)} aria-label={T.renameLabel} autoFocus maxLength={80} onFocus={(e) => { renamed.current = ""; e.currentTarget.select(); }}
                       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); rename(r.id, e.currentTarget.value); } else if (e.key === "Escape") { e.preventDefault(); rename(r.id, null); } }}
                       onBlur={(e) => rename(r.id, e.currentTarget.value)} />
-                    {lineEl}
+                    {lineEl}</span>
                   </div>
                 </li>
               );
@@ -121,8 +126,8 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
                     aria-label={`${runName(r)}. ${line}`} title={T.runTitle(r.task, st === "asking" ? T.needsYou(live!.app) : S.state[st] ?? st, r.steps)}
                     onContextMenu={(e) => { e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); setMenu({ id: r.id, x: e.clientX || b.left + 24, y: e.clientY || b.bottom }); }}
                     onKeyDown={(e) => { if (e.key === "F2") { e.preventDefault(); setEditing(r.id); } else if (e.key === "Delete") { e.preventDefault(); ask(r.id); } }}>
-                    <span className="side-run-title">{runName(r)}</span>
-                    {lineEl}
+                    {ico}<span className="side-run-tx"><span className="side-run-title">{runName(r)}</span>
+                    {lineEl}</span>
                   </button>
                   <IconButton className="side-more" icon={Ellipsis} label={T.more(runName(r))} tip="none" size={16} aria-haspopup="menu" aria-expanded={menu?.id === r.id}
                     onMouseDown={(e) => menu?.id === r.id && e.stopPropagation()}
@@ -153,7 +158,7 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
       <div className="side-foot">
         <button type="button" className={`side-item side-jarvis ${jarvisOn ? "sel" : ""}`} onClick={onJarvis} aria-current={jarvisOn ? "page" : undefined} aria-label={S.jv.nav}
           data-tip={collapsed ? S.jv.navTip : undefined} data-tip-pos="right">
-          <span className="side-icon"><Orbit size={18} aria-hidden /></span><span className="side-text">{S.jv.nav}</span>
+          <span className="side-icon"><Orbit size={18} aria-hidden /></span><span className="side-text side-jarvis-tx"><b>{S.jv.nav}</b><small>{S.jv.navSub}</small></span>
         </button>
         <button type="button" className={`side-item ${settingsOn ? "sel" : ""}`} onClick={onSettings} aria-current={settingsOn ? "page" : undefined} aria-label={updateDot ? `${T.settings}. ${S.update.dot}` : T.settings}
           data-tip={collapsed ? (updateDot ? `${T.settings} · ${S.update.dot}` : T.settings) : undefined} data-tip-pos="right">

@@ -106,6 +106,7 @@ export const S = {
     title: "JARVIS",
     nav: "Jarvis",
     navTip: "Jarvis (Ctrl+J)",
+    navSub: "Voice HUD · Ctrl+J",
     online: "Online",
     offline: "Offline",
     time: "Time",

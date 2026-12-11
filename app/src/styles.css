@@ -685,3 +685,83 @@ h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set
 
 .icon-btn.mic-on { color: var(--accent-text); }
 .hud .icon-btn.mic-on { color: #46ebd7; }
+
+/* ---------- Nebula, cosmic edition: the sidebar ---------- */
+.side { position: relative; background:
+    radial-gradient(130% 34% at 0% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%),
+    radial-gradient(120% 30% at 100% 100%, color-mix(in srgb, #38bdf8 12%, transparent), transparent 70%),
+    color-mix(in srgb, var(--panel) 78%, transparent); }
+.side::after { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent-text), transparent); opacity: 0.7; pointer-events: none; }
+.side-brand .mark { filter: drop-shadow(0 0 8px var(--glow)); }
+.side-item.new { position: relative; overflow: hidden; height: 40px; border-radius: 12px; box-shadow: 0 8px 24px -10px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.22); }
+.side-item.new::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent); transform: skewX(-18deg); transition: left 0.6s var(--ease); pointer-events: none; }
+.side-item.new:hover::after { left: 120%; }
+.side-find { height: 38px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 55%, transparent); border: 1px solid var(--panel-line); margin-top: 6px; }
+.side-find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring, color-mix(in srgb, var(--accent) 25%, transparent)); }
+.side-h { display: flex; align-items: center; gap: 8px; padding: var(--s4) 10px var(--s2); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.side-h::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--panel-line), transparent); }
+.side-count { font: 600 10px/1 var(--mono); letter-spacing: 0; padding: 3px 7px; border-radius: 999px; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.side nav ul { display: flex; flex-direction: column; gap: 3px; }
+.side-run { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 54px; padding: 8px 10px; border-radius: 12px; border: 1px solid transparent;
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.side-run:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: var(--panel-line); }
+.side-run.sel { background: linear-gradient(95deg, color-mix(in srgb, var(--accent) 24%, transparent), color-mix(in srgb, var(--accent) 5%, transparent)); border-color: color-mix(in srgb, var(--accent) 38%, transparent); box-shadow: 0 8px 26px -14px var(--glow); }
+.side-run.sel::before { top: 14px; bottom: 14px; }
+.side-run-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.side-run-ico { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 10px; color: var(--text-3);
+  background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.side-run-ico.done { color: var(--accent-text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.side-run-ico.running, .side-run-ico.waiting { color: #fff; background: var(--grad); box-shadow: 0 0 14px -2px var(--glow); }
+.side-run-ico.asking { color: #1a1200; background: var(--warn); box-shadow: 0 0 14px -2px var(--warn); }
+.side-run-ico.failed { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent); }
+.side-run-title { font-size: var(--t13); font-weight: 600; }
+.side-screen { border-radius: 12px; transition: background var(--fast) var(--ease); }
+.side-screen:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.side-thumb { border-radius: 8px; box-shadow: 0 0 0 1px var(--panel-line), 0 6px 16px -8px var(--glow); }
+.side-foot { display: flex; flex-direction: column; gap: 4px; padding-top: var(--s3); border-top: 1px solid var(--panel-line); }
+.side-item { border-radius: 12px; }
+.side-jarvis { position: relative; height: 56px; gap: 12px; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.32);
+  background: linear-gradient(120deg, rgba(56, 189, 248, 0.14), color-mix(in srgb, var(--accent) 16%, transparent)); }
+.side-jarvis:hover { background: linear-gradient(120deg, rgba(56, 189, 248, 0.22), color-mix(in srgb, var(--accent) 24%, transparent)); box-shadow: 0 0 24px -8px rgba(56, 189, 248, 0.6); }
+.side-jarvis::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(160, 230, 255, 0.16), transparent 70%); background-size: 250% 100%; animation: side-shine 6s linear infinite; pointer-events: none; }
+@keyframes side-shine { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+.side-jarvis .side-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, rgba(56, 212, 255, 0.35), rgba(6, 12, 28, 0.6) 70%);
+  box-shadow: 0 0 0 1px rgba(56, 212, 255, 0.5), 0 0 14px rgba(56, 212, 255, 0.45); }
+.side-jarvis .side-icon::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: #38d4ff; border-bottom-color: #38d4ff; animation: spin 3s linear infinite; }
+.side-jarvis-tx { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1.15; text-align: left; }
+.side-jarvis-tx b { font: 700 13px/1.1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; }
+.side-jarvis-tx small { font-size: 11px; color: var(--text-3); }
+.side.collapsed .side-jarvis { width: 40px; height: 40px; border: 0; background: none; }
+.side.collapsed .side-jarvis::after { display: none; }
+
+/* ---------- Nebula, cosmic edition: the conversation ---------- */
+.run-head { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent), transparent); }
+.run-title .state { align-self: flex-start; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--panel-line); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.run-title .state.running { background: color-mix(in srgb, var(--accent) 14%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.run-title .state.asking { background: color-mix(in srgb, var(--warn) 14%, transparent); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.run-title .state.failed { background: color-mix(in srgb, var(--danger) 12%, transparent); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.run .convo { background: radial-gradient(70% 45% at 50% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%); }
+.convo-col { gap: 22px; }
+.avatar { position: relative; flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
+.avatar.you { color: var(--text-3); background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.avatar.neb { background: radial-gradient(circle at 35% 30%, #34297a, #0c0a1c 75%); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 18px -2px var(--glow); }
+.avatar.neb::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1.5px solid transparent; border-top-color: var(--accent-text); animation: spin 4s linear infinite; }
+.msg.user { align-items: flex-end; gap: 10px; }
+.msg.user .bubble { padding: 12px 16px; border-radius: 20px 20px 6px 20px; box-shadow: 0 12px 32px -12px var(--glow), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.msg.agent { display: flex; align-items: flex-start; gap: 12px; white-space: normal; }
+.msg-card { position: relative; flex: 1; min-width: 0; padding: 12px 18px 14px; border-radius: 6px 20px 20px 20px; overflow: hidden;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 78%, transparent), color-mix(in srgb, var(--surface) 46%, transparent));
+  border: 1px solid var(--panel-line); box-shadow: 0 14px 34px -20px rgba(0, 0, 0, 0.55); backdrop-filter: blur(12px); }
+.msg-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, var(--accent-text), transparent 65%); }
+.msg-name { display: block; margin-bottom: 6px; font: 600 11px/1 var(--display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); }
+.msg-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.convo-col > .steps { margin-left: 46px; }
+.steps-head { margin-left: 0; padding: 4px 12px 4px 6px; border: 1px solid var(--panel-line); background: color-mix(in srgb, var(--surface) 50%, transparent); backdrop-filter: blur(10px); }
+.steps.open { padding: 10px 12px 6px; border-radius: 18px; border: 1px solid var(--panel-line); background: color-mix(in srgb, var(--surface) 30%, transparent); }
+.steps.open .steps-head { border-color: transparent; background: none; }
+.convo-col > .notice { margin-left: 46px; }
+.convo-end { display: flex; align-items: center; gap: 12px; letter-spacing: 0.04em; }
+.convo-end::before, .convo-end::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--panel-line)); }
+.convo-end::after { background: linear-gradient(270deg, transparent, var(--panel-line)); }
+.composer { border-radius: 22px; }
+@media (prefers-reduced-motion: reduce) { .side-jarvis::after, .side-jarvis .side-icon::after, .avatar.neb::after { animation: none; } }

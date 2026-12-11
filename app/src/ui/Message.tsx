@@ -1,7 +1,8 @@
 // A turn in the conversation, and the steps between turns as a timeline: the app's icon, one
 // sentence, and where it happened. Older groups fold into one row.
 import { useState } from "react";
-import { AppWindow, Camera, ChevronRight, CircleAlert, Info, Keyboard, MousePointer2, ScanSearch, TriangleAlert, X } from "lucide-react";
+import { AppWindow, Camera, ChevronRight, CircleAlert, Info, Keyboard, MousePointer2, ScanSearch, TriangleAlert, User, X } from "lucide-react";
+import { Mark } from "./Mark";
 import { describe, md, rich, KIND, type Role, type Step } from "../model";
 import { AppIcon } from "./AppIcon";
 import { S } from "../strings";
@@ -9,8 +10,13 @@ import { S } from "../strings";
 const TOOL_ICON = { screenshot: Camera, keyboard: Keyboard, mouse: MousePointer2, ui: ScanSearch, apps: AppWindow } as const;
 
 export function Message({ role, text }: { role: Role; text: string }) {
-  if (role === "user") return <div className="msg user"><div className="bubble">{text}</div></div>;
-  if (role === "agent") return <div className="msg agent">{md(text)}</div>;
+  if (role === "user") return <div className="msg user"><div className="bubble">{text}</div><span className="avatar you" aria-hidden><User size={15} /></span></div>;
+  if (role === "agent") return (
+    <div className="msg agent">
+      <span className="avatar neb" aria-hidden><Mark size={18} /></span>
+      <div className="msg-card"><span className="msg-name">{S.jv.nebula}</span><div className="msg-body">{md(text)}</div></div>
+    </div>
+  );
   const Ic = role === "error" ? CircleAlert : role === "warn" ? TriangleAlert : Info;
   return <div className={`notice ${role}`} role={role === "error" ? "alert" : undefined}><Ic size={16} aria-hidden /><span>{rich(text)}</span></div>;
 }
