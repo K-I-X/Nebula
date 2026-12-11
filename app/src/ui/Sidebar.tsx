@@ -1,6 +1,6 @@
 // Left column: new task, search, tasks with a status line, the PC's screens, settings.
 // Collapses to an icon rail (Ctrl+B, and on its own in a narrow window).
-import { Copy, Ellipsis, FolderOpen, PanelLeft, Pencil, Plus, Search, Settings, Square, Trash2, type LucideIcon } from "lucide-react";
+import { Copy, Ellipsis, FolderOpen, Orbit, PanelLeft, Pencil, Plus, Search, Settings, Square, Trash2, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { clip, fmtDay, idDate, type RunMeta } from "../model";
@@ -29,8 +29,9 @@ function status(r: RunMeta, live: Live | null) {
 const runName = (r: RunMeta) => r.title || taskTitle(r.task);
 const typingIn = (t: EventTarget | null) => !!(t as HTMLElement)?.closest?.("textarea, input, [role=menu], [role=alertdialog]");
 
-export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpen, onSettings, settingsOn, updateDot = false, onStop, onRefresh, onDeleted, onToast }: {
-  runs: RunMeta[] | null; current: string; live: Live | null; collapsed: boolean; onToggle: () => void; onNew: () => void; onOpen: (id: string) => void; onSettings: () => void; settingsOn: boolean; updateDot?: boolean;
+export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpen, onSettings, settingsOn, onJarvis, jarvisOn, updateDot = false, onStop, onRefresh, onDeleted, onToast }: {
+  runs: RunMeta[] | null; current: string; live: Live | null; collapsed: boolean; onToggle: () => void; onNew: () => void; onOpen: (id: string) => void; onSettings: () => void; settingsOn: boolean;
+  onJarvis: () => void; jarvisOn: boolean; updateDot?: boolean;
   onStop: () => void; onRefresh: () => void; onDeleted: (id: string) => void; onToast: (t: string) => void;
 }) {
   const [find, setFind] = useState("");
@@ -150,6 +151,10 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
         </div>
       )}
       <div className="side-foot">
+        <button type="button" className={`side-item side-jarvis ${jarvisOn ? "sel" : ""}`} onClick={onJarvis} aria-current={jarvisOn ? "page" : undefined} aria-label={S.jv.nav}
+          data-tip={collapsed ? S.jv.navTip : undefined} data-tip-pos="right">
+          <span className="side-icon"><Orbit size={18} aria-hidden /></span><span className="side-text">{S.jv.nav}</span>
+        </button>
         <button type="button" className={`side-item ${settingsOn ? "sel" : ""}`} onClick={onSettings} aria-current={settingsOn ? "page" : undefined} aria-label={updateDot ? `${T.settings}. ${S.update.dot}` : T.settings}
           data-tip={collapsed ? (updateDot ? `${T.settings} · ${S.update.dot}` : T.settings) : undefined} data-tip-pos="right">
           <span className="side-icon"><Settings size={18} aria-hidden />{updateDot && <span className="side-badge" aria-hidden />}</span><span className="side-text">{T.settings}</span>

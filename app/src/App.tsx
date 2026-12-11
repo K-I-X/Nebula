@@ -9,6 +9,7 @@ import { ApprovalCard } from "./ui/ApprovalCard";
 import { LiveView } from "./ui/LiveView";
 import { Sidebar } from "./ui/Sidebar";
 import { Settings } from "./ui/Settings";
+import { Jarvis } from "./ui/Jarvis";
 import { UpdateCard, showUpdate, useUpdate } from "./ui/UpdateCard";
 import { Button, IconButton, Menu, Toast } from "./ui/primitives";
 import { agentItems, IDEA_APPS, SPEEDS, type Agent } from "./ui/options";
@@ -16,7 +17,7 @@ import { AppIcon } from "./ui/AppIcon";
 import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
 import { S } from "./strings";
-import { greeting, hush, say } from "./jarvis";
+import { hush, say } from "./jarvis";
 
 export { describe, reduce } from "./model";
 
@@ -24,7 +25,7 @@ const STATE_LABEL: Record<string, string> = { ...S.state, idle: "" };
 const NARROW = 860; // below this (never at the window minimum) the screen goes in a tab
 const SMALL = 1000; // below this the sidebar starts collapsed
 
-type Screen = "home" | "run" | "settings";
+type Screen = "home" | "run" | "settings" | "jarvis";
 type Block = { k: "steps"; steps: Step[] } | Exclude<Item, { k: "step" }>;
 
 /** Consecutive steps collapse into one group between messages. */
@@ -87,6 +88,9 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   // only scrolling up (the reader) unsticks: content that grows between our scroll and its event must not
   const lastTop = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const jarvisInput = useRef<HTMLInputElement>(null);
+  const [listening, setListening] = useState(false);
+  const listenTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   viewId.current = view.id;
   useTitlebar();
   const update = useUpdate();
@@ -126,7 +130,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     invoke<{ jarvis?: boolean }>("get_settings").then((c) => setJarvis(!!c.jarvis)).catch(() => {});
     invoke<string[]>("get_queue").then(setQueue).catch(() => {});
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
-      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen("run"); stick.current = true; lastText.current = ""; }
+      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen((s) => (s === "jarvis" ? s : "run")); stick.current = true; lastText.current = ""; }
       if (e.type === "start" || e.run === viewId.current) {
         setView((v) => reduce(v, e));
         // Jarvis mode: say the reply when the turn ends, ask aloud for approvals, own up to failures
@@ -190,6 +194,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); newTask(); return; }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); return; }
       if (e.ctrlKey && e.key === ",") { e.preventDefault(); setScreen("settings"); return; }
+      if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "j") { e.preventDefault(); setScreen("jarvis"); return; }
       if (typing || screen !== "run" || zoom) return;
       if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
       if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
@@ -201,8 +206,16 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   /** The mic button and Ctrl+Alt+Space: focus the task box (or the reply box) and start Windows voice typing. */
   function talk() {
     hush();
-    if (waiting && screen === "run") inputRef.current?.focus(); else newTask();
-    setTimeout(() => { inputRef.current?.focus(); invoke("dictate").catch((e) => flash(S.jarvis.noMic(String(e)))); }, 150);
+    const inJarvis = screenRef.current === "jarvis";
+    if (!inJarvis) { if (waiting && screen === "run") inputRef.current?.focus(); else newTask(); }
+    // the Jarvis screen's core shows "Listening" while Windows voice typing is up (it has no event for when it ends)
+    setListening(true);
+    clearTimeout(listenTimer.current);
+    listenTimer.current = setTimeout(() => setListening(false), 8000);
+    setTimeout(() => {
+      (inJarvis ? jarvisInput.current : inputRef.current)?.focus();
+      invoke("dictate").catch((e) => flash(S.jarvis.noMic(String(e))));
+    }, 150);
   }
   const talkRef = useRef(talk);
   talkRef.current = talk;
@@ -255,7 +268,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const home = (
     <main className="home">
       <div className="home-col">
-        <h1 className="greeting">{jarvis ? greeting() : S.home.greeting.join("")}</h1>
+        <h1 className="greeting">{S.home.greeting.join("")}</h1>
         {brain.state !== "ready" && brain.state !== "checking" && (
           <div className="notice warn" role="alert"><TriangleAlert size={16} aria-hidden /><span>{rich(brain.text)}</span><Button size="sm" onClick={() => check()}>{S.retry}</Button></div>
         )}
@@ -355,8 +368,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     <div className={`app ${sideOpen ? "" : "side-closed"}`}>
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
-        onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)} />
-      {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onJarvis={setJarvis} onError={flash} />
+        onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
+        onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} />
+      {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
+        : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} listening={listening} inputRef={jarvisInput} onTalk={talk} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} />
         : screen === "run" && view.id ? runScreen : home}
       {zoom && (
         <div className="zoom" role="dialog" aria-modal="true" aria-label={S.zoom.label} onClick={() => setZoom(null)}>

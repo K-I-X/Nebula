@@ -59,6 +59,30 @@ pub fn apply_theme(window: &tauri::WebviewWindow) {
     let _ = window.set_theme(t);
 }
 
+/// The Jarvis screen's system readout: CPU load since the last call, and memory in use.
+#[tauri::command]
+pub fn system_stats() -> Value {
+    use windows::Win32::Foundation::FILETIME;
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    use windows::Win32::System::Threading::GetSystemTimes;
+    static PREV: std::sync::Mutex<Option<(u64, u64)>> = std::sync::Mutex::new(None);
+    let n = |f: FILETIME| (f.dwHighDateTime as u64) << 32 | f.dwLowDateTime as u64;
+    let (mut idle, mut kernel, mut user) = (FILETIME::default(), FILETIME::default(), FILETIME::default());
+    let mut cpu = Value::Null;
+    if unsafe { GetSystemTimes(Some(&mut idle), Some(&mut kernel), Some(&mut user)) }.is_ok() {
+        let (i, t) = (n(idle), n(kernel) + n(user)); // kernel time includes idle time
+        let mut p = PREV.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((pi, pt)) = *p { if t > pt { cpu = json!((100.0 * (1.0 - (i - pi) as f64 / (t - pt) as f64)).clamp(0.0, 100.0).round()); } }
+        *p = Some((i, t));
+    }
+    let mut m = MEMORYSTATUSEX { dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    let mem = if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() {
+        let gb = |b: u64| (b as f64 / 1_073_741_824.0 * 10.0).round() / 10.0;
+        json!({ "pct": m.dwMemoryLoad, "used": gb(m.ullTotalPhys - m.ullAvailPhys), "total": gb(m.ullTotalPhys) })
+    } else { Value::Null };
+    json!({ "cpu": cpu, "mem": mem })
+}
+
 /// Jarvis mode's microphone: Windows voice typing (Win+H) into whatever has focus, which the
 /// window has just given to its task box. Windows does the listening; nothing is recorded here.
 #[tauri::command]

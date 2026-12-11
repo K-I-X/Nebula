@@ -17,7 +17,7 @@ const day = (n: number, h: number, m: number) => { const d = new Date(); d.setDa
 const idOf = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${[d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join("")}`;
 const past = (n: number, h: number, m: number, task: string, state: string, steps: number, app = "") => ({ id: idOf(day(n, h, m)), task, state, steps, started: "", ended: day(n, h, m + 3).toISOString(), app });
 const runs = [
-  { id: ID, task: TASK, state: s === "done" ? "done" : s === "failed" ? "failed" : s.startsWith("start") || s.startsWith("settings") || s === "long" || s.endsWith("signed-out") ? "done" : s === "waiting" ? "waiting" : "running", steps: 6, started: "" },
+  { id: ID, task: TASK, state: s === "done" ? "done" : s === "failed" ? "failed" : s.startsWith("start") || s.startsWith("settings") || s.startsWith("jarvis") || s === "long" || s.endsWith("signed-out") ? "done" : s === "waiting" ? "waiting" : "running", steps: 6, started: "" },
   // a clean, realistic history for README and gallery shots
   past(1, 16, 20, "Open Excel and enter these three invoices into a table: Acme 1200, Northwind 850, Contoso 430. Then save it to the Desktop.", "done", 18, "Excel"),
   past(1, 11, 2, "Write a shopping list in Notepad", "done", 7, "Notepad"),
@@ -62,6 +62,7 @@ mockIPC((cmd, args) => {
   if (cmd === "voice_state") return "ready";
   if (cmd === "get_routines") return [{ name: "Morning briefing", task: "Open Outlook and read me today's meetings", at: "07:30" }];
   if (cmd === "wake_state") return { on: true, listening: true, error: "" };
+  if (cmd === "system_stats") return { cpu: 23, mem: { pct: 60, used: 9.6, total: 16 } };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
   if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;
@@ -140,7 +141,7 @@ if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   else { row.focus(); row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); }
 }, 300);
 
-createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : <App initial={s.startsWith("settings") ? "settings" : "home"} />);
+createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : <App initial={s.startsWith("settings") ? "settings" : s.startsWith("jarvis") ? "jarvis" : "home"} />);
 if (!s.startsWith("start") && !s.endsWith("signed-out") && !s.startsWith("settings")) {
   setTimeout(async () => { for (const e of script) await emit("run-event", e); document.body.dataset.ready = "1"; }, 300);
 } else document.body.dataset.ready = "1";
