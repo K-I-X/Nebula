@@ -9,7 +9,7 @@
 
 **Your Windows PC, run by voice.** Tell Nebula what you want done, out loud or typed, and Claude or ChatGPT does it in your real apps while you watch every step. Anything risky waits for your OK.
 
-<p align="center"><img src="docs/images/jarvis-hud.jpg" alt="The Jarvis screen: a blue holographic HUD with the date, CPU, RAM and disk gauges, a battery cell and network globe, a glowing core with two running timers above it, the conversation, modules and a dock of round buttons" width="100%"></p>
+<p align="center"><img src="docs/images/jarvis-hud.png" alt="The Jarvis screen: a blue holographic HUD with the date, CPU, RAM and disk gauges, a battery cell and network globe, a glowing core with two running timers above it, the conversation, modules and a dock of round buttons" width="100%"></p>
 
 <p align="center"><b>Talk to it</b> · <b>it talks back</b> · <b>it uses your apps</b> · <b>it asks before anything risky</b> · <b>no API keys</b></p>
 
