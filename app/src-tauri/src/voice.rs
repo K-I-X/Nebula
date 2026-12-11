@@ -90,21 +90,16 @@ fn runtime() -> Result<(), String> {
     Ok(())
 }
 
-fn run(cmd: &mut Command) -> Result<(), String> {
-    let out = cmd.creation_flags(NO_WINDOW).output().map_err(|e| e.to_string())?;
-    if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
-}
-
-/// First use: fetch the engine and the voice, check them, unpack with Windows' own tools.
+/// First use: fetch the engine and the voice, check them, unpack the engine.
 fn install() -> Result<(), String> {
     let d = dir();
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32");
     if !exe().is_file() {
         let zip = d.join(ENGINE.2);
         fetch(ENGINE, &zip)?;
-        run(Command::new(sys.join(r"WindowsPowerShell\v1.0\powershell.exe")).args(["-NoProfile", "-NonInteractive", "-Command",
-            "Expand-Archive -LiteralPath $args[0] -DestinationPath $args[1] -Force"]).arg(&zip).arg(&d))?;
+        // the zip crate refuses entries that would land outside `d`
+        zip::ZipArchive::new(std::fs::File::open(&zip).map_err(|e| e.to_string())?)
+            .and_then(|mut z| z.extract(&d)).map_err(|e| format!("{}{e}", strings::VOICE_UNPACK_FAILED))?;
         let _ = std::fs::remove_file(zip);
     }
     for f in VOICE { if !d.join(f.2).is_file() { fetch(f, &d.join(f.2))?; } }

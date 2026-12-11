@@ -29,6 +29,7 @@ are read aloud, so keep them short and plain: one or two sentences, no tables, l
 pub const VOICE_DOWNLOAD_FAILED: &str = "Couldn't download the Jarvis voice. Check your connection. ";
 pub const VOICE_BAD_FILE: &str = "The Jarvis voice download didn't match the expected file, so it wasn't used.";
 pub const VOICE_FAILED: &str = "The Jarvis voice couldn't speak that.";
+pub const VOICE_UNPACK_FAILED: &str = "Couldn't unpack the Jarvis voice engine: ";
 pub const VOICE_START_FAILED: &str = "The Jarvis voice engine couldn't start: ";
 pub const VOICE_RUNTIME: &str = "The Jarvis voice engine needs Microsoft's Visual C++ runtime, which is missing on this PC. Install the latest \"Visual C++ Redistributable (x64)\" from Microsoft, then try again.";
 
@@ -51,6 +52,8 @@ pub const KNOWLEDGE_NO_MATCH: &str = "Nothing in the user's folders matched thos
 pub const KNOWLEDGE_NOT_ALLOWED: &str = "That file isn't in the user's knowledge folders, so I can't read it. Use a path from search_knowledge.";
 pub const KNOWLEDGE_NOT_FOLDER: &str = "That isn't a folder on this PC.";
 pub const WAKE_NO_RECOGNIZER: &str = "Windows has no English speech recognizer installed. Add the English speech pack in Windows Settings > Time & language > Speech.";
+pub const WAKE_NO_MIC: &str = "The wake word can't use the microphone. Check that one is connected, and in Windows Settings > Privacy & security > Microphone turn on \"Let desktop apps access your microphone\". Then switch the wake word off and on.";
+pub const WAKE_FAILED: &str = "The wake word listener couldn't start: ";
 pub const WAKE_STOPPED: &str = "The wake word listener stopped. Check that a microphone is connected, then switch it off and on.";
 
 pub const SERVER_DOWN: &str = "Nebula server isn't running.";

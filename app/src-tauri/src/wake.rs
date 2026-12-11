@@ -17,6 +17,7 @@ static ERROR: Mutex<String> = Mutex::new(String::new());
 /// An English recognizer, three phrases, and a line on stdout for each confident match.
 const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
+try {
 Add-Type -AssemblyName System.Speech
 $info = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizers() | Where-Object { $_.Culture.TwoLetterISOLanguageName -eq 'en' } | Select-Object -First 1
 if (-not $info) { [Console]::Out.WriteLine('NORECOGNIZER'); exit 2 }
@@ -33,7 +34,22 @@ while ($true) {
   $res = $r.Recognize([TimeSpan]::FromSeconds(30))
   if ($res -and $res.Confidence -ge 0.7) { [Console]::Out.WriteLine('WAKE'); [Console]::Out.Flush() }
 }
+} catch { [Console]::Out.WriteLine('ERROR ' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush(); exit 1 }
 "#;
+
+/// PowerShell's -EncodedCommand form (Base64 of UTF-16LE): a multi-line script passed as one
+/// argument can be mangled on its way through the command line; this can't, and execution
+/// policy doesn't apply to it.
+fn encoded(script: &str) -> String {
+    const B: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 { out.push(if i <= c.len() { B[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' }); }
+    }
+    out
+}
 
 fn set_error(e: &str) {
     *ERROR.lock().unwrap() = e.to_string();
@@ -41,7 +57,7 @@ fn set_error(e: &str) {
 }
 
 fn spawn() -> Result<(), String> {
-    let mut child = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
+    let mut child = Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encoded(SCRIPT)])
         .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(0x0800_0000)
         .spawn().map_err(|e| e.to_string())?;
     let out = child.stdout.take().ok_or("no stdout")?;
@@ -53,6 +69,12 @@ fn spawn() -> Result<(), String> {
             match line.trim() {
                 "WAKE" if !crate::voice::speaking() => crate::jarvis_listen(),
                 "NORECOGNIZER" => set_error(crate::strings::WAKE_NO_RECOGNIZER),
+                l if l.starts_with("ERROR ") => {
+                    config::log(&format!("wake: {l}"));
+                    let m = l.to_ascii_lowercase();
+                    set_error(&if m.contains("audio") || m.contains("microphone") || m.contains("device") { crate::strings::WAKE_NO_MIC.to_string() }
+                        else { format!("{}{}", crate::strings::WAKE_FAILED, &l[6..]) });
+                }
                 _ => {}
             }
         }
@@ -86,4 +108,16 @@ pub fn set_wake(on: bool) -> Result<Value, String> {
     config::update(|c| c.wake = on);
     if on { spawn()?; } else { *ERROR.lock().unwrap() = String::new(); }
     Ok(state())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn encodes_like_powershell_expects() {
+        // [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes('a')) etc.
+        assert_eq!(super::encoded("a"), "YQA=");
+        assert_eq!(super::encoded("ab"), "YQBiAA==");
+        assert_eq!(super::encoded("abc"), "YQBiAGMA");
+        assert_eq!(super::encoded("é\n"), "6QAKAA==");
+    }
 }

@@ -3,6 +3,8 @@
 ## 1.0.0 - Nebula
 
 - Fix: the Jarvis voice was silent on PCs without Microsoft's Visual C++ runtime, or with an unusual character in the Windows user name. Nebula now carries the runtime for the voice engine, and if the voice still fails it says why.
+- Fix: the voice engine never unpacked ("Expand-Archive: Cannot validate argument on parameter 'LiteralPath'"); Nebula now unzips it itself.
+- Fix: the wake word listener could stop straight away; its script is now passed to PowerShell encoded, and if it stops it says why (for example, no microphone access).
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 
