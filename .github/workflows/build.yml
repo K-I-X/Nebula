@@ -1,5 +1,6 @@
 # Windows build: tests, the app's NSIS installer, a portable app exe and the nebula CLI.
-# Runs only when a v* tag is pushed. It uploads the files as a build artifact and makes a DRAFT
+# Runs when a v* tag is pushed, or from Actions > build > Run workflow (the draft is then tagged
+# v<version> from tauri.conf.json). It uploads the files as a build artifact and makes a DRAFT
 # GitHub release with them and SHA256SUMS.txt; a person publishes the draft after checking it.
 # Builds are unsigned (see docs/signing.md).
 name: build
@@ -7,6 +8,7 @@ name: build
 on:
   push:
     tags: ['v*']
+  workflow_dispatch: {}
 
 permissions: {}  # nothing by default; the one job below asks for what it needs
 
@@ -17,6 +19,11 @@ jobs:
       contents: write  # read the code, and create the draft release with its files
     steps:
       - uses: actions/checkout@v4
+
+      - name: Version (from tauri.conf.json)
+        id: v
+        shell: pwsh
+        run: '"version=" + (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version >> $env:GITHUB_OUTPUT'
 
       - uses: actions/setup-node@v4
         with:
@@ -61,13 +68,13 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: reach-windows
+          name: nebula-windows
           path: dist-release/*
 
       - name: Release notes from CHANGELOG.md
         shell: pwsh
         run: |
-          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $v = '${{ steps.v.outputs.version }}'
           $s = (Get-Content CHANGELOG.md -Raw) -split '(?m)^## ' | Where-Object { $_ -like "$v*" } | Select-Object -First 1
           if (-not $s) { throw "CHANGELOG.md has no section for $v" }
           ($s -split "`n", 2)[1].Trim() | Set-Content release-notes.md
@@ -76,7 +83,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          name: Nebula ${{ github.ref_name }} (public beta)
+          tag_name: v${{ steps.v.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: Nebula v${{ steps.v.outputs.version }} (public beta)
           body_path: release-notes.md
-          prerelease: ${{ contains(github.ref_name, '-') }}  # v0.4.0-beta.1 is a beta; v0.3.0 is a normal release the updater offers
+          prerelease: ${{ contains(steps.v.outputs.version, '-') }}  # v0.4.0-beta.1 is a beta; v0.3.0 is a normal release the updater offers
           files: dist-release/*
