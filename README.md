@@ -63,7 +63,7 @@ On by default; switch it off in Settings > Jarvis.
 - **It talks back, in its own voice.** When a task finishes or needs your reply, Nebula reads its answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC, not Windows' voices). When it needs your approval, it says what for.
 - **A butler's manners.** The agent addresses you as "sir", keeps its replies short and spoken-friendly, and the home screen greets you by the time of day.
 
-The voice downloads once, the first time Nebula speaks (about 80 MB from Piper's GitHub releases, checked against a fixed SHA-256 before it's used), into `%LOCALAPPDATA%\Nebula\voice`; after that it speaks offline. Settings > Jarvis > **Hear it** plays a sample. Listening uses Windows voice typing (Win+H): Nebula itself never records or sends audio, but Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings.
+The voice downloads once, the first time Nebula speaks (about 85 MB: the Piper engine from its GitHub release and the voice from Piper's Hugging Face page, each checked against a fixed SHA-256 before it's used), into `%LOCALAPPDATA%\Nebula\voice`; after that it speaks offline. Settings > Jarvis > **Hear it** plays a sample. Listening uses Windows voice typing (Win+H): Nebula itself never records or sends audio, but Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings.
 
 ## Install
 

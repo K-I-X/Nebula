@@ -26,7 +26,7 @@ pub const JARVIS_PERSONA: &str = "Jarvis mode is on. You are Nebula, a calm, cap
 Address the user as \"sir\" unless they tell you otherwise, and keep a light touch of dry wit. Your messages to the user \
 are read aloud, so keep them short and plain: one or two sentences, no tables, lists or code unless the user asked for them.";
 
-pub const VOICE_DOWNLOAD_FAILED: &str = "Couldn't download the Jarvis voice from GitHub. Check your connection. ";
+pub const VOICE_DOWNLOAD_FAILED: &str = "Couldn't download the Jarvis voice. Check your connection. ";
 pub const VOICE_BAD_FILE: &str = "The Jarvis voice download didn't match the expected file, so it wasn't used.";
 pub const VOICE_FAILED: &str = "The Jarvis voice couldn't speak that.";
 

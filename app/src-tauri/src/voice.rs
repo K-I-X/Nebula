@@ -1,6 +1,7 @@
 //! Jarvis mode's voice: Piper (open-source text to speech, runs on this PC) with the British
-//! "Alan" voice, instead of Windows' own voices. Both are downloaded once from Piper's GitHub
-//! releases into <home>/voice, checked against the SHA-256 below, then everything runs offline.
+//! "Alan" voice (medium quality), instead of Windows' own voices. The engine comes from Piper's
+//! GitHub release and the voice from Piper's Hugging Face repo, once, into <home>/voice; each file
+//! is checked against the SHA-256 below, then everything runs offline.
 //! Speech plays through PlaySound, so nothing else is installed.
 
 use crate::strings;
@@ -15,9 +16,13 @@ use std::sync::Mutex;
 /// (url, sha256, file name). Pinned: a different file is refused.
 const ENGINE: (&str, &str, &str) = ("https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip",
     "f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea", "piper_windows_amd64.zip");
-const VOICE: (&str, &str, &str) = ("https://github.com/rhasspy/piper/releases/download/v0.0.2/voice-en-gb-alan-low.tar.gz",
-    "526eeeeccb26206dc92de5965615803b5bf88df059f46372caa4a9fa12d76a32", "voice-en-gb-alan-low.tar.gz");
-const MODEL: &str = "en-gb-alan-low.onnx";
+const VOICE: [(&str, &str, &str); 2] = [
+    ("https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium.onnx",
+     "0a309668932205e762801f1efc2736cd4b0120329622adf62be09e56339d3330", "en_GB-alan-medium.onnx"),
+    ("https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium.onnx.json",
+     "c0f0d124e5895c00e7c03b35dcc8287f319a6998a365b182deb5c8e752ee8c1e", "en_GB-alan-medium.onnx.json"),
+];
+const MODEL: &str = "en_GB-alan-medium.onnx";
 const NO_WINDOW: u32 = 0x0800_0000;
 
 /// One download or synthesis at a time; the WAV that is playing stays alive here.
@@ -29,23 +34,27 @@ fn exe() -> PathBuf { dir().join("piper").join("piper.exe") }
 fn model() -> PathBuf { dir().join(MODEL) }
 fn ready() -> bool { exe().is_file() && model().is_file() && dir().join(format!("{MODEL}.json")).is_file() }
 
-/// Download `url` to `to`, hashing as it goes; a wrong hash deletes the file.
+/// Download `url` to `to`, hashing as it goes. It lands in `to.part` and only becomes `to` when the
+/// hash matches, so an interrupted or wrong download is never taken for the real file.
 fn fetch((url, sha, _): (&str, &str, &str), to: &Path) -> Result<(), String> {
-    let r = crate::update::agent(url).get(url).call().map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
-    let (mut body, mut f, mut h) = (r.into_reader(), std::fs::File::create(to).map_err(|e| e.to_string())?, Sha256::new());
-    let mut buf = vec![0u8; 64 * 1024];
-    loop {
-        let n = body.read(&mut buf).map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
-        if n == 0 { break; }
-        h.update(&buf[..n]);
-        f.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+    let part = PathBuf::from(format!("{}.part", to.display()));
+    let got = (|| {
+        let r = crate::update::agent(url).get(url).call().map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
+        let (mut body, mut f, mut h) = (r.into_reader(), std::fs::File::create(&part).map_err(|e| e.to_string())?, Sha256::new());
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n = body.read(&mut buf).map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
+            if n == 0 { break; }
+            h.update(&buf[..n]);
+            f.write_all(&buf[..n]).map_err(|e| e.to_string())?;
+        }
+        if format!("{:x}", h.finalize()) != sha { return Err(strings::VOICE_BAD_FILE.to_string()); }
+        Ok(())
+    })();
+    match got {
+        Ok(()) => std::fs::rename(&part, to).map_err(|e| e.to_string()),
+        Err(e) => { let _ = std::fs::remove_file(&part); Err(e) }
     }
-    drop(f);
-    if format!("{:x}", h.finalize()) != sha {
-        let _ = std::fs::remove_file(to);
-        return Err(strings::VOICE_BAD_FILE.into());
-    }
-    Ok(())
 }
 
 fn run(cmd: &mut Command) -> Result<(), String> {
@@ -58,14 +67,14 @@ fn install() -> Result<(), String> {
     let d = dir();
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let sys = PathBuf::from(std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())).join("System32");
-    let (zip, tgz) = (d.join(ENGINE.2), d.join(VOICE.2));
-    fetch(ENGINE, &zip)?;
-    run(Command::new(sys.join(r"WindowsPowerShell\v1.0\powershell.exe")).args(["-NoProfile", "-NonInteractive", "-Command",
-        "Expand-Archive -LiteralPath $args[0] -DestinationPath $args[1] -Force"]).arg(&zip).arg(&d))?;
-    fetch(VOICE, &tgz)?;
-    run(Command::new(sys.join("tar.exe")).arg("-xzf").arg(&tgz).arg("-C").arg(&d))?;
-    let _ = std::fs::remove_file(zip);
-    let _ = std::fs::remove_file(tgz);
+    if !exe().is_file() {
+        let zip = d.join(ENGINE.2);
+        fetch(ENGINE, &zip)?;
+        run(Command::new(sys.join(r"WindowsPowerShell\v1.0\powershell.exe")).args(["-NoProfile", "-NonInteractive", "-Command",
+            "Expand-Archive -LiteralPath $args[0] -DestinationPath $args[1] -Force"]).arg(&zip).arg(&d))?;
+        let _ = std::fs::remove_file(zip);
+    }
+    for f in VOICE { if !d.join(f.2).is_file() { fetch(f, &d.join(f.2))?; } }
     if ready() { Ok(()) } else { Err(strings::VOICE_BAD_FILE.into()) }
 }
 

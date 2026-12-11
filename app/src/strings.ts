@@ -271,7 +271,7 @@ export const S = {
     talkHint: "Brings Nebula to the front and starts Windows voice typing in the task box, from anywhere. The mic button does the same.",
     voice: "Voice",
     voiceHint: "Alan, a British voice from Piper (open source). It runs on this PC, with no account or key.",
-    voiceDownload: "Alan, a British voice from Piper (open source). The first time Nebula speaks it downloads the voice once from GitHub (about 80 MB), then it works offline.",
+    voiceDownload: "Alan, a British voice from Piper (open source). The first time Nebula speaks it downloads the voice once (about 85 MB), then it works offline.",
     voiceLoading: "Getting the voice ready. The first time takes a minute while it downloads.",
     hearIt: "Hear it",
     groupSafety: "Safety",

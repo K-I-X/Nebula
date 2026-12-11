@@ -14,7 +14,7 @@ To turn it off, clear **Settings > Updates > Check for updates automatically**. 
 
 ## The Jarvis voice
 
-With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine and the "Alan" voice from Piper's GitHub releases (two HTTPS requests to `github.com/rhasspy/piper`, about 80 MB). The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening (Ctrl+Alt+Space or the mic) is Windows voice typing; Nebula doesn't record audio.
+With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine from Piper's GitHub release (`github.com/rhasspy/piper`) and the "Alan" voice from Piper's Hugging Face page (`huggingface.co/rhasspy/piper-voices`): three HTTPS requests, about 85 MB. The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening (Ctrl+Alt+Space or the mic) is Windows voice typing; Nebula doesn't record audio.
 
 ## Sent to the AI company
 
