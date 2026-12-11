@@ -1,7 +1,7 @@
 // The Jarvis section: Nebula's voice assistant as a HUD. Left: time, system and agent readouts and the
 // voice switches. Centre: the core (its rings show what Nebula is doing), the talk button, the transcript
 // and the command bar. Right: routines, memory, knowledge and phone, then the queue.
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { ArrowUp, FolderPlus, LoaderCircle, Mic, Play, Square, Volume2, X } from "lucide-react";
@@ -20,10 +20,10 @@ type Phone = { on: boolean; url?: string | null; code?: string | null };
 type Stats = { cpu: number | null; mem: { pct: number; used: number; total: number } | null };
 type Tab = "routines" | "memory" | "knowledge" | "phone";
 
-function Panel({ title, children, className = "", aside }: { title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
+function Panel({ n, title, children, className = "", aside }: { n: number; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
-    <section className={`jv-panel ${className}`} aria-label={title}>
-      <header className="jv-panel-head"><h2>{title}</h2>{aside}</header>
+    <section className={`jv-panel ${className}`} aria-label={title} style={{ "--i": n } as CSSProperties}>
+      <header className="jv-panel-head"><span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span><h2>{title}</h2>{aside}</header>
       {children}
     </section>
   );
@@ -38,15 +38,36 @@ function Meter({ label, pct, value }: { label: string; pct: number | null; value
   );
 }
 
-/** The core: concentric rings whose speed and colour follow Nebula's state. */
-function Core({ mode }: { mode: string }) {
+/** A small live graph of the last readings (0..100). */
+function Spark({ data }: { data: number[] }) {
+  if (data.length < 2) return <svg className="jv-spark" aria-hidden />;
+  const line = data.map((v, i) => `${(i / (data.length - 1)) * 100},${24 - (v / 100) * 22}`).join(" ");
+  return (
+    <svg className="jv-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden>
+      <polygon points={`0,24 ${line} 100,24`} /><polyline points={line} />
+    </svg>
+  );
+}
+const HIST = 40;
+
+/** The core: an arc reactor of rings (a degree scale, a turning text ring, gold arcs, a ring of
+ *  coils) around the neural sphere. Speed and colour follow what Nebula is doing. */
+function Reactor({ mode }: { mode: string }) {
   return (
     <div className={`jv-core ${mode}`} aria-hidden>
-      <svg viewBox="0 0 300 300">
-        <circle className="ring ticks" cx="150" cy="150" r="142" />
-        <circle className="ring arc" cx="150" cy="150" r="126" />
-        <circle className="ring dash" cx="150" cy="150" r="106" />
-        <circle className="ring seg" cx="150" cy="150" r="86" />
+      <div className="jv-sweep" />
+      <svg viewBox="0 0 400 400">
+        <defs><path id="jv-ring-path" d="M200,200 m-178,0 a178,178 0 1,1 356,0 a178,178 0 1,1 -356,0" /></defs>
+        <g className="ring-text"><text><textPath href="#jv-ring-path" textLength="1110" lengthAdjust="spacing">{J.ring}</textPath></text></g>
+        <g className="ring-ticks">
+          {Array.from({ length: 72 }, (_, i) => <line key={i} x1="200" y1={i % 6 ? 36 : 28} x2="200" y2="44" className={i % 6 ? "" : "major"} transform={`rotate(${i * 5} 200 200)`} />)}
+        </g>
+        <circle className="ring arc" cx="200" cy="200" r="152" />
+        <circle className="ring gold" cx="200" cy="200" r="142" />
+        <circle className="ring dash" cx="200" cy="200" r="132" />
+        <circle className="ring coil" cx="200" cy="200" r="114" />
+        <circle className="ring coil-in" cx="200" cy="200" r="98" />
+        <circle className="ring inner" cx="200" cy="200" r="90" />
       </svg>
       <Sphere mode={mode} />
     </div>
@@ -59,6 +80,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
 }) {
   const [now, setNow] = useState(new Date());
   const [stats, setStats] = useState<Stats>({ cpu: null, mem: null });
+  const [hist, setHist] = useState<{ cpu: number[]; mem: number[] }>({ cpu: [], mem: [] });
   const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
   const [wake, setWake] = useState<Wake>({ on: false, listening: false, error: "" });
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
@@ -74,7 +96,10 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
 
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
-    const poll = () => invoke<Stats>("system_stats").then(setStats).catch(() => {});
+    const poll = () => invoke<Stats>("system_stats").then((st) => {
+      setStats(st);
+      setHist((h) => ({ cpu: [...h.cpu, st.cpu ?? 0].slice(-HIST), mem: [...h.mem, st.mem?.pct ?? 0].slice(-HIST) }));
+    }).catch(() => {});
     poll();
     const p = setInterval(poll, 2000);
     invoke<{ jarvis: boolean; hud: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud })).catch(err);
@@ -123,26 +148,30 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
 
   return (
     <main className="jv" aria-label={J.title}>
+      <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
       <header className="jv-top">
         <h1><span>NEBULA</span> <em>// {J.title}</em></h1>
+        <span className="jv-ticker" aria-hidden>{ready ? J.nominal : J.degraded} · {now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" })} · {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
         <span className="jv-top-state"><i className={`jv-led ${ready ? "ok" : "bad"}`} aria-hidden />{ready ? J.online : J.offline}</span>
       </header>
 
       <div className="jv-grid">
         <div className="jv-col">
-          <Panel title={J.time}>
+          <Panel n={1} title={J.time}>
             <p className="jv-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
             <p className="jv-date">{now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</p>
           </Panel>
-          <Panel title={J.system}>
+          <Panel n={2} title={J.system}>
             <Meter label={J.cpu} pct={stats.cpu} value={stats.cpu == null ? "—" : `${stats.cpu}%`} />
+            <Spark data={hist.cpu} />
             <Meter label={J.memory} pct={stats.mem?.pct ?? null} value={stats.mem ? J.gb(stats.mem.used, stats.mem.total) : "—"} />
+            <Spark data={hist.mem} />
           </Panel>
-          <Panel title={J.agent}>
+          <Panel n={3} title={J.agent}>
             <Menu label={S.controls.agent} value={agent} items={agentItems()} up={false} disabled={live(view.state)} onPick={(v) => onAgent(v as Agent)} />
             <p className="jv-note">{brain.text}</p>
           </Panel>
-          <Panel title={J.voice}>
+          <Panel n={4} title={J.voice}>
             {conf && <>
               <label className="jv-toggle"><span>{T.jarvis}</span><Switch label={T.jarvis} on={conf.jarvis} onChange={(v) => setConfKey("jarvis", v)} /></label>
               <label className="jv-toggle"><span>{T.wake}</span><Switch label={T.wake} on={wake.on} onChange={(v) => invoke<Wake>("set_wake", { on: v }).then(setWake).catch(err)} /></label>
@@ -158,9 +187,16 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
 
         <div className="jv-center">
           <div className="jv-reactor">
-          <Core mode={mode} />
+          <div className="jv-reactor-wrap">
+            <Reactor mode={mode} />
+            <div className="jv-callout tl" aria-hidden><span>{J.cpu} {J.load}</span><b>{stats.cpu == null ? "—" : `${stats.cpu}%`}</b></div>
+            <div className="jv-callout tr" aria-hidden><span>{J.memory}</span><b>{stats.mem ? `${stats.mem.pct}%` : "—"}</b></div>
+            <div className="jv-callout bl" aria-hidden><span>{J.link}</span><b>{agentItems().find((a) => a.value === agent)?.label ?? agent}</b></div>
+            <div className="jv-callout br" aria-hidden><span>{J.voice}</span><b>{J.voiceName}</b></div>
+          </div>
           <p className="jv-word" aria-hidden>NEBULA</p>
           <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
+          <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
           {wake.on && wake.listening && mode === "idle" && <p className="jv-hint">{J.sayWake}</p>}
           {ask ? (
             <div className="jv-ask" role="alert">
@@ -191,7 +227,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
         </div>
 
         <div className="jv-col">
-          <Panel title={J.modules} className="jv-tabs-panel">
+          <Panel n={5} title={J.modules} className="jv-tabs-panel">
             <div className="jv-tabs" role="tablist" aria-label={J.modules}>
               {(["routines", "memory", "knowledge", "phone"] as const).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{J.tabs[k]}</button>
@@ -235,7 +271,7 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
               {phone.on && <p className="jv-note">{T.phoneNote}</p>}
             </div>}
           </Panel>
-          <Panel title={J.queue(queue.length)} aside={queue.length > 0 && !live(view.state) ? <button type="button" className="jv-btn sm" onClick={() => invoke("run_next").catch(err)}>{S.queue.runNext}</button> : undefined}>
+          <Panel n={6} title={J.queue(queue.length)} aside={queue.length > 0 && !live(view.state) ? <button type="button" className="jv-btn sm" onClick={() => invoke("run_next").catch(err)}>{S.queue.runNext}</button> : undefined}>
             <ol className="jv-queue">{queue.length === 0 ? <li className="jv-note">{J.queueEmpty}</li> : queue.map((t, i) => (
               <li key={i}><span>{t}</span><button type="button" className="jv-icon" aria-label={S.queue.remove(t)} onClick={() => invoke("remove_queued", { index: i }).catch(err)}><X size={13} aria-hidden /></button></li>
             ))}</ol>

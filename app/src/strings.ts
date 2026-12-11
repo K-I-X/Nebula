@@ -128,6 +128,13 @@ export const S = {
     replyPlaceholder: "Reply to Nebula",
     nextPlaceholder: "Add a command to do next",
     keys: (talk: string, stop: string) => `Talk: ${talk} · Stop: ${stop}`,
+    ring: "NEBULA VOICE INTERFACE · NEURAL CORE ONLINE · AGENT LINK STABLE · SCREEN CONTROL ARMED · ",
+    nominal: "All systems nominal",
+    degraded: "Agent link down",
+    boot: ["Initializing Nebula", "Neural core", "Voice interface", "Agent link", "Online"],
+    load: "Load",
+    link: "Link",
+    voiceName: "Alan · en-GB",
   },
 
   /** The small always-on-top HUD window. */
