@@ -35,7 +35,7 @@ const never = new Promise(() => {});
 const NOTES = "Redesigned pointer label and a new logo.\nNebula now tells you when a new version is out, and installs it when you press Install.\nFixes: the approval card no longer hides under the composer.";
 const upd = (() => {
   const base = { phase: "available", installed: "0.3.0", hidden: false, got: 0, total: 9_840_000, note: "", error: "", portable: false, auto: true, beta: false, lastCheck: Math.floor(Date.now() / 1000) - 1800,
-    latest: { version: "2.1.0", date: "2026-12-02T09:00:00Z", notes: NOTES, page: "https://github.com/K-I-X/Nebula/releases/tag/v2.1.0", pre: false } as { version: string; date: string; notes: string; page: string; pre: boolean } | null };
+    latest: { version: "1.1.0", date: "2026-12-02T09:00:00Z", notes: NOTES, page: "https://github.com/K-I-X/Nebula/releases/tag/v1.1.0", pre: false } as { version: string; date: string; notes: string; page: string; pre: boolean } | null };
   if (s.endsWith("uptodate")) return { ...base, phase: "none", latest: null, note: "You have the latest version, 0.3.0." };
   if (!s.includes("update")) return { ...base, phase: "none", latest: null };
   if (s.endsWith("downloading")) return { ...base, phase: "downloading", got: 4_120_000 };
@@ -55,7 +55,7 @@ mockIPC((cmd, args) => {
   if (cmd === "list_screens") return [{ n: 1, primary: true, w: 2560, h: 1440, scale: 1.5 }, { n: 2, primary: false, w: 1920, h: 1080, scale: 1 }];
   if (cmd === "screen_thumb") return `/preview-assets/${(args as { n: number }).n === 2 && !s.startsWith("start") ? "desk-pad" : "desk"}.jpg`;
   if (cmd === "get_brain") return s.startsWith("codex") ? "codex" : "claude";
-  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "2.0.0", updateAuto: true, updateBeta: false, jarvis: true };
+  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true };
   return null;
 }, { shouldMockEvents: true });
 

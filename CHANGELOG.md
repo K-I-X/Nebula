@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - Nebula
+## 1.0.0 - Nebula
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 

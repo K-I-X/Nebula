@@ -11,7 +11,7 @@ Nebula lets Claude or ChatGPT use the apps on your Windows PC for you, and with 
 
 Nebula is based on [Reach](https://github.com/carbongotfound/reach) by Carbon (MIT License). The screenshots below are from Reach and still show its name and logo.
 
-**Public beta, version 2.0.0.** It works for the tasks in [CHANGELOG.md](CHANGELOG.md), but expect rough edges. See [Known issues](#known-issues) for what hasn't been tested yet.
+**Public beta, version 1.0.0.** It works for the tasks in [CHANGELOG.md](CHANGELOG.md), but expect rough edges. See [Known issues](#known-issues) for what hasn't been tested yet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/screen-approval-dark.png">
