@@ -30,8 +30,10 @@ static BUSY: Mutex<()> = Mutex::new(());
 static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
 static SPEAKING_UNTIL: Mutex<Option<std::time::Instant>> = Mutex::new(None);
 
-/// Nebula's voice is playing (so the wake word ignores what it hears).
-pub fn speaking() -> bool { SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t > std::time::Instant::now()) }
+/// Nebula's voice is playing or just stopped: the microphone may still be hearing it.
+pub fn echo() -> bool {
+    SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t + std::time::Duration::from_millis(1500) > std::time::Instant::now())
+}
 
 /// A 16-bit PCM WAV's length from its header (Piper writes plain 44-byte headers).
 fn wav_secs(wav: &[u8]) -> f64 {

@@ -1,7 +1,8 @@
-//! Wake word: "Hey Nebula" (or "OK Nebula") starts listening, like Ctrl+Alt+Space. Windows' own
-//! offline speech recognizer (System.Speech, through PowerShell) listens for only those phrases;
-//! no audio is recorded or sent anywhere. Off by default (Settings > Jarvis), because it keeps the
-//! microphone open. Ignored while Nebula itself is speaking.
+//! Nebula's microphone, inside the app: Unmute and Windows' own offline speech recognizer
+//! (System.Speech, through PowerShell) listens; each sentence it hears becomes a command, as if
+//! typed into the Jarvis command bar ("Hey Nebula" in front is optional). Mute closes the
+//! microphone. No audio is recorded or sent anywhere. Muted by default; what it hears while Nebula
+//! itself is speaking is ignored. (The setting is still called `wake` in the config.)
 
 use reach_core::config;
 use serde_json::{json, Value};
@@ -14,7 +15,8 @@ use tauri::Emitter;
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);
 static ERROR: Mutex<String> = Mutex::new(String::new());
 
-/// An English recognizer, three phrases, and a line on stdout for each confident match.
+/// An English recognizer with free dictation plus the wake phrases; a line on stdout for each
+/// confident result: WAKE for a bare "Hey Nebula", HEARD <text> for anything else.
 const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 try {
@@ -28,11 +30,19 @@ $c.Add([string[]]@('hey nebula', 'okay nebula', 'ok nebula'))
 $gb = New-Object System.Speech.Recognition.GrammarBuilder
 $gb.Culture = $info.Culture
 $gb.Append($c)
-$r.LoadGrammar((New-Object System.Speech.Recognition.Grammar($gb)))
+$g = New-Object System.Speech.Recognition.Grammar($gb)
+$g.Name = 'wake'
+$r.LoadGrammar($g)
+$d = New-Object System.Speech.Recognition.DictationGrammar
+$d.Name = 'say'
+$r.LoadGrammar($d)
 [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
 while ($true) {
   $res = $r.Recognize([TimeSpan]::FromSeconds(30))
-  if ($res -and $res.Confidence -ge 0.7) { [Console]::Out.WriteLine('WAKE'); [Console]::Out.Flush() }
+  if (-not $res) { continue }
+  if ($res.Grammar.Name -eq 'wake') { if ($res.Confidence -ge 0.7) { [Console]::Out.WriteLine('WAKE') } }
+  elseif ($res.Confidence -ge 0.4) { [Console]::Out.WriteLine('HEARD ' + ($res.Text -replace '\s+', ' ')) }
+  [Console]::Out.Flush()
 }
 } catch { [Console]::Out.WriteLine('ERROR ' + ($_.Exception.Message -replace '\s+', ' ')); [Console]::Out.Flush(); exit 1 }
 "#;
@@ -67,7 +77,11 @@ fn spawn() -> Result<(), String> {
     std::thread::Builder::new().name("nebula-wake".into()).spawn(move || {
         for line in std::io::BufReader::new(out).lines().map_while(Result::ok) {
             match line.trim() {
-                "WAKE" if !crate::voice::speaking() => crate::jarvis_listen(),
+                _ if crate::voice::echo() => {} // Nebula hearing itself
+                "WAKE" => crate::jarvis_listen(),
+                l if l.starts_with("HEARD ") => if let Some(c) = command(&l[6..]) {
+                    if let Some(a) = crate::APP.get() { let _ = a.emit_to("main", "heard", c); }
+                },
                 "NORECOGNIZER" => set_error(crate::strings::WAKE_NO_RECOGNIZER),
                 l if l.starts_with("ERROR ") => {
                     config::log(&format!("wake: {l}"));
@@ -96,6 +110,27 @@ fn state() -> Value {
     json!({ "on": config::get().wake, "listening": CHILD.lock().unwrap().is_some(), "error": ERROR.lock().unwrap().clone() })
 }
 
+/// A heard sentence as a command: "Hey Nebula" / "Nebula" in front dropped, trailing punctuation
+/// too. Fewer than two words is noise the recognizer guessed at, except "stop".
+pub fn command(heard: &str) -> Option<String> {
+    let t = heard.trim().trim_end_matches(|c: char| c.is_ascii_punctuation());
+    let low = t.to_ascii_lowercase(); // same byte length as t, so its prefix lengths index t
+    let mut rest = t;
+    for p in ["hey nebula", "okay nebula", "ok nebula", "nebula"] {
+        if low.starts_with(p) && !low[p.len()..].starts_with(|c: char| c.is_alphanumeric()) {
+            rest = t[p.len()..].trim_start_matches(|c: char| c == ',' || c.is_whitespace());
+            break;
+        }
+    }
+    (rest.split_whitespace().count() >= 2 || rest.eq_ignore_ascii_case("stop")).then(|| rest.to_string())
+}
+
+/// Ctrl+Alt+Space: mute or unmute.
+pub fn toggle() {
+    let on = !config::get().wake;
+    if let Err(e) = set_wake(on) { set_error(&e); }
+}
+
 /// At app start: back on if it was on.
 pub fn init() { if config::get().wake { if let Err(e) = spawn() { set_error(&e); } } }
 
@@ -107,6 +142,7 @@ pub fn set_wake(on: bool) -> Result<Value, String> {
     stop();
     config::update(|c| c.wake = on);
     if on { spawn()?; } else { *ERROR.lock().unwrap() = String::new(); }
+    if let Some(a) = crate::APP.get() { let _ = a.emit("wake", state()); }
     Ok(state())
 }
 
@@ -119,5 +155,18 @@ mod tests {
         assert_eq!(super::encoded("ab"), "YQBiAA==");
         assert_eq!(super::encoded("abc"), "YQBiAGMA");
         assert_eq!(super::encoded("é\n"), "6QAKAA==");
+    }
+
+    #[test]
+    fn heard_sentences_become_commands() {
+        use super::command;
+        assert_eq!(command("Hey Nebula, open notepad."), Some("open notepad".into()));
+        assert_eq!(command("nebula what time is it?"), Some("what time is it".into()));
+        assert_eq!(command("open the downloads folder"), Some("open the downloads folder".into()));
+        assert_eq!(command("Stop"), Some("Stop".into()));
+        assert_eq!(command("the"), None);
+        assert_eq!(command("Hey Nebula"), None);
+        assert_eq!(command("nebulas are clouds of gas"), Some("nebulas are clouds of gas".into()));
+        assert_eq!(command("é ö"), Some("é ö".into()));
     }
 }

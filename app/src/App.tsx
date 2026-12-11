@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { Hand, ListPlus, LoaderCircle, Mic, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
+import { Hand, ListPlus, LoaderCircle, Mic, MicOff, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
 import { describe, empty, fmtDur, idDate, live, reduce, rich, type Brain, type Ev, type Item, type RunMeta, type Step, type View } from "./model";
 import { Composer } from "./ui/Composer";
 import { Message, StepGroup } from "./ui/Message";
@@ -27,6 +28,8 @@ const NARROW = 860; // below this (never at the window minimum) the screen goes 
 const SMALL = 1000; // below this the sidebar starts collapsed
 
 type Screen = "home" | "run" | "settings" | "jarvis";
+/** Nebula's microphone (the config calls it `wake`): on = unmuted, listening = the recognizer is running. */
+export type MicState = { on: boolean; listening: boolean; error: string };
 type Block = { k: "steps"; steps: Step[] } | Exclude<Item, { k: "step" }>;
 
 /** Consecutive steps collapse into one group between messages. */
@@ -90,8 +93,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const lastTop = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const jarvisInput = useRef<HTMLInputElement>(null);
-  const [listening, setListening] = useState(false);
-  const listenTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [mic, setMic] = useState<MicState>({ on: false, listening: false, error: "" });
+  const [full, setFull] = useState(false);
   viewId.current = view.id;
   useTitlebar();
   const update = useUpdate();
@@ -144,13 +147,19 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       if (e.type === "start" || e.type === "state" || e.type === "step") refreshRuns();
     });
     const un2 = listen("hotkey-stop", () => flash(S.banners.stoppedByHotkey));
-    const un3 = listen("jarvis-listen", () => talkRef.current());
+    const un3 = listen("jarvis-listen", () => setScreen("jarvis"));
+    invoke<MicState>("wake_state").then(setMic).catch(() => {});
+    const un7 = listen<MicState>("wake", ({ payload }) => setMic(payload));
+    const un8 = listen<string>("heard", ({ payload }) => heardRef.current(payload));
+    // the window can leave full screen without our button (Windows+Down, a display change)
+    const win = getCurrentWindow();
+    const un9 = win.onResized(() => { win.isFullscreen().then(setFull).catch(() => {}); });
     const un4 = listen<string[]>("queue", ({ payload }) => setQueue(payload));
     const un5 = listen<string>("queue-error", ({ payload }) => flash(String(payload)));
     const un6 = listen<{ name: string; task: string; at: string }[]>("routines", ({ payload }) => setRoutines(payload));
     const onResize = () => { setNarrow(window.innerWidth < NARROW); setSmall(window.innerWidth < SMALL); };
     window.addEventListener("resize", onResize);
-    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); un6.then((f) => f()); window.removeEventListener("resize", onResize); };
+    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); un6.then((f) => f()); un7.then((f) => f()); un8.then((f) => f()); un9.then((f) => f()); window.removeEventListener("resize", onResize); };
   }, []);
 
   const steps = view.items.filter((i): i is { k: "step" } & Step => i.k === "step");
@@ -196,6 +205,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); return; }
       if (e.ctrlKey && e.key === ",") { e.preventDefault(); setScreen("settings"); return; }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "j") { e.preventDefault(); setScreen("jarvis"); return; }
+      if (e.key === "F11") { e.preventDefault(); fullScreen(!full); return; }
+      if (e.key === "Escape" && full && !typing) { fullScreen(false); return; }
       if (typing || screen !== "run" || zoom) return;
       if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
       if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
@@ -204,22 +215,23 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  /** The mic button and Ctrl+Alt+Space: focus the task box (or the reply box) and start Windows voice typing. */
-  function talk() {
+  /** Mute / Unmute (the mic buttons and Ctrl+Alt+Space): unmuted, everything Nebula hears is a command. */
+  const toggleMic = () => { hush(); invoke<MicState>("set_wake", { on: !mic.on }).then(setMic).catch((e) => flash(String(e))); };
+  /** A sentence the microphone heard: "stop" stops the task, a reply goes to a waiting one, anything else is a task (or queued). */
+  async function heard(text: string) {
+    if (/^(stop|cancel|stop it|stop that)$/i.test(text.trim())) { if (live(view.state)) stop(); return; }
     hush();
-    const inJarvis = screenRef.current === "jarvis";
-    if (!inJarvis) { if (waiting && screen === "run") inputRef.current?.focus(); else newTask(); }
-    // the Jarvis screen's core shows "Listening" while Windows voice typing is up (it has no event for when it ends)
-    setListening(true);
-    clearTimeout(listenTimer.current);
-    listenTimer.current = setTimeout(() => setListening(false), 8000);
-    setTimeout(() => {
-      (inJarvis ? jarvisInput.current : inputRef.current)?.focus();
-      invoke("dictate").catch((e) => flash(S.jarvis.noMic(String(e))));
-    }, 150);
+    try {
+      if (view.state === "waiting") await invoke("send_message", { text });
+      else if ((await invoke<string>("queue_task", { text })) === "queued") flash(S.queue.added);
+    } catch (e) { flash(String(e)); }
   }
-  const talkRef = useRef(talk);
-  talkRef.current = talk;
+  const heardRef = useRef(heard);
+  heardRef.current = heard;
+  /** Full screen: the window covers the screen and the Jarvis screen hides the sidebar. */
+  function fullScreen(on: boolean) {
+    getCurrentWindow().setFullscreen(on).then(() => setFull(on)).catch((e) => flash(String(e)));
+  }
 
   async function submit() {
     const text = input.trim();
@@ -251,7 +263,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
 
   const controls = (
     <>
-      <IconButton icon={Mic} label={S.jarvis.talkTip} tip="top" size={16} onClick={talk} disabled={!ready || running} />
+      <IconButton icon={mic.on ? Mic : MicOff} label={mic.on ? S.jarvis.muteTip : S.jarvis.unmuteTip} tip="top" size={16} onClick={toggleMic} aria-pressed={mic.on} className={mic.on ? "mic-on" : ""} />
       <Menu label={S.controls.agent} value={agent} disabled={!!liveRun} title={liveRun ? S.controls.agentBusy : undefined}
         lead={brain.state === "checking" ? <LoaderCircle size={14} className="spin" aria-hidden /> : <span className={`dot ${ready ? "ok" : "bad"}`} aria-hidden />}
         items={agentItems()} onPick={(v) => pickAgent(v as Agent)} />
@@ -369,13 +381,13 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   );
 
   return (
-    <div className={`app ${sideOpen ? "" : "side-closed"}`}>
+    <div className={`app ${sideOpen ? "" : "side-closed"} ${full && screen === "jarvis" ? "full" : ""}`}>
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
         onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} />
       {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
-        : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} listening={listening} inputRef={jarvisInput} onTalk={talk} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} />
+        : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} mic={mic} full={full} inputRef={jarvisInput} onMic={toggleMic} onFull={() => fullScreen(!full)} onNav={(s) => (s === "home" ? newTask() : setScreen(s))} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} />
         : screen === "run" && view.id ? runScreen : home}
       {zoom && (
         <div className="zoom" role="dialog" aria-modal="true" aria-label={S.zoom.label} onClick={() => setZoom(null)}>

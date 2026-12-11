@@ -20,9 +20,9 @@ With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech 
 
 Off until you switch it on in Jarvis > Phone. Then Nebula listens on port 7431 on your PC's network and answers only addresses on private networks (home and office ranges). A phone gets in with the 6-digit code shown in Settings (new each time you switch it on) and then sees the open task's messages, the queue and any approval waiting. The page and its traffic are plain HTTP on your local network.
 
-## The wake word
+## The microphone
 
-Off until you switch it on. Then Windows' built-in speech recognizer (System.Speech, offline) listens to the microphone for "Hey Nebula" only. Nebula doesn't record or keep audio, and nothing is sent.
+Muted until you unmute it. Then Windows' built-in speech recognizer (System.Speech, offline) listens to the microphone and turns each sentence into text, which Nebula runs as a command (it goes to the agent like a typed task). Nebula doesn't record or keep audio, and no audio is sent anywhere. Mute closes the microphone.
 
 ## Knowledge folders
 

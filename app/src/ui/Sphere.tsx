@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 type P = [number, number, number];
 
-const COLOR: Record<string, string> = { speaking: "170,240,255", idle: "56,212,255", thinking: "120,230,255", listening: "92,242,166", asking: "255,181,71", done: "56,212,255", failed: "255,107,120" };
+const COLOR: Record<string, string> = { speaking: "190,232,255", idle: "64,170,255", thinking: "110,200,255", listening: "70,235,215", asking: "255,181,71", done: "64,170,255", failed: "255,107,120" };
 const SPEED: Record<string, number> = { speaking: 0.6, idle: 0.18, thinking: 0.9, listening: 0.45, asking: 0.25, done: 0.15, failed: 0.08 };
 
 /** n points spread evenly over a sphere (golden-angle spiral), radius 0.82..1 so it looks organic. */
@@ -139,7 +139,7 @@ export function Dust() {
       for (const s of streams) {
         s.y += s.v * dt; if (s.y - s.len > 1) { s.y = rnd(-0.6, 0); s.x = Math.random(); }
         const g = ctx.createLinearGradient(0, (s.y - s.len) * h, 0, s.y * h);
-        g.addColorStop(0, "rgba(56,212,255,0)"); g.addColorStop(1, "rgba(56,212,255,0.35)");
+        g.addColorStop(0, "rgba(64,170,255,0)"); g.addColorStop(1, "rgba(64,170,255,0.35)");
         ctx.fillStyle = g; ctx.fillRect(Math.round(s.x * w), (s.y - s.len) * h, 1, s.len * h);
       }
       raf = requestAnimationFrame(loop);

@@ -1,44 +1,82 @@
-// The Jarvis section: Nebula's voice assistant as a HUD. Left: time, system and agent readouts and the
-// voice switches. Centre: the core (its rings show what Nebula is doing), the talk button, the transcript
-// and the command bar. Right: routines, memory, knowledge and phone, then the queue.
-import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+// The Jarvis section: a full-screen holographic HUD. A strip of the month's days on top; the core in
+// the middle with diagnostic wings and the time on its outer ring; date, gauges and the conversation
+// on the left; system, modules and the queue on the right; a dock of round buttons at the bottom.
+// The whole HUD scales to fill the window (up to 5120 x 1440 and beyond); super-wide screens get
+// five columns instead of three. The microphone is Nebula's own (Mute / Unmute), not Windows'.
+import "@fontsource-variable/orbitron";
+import "@fontsource/rajdhani/500.css";
+import "@fontsource/rajdhani/600.css";
+import "@fontsource/rajdhani/700.css";
+import "./jarvis.css";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { ArrowUp, FolderPlus, LoaderCircle, Mic, Play, Square, Volume2, X } from "lucide-react";
+import { AppWindow, ArrowUp, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Settings as Gear, Square, Volume2, X } from "lucide-react";
 import { describe, live, type Brain, type Item, type Step, type View } from "../model";
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
 import { say } from "../jarvis";
 import { Dust, Sphere } from "./Sphere";
+import type { MicState } from "../App";
 import { S } from "../strings";
 
 const T = S.settings;
 const J = S.jv;
 type Routine = { name: string; task: string; at: string };
-type Wake = { on: boolean; listening: boolean; error: string };
 type Phone = { on: boolean; url?: string | null; code?: string | null };
-type Stats = { cpu: number | null; mem: { pct: number; used: number; total: number } | null };
-type Tab = "routines" | "memory" | "knowledge" | "phone";
+type Stats = { cpu: number | null; mem: { pct: number; used: number; total: number } | null; disk?: { pct: number; free: number; total: number } | null; up?: number };
+type Tab = "routines" | "memory" | "knowledge" | "phone" | "voice";
+type Fit = { z: number; layout: "wide" | "std" | "compact" };
+const HIST = 24;
+
+/** Polar helpers for the core's SVG: angles in degrees, 0 = right, 90 = down. */
+const pt = (r: number, a: number) => [r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(1)).join(",");
+const arc = (r: number, a0: number, a1: number) => `M${pt(r, a0)} A${r},${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${pt(r, a1)}`;
+const sector = (r0: number, r1: number, a0: number, a1: number) => `${arc(r1, a0, a1)} L${pt(r0, a1)} ${arc(r0, a1, a0).replace(/^M[^A]+/, "")} Z`;
+
+/** The HUD area's size → how much to scale the HUD and which layout fits. */
+export function fit(w: number, h: number): Fit {
+  const z = Math.min(2.6, Math.max(0.8, Math.min(w / 1480, h / 860)));
+  const ew = w / z;
+  return { z: Math.round(z * 100) / 100, layout: ew >= 2300 ? "wide" : ew >= 1240 ? "std" : "compact" };
+}
 
 function Panel({ n, title, children, className = "", aside }: { n: number; title: string; children: ReactNode; className?: string; aside?: ReactNode }) {
   return (
     <section className={`jv-panel ${className}`} aria-label={title} style={{ "--i": n } as CSSProperties}>
-      <header className="jv-panel-head"><span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span><h2>{title}</h2>{aside}</header>
+      <header className="jv-panel-head"><h2>{title}</h2>{aside}<span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span></header>
       {children}
     </section>
   );
 }
 
-function Meter({ label, pct, value }: { label: string; pct: number | null; value: string }) {
+/** A round gauge: a ticked ring, an arc for the value, the number in the middle. */
+function Gauge({ label, pct }: { label: string; pct: number | null }) {
+  const c = 2 * Math.PI * 40, v = Math.max(0, Math.min(100, pct ?? 0));
   return (
-    <div className="jv-meter">
-      <div className="jv-meter-row"><span>{label}</span><b>{value}</b></div>
-      <div className="jv-bar" role="meter" aria-label={label} aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${pct ?? 0}%` }} /></div>
+    <div className="jv-gauge" role="meter" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
+      <svg viewBox="-55 -55 110 110" aria-hidden>
+        <circle r="50" className="g-tick" />
+        <circle r="40" className="g-track" />
+        <circle r="40" className="g-val" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90)" />
+        <circle r="31" className="g-in" />
+      </svg>
+      <b>{pct == null ? "—" : `${pct}%`}</b>
+      <span>{label}</span>
     </div>
   );
 }
 
-/** A small live graph of the last readings (0..100). */
+/** A label, a value and a thin bar, like the readouts on a dashboard. */
+function Bar({ label, pct, value }: { label: string; pct: number | null; value: string }) {
+  return (
+    <div className="jv-meter">
+      <div className="jv-meter-row"><span>{label}</span><b>{value}</b></div>
+      <div className="jv-bar" aria-hidden><i style={{ width: `${pct ?? 0}%` }} /></div>
+    </div>
+  );
+}
+
 function Spark({ data }: { data: number[] }) {
   if (data.length < 2) return <svg className="jv-spark" aria-hidden />;
   const line = data.map((v, i) => `${(i / (data.length - 1)) * 100},${24 - (v / 100) * 22}`).join(" ");
@@ -48,42 +86,103 @@ function Spark({ data }: { data: number[] }) {
     </svg>
   );
 }
-const HIST = 40;
 
-/** The core: an arc reactor of rings (a degree scale, a turning text ring, gold arcs, a ring of
- *  coils) around the neural sphere. Speed and colour follow what Nebula is doing. */
-function Reactor({ mode }: { mode: string }) {
+/** The date: a ring of 60 second ticks (the current one lit), the month and the day in the middle. */
+function DateRing({ now }: { now: Date }) {
+  const sec = now.getSeconds(), days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const c = 2 * Math.PI * 66, part = now.getDate() / days;
   return (
-    <div className={`jv-core ${mode}`} aria-hidden>
-      <div className="jv-sweep" />
-      <svg viewBox="0 0 400 400">
-        <defs><path id="jv-ring-path" d="M200,200 m-178,0 a178,178 0 1,1 356,0 a178,178 0 1,1 -356,0" /></defs>
-        <g className="ring-text"><text><textPath href="#jv-ring-path" textLength="1110" lengthAdjust="spacing">{J.ring}</textPath></text></g>
-        <g className="ring-ticks">
-          {Array.from({ length: 72 }, (_, i) => <line key={i} x1="200" y1={i % 6 ? 36 : 28} x2="200" y2="44" className={i % 6 ? "" : "major"} transform={`rotate(${i * 5} 200 200)`} />)}
-        </g>
-        <circle className="ring arc" cx="200" cy="200" r="152" />
-        <circle className="ring gold" cx="200" cy="200" r="142" />
-        <circle className="ring dash" cx="200" cy="200" r="132" />
-        <circle className="ring coil" cx="200" cy="200" r="114" />
-        <circle className="ring coil-in" cx="200" cy="200" r="98" />
-        <circle className="ring inner" cx="200" cy="200" r="90" />
+    <div className="jv-datering" aria-hidden>
+      <svg viewBox="-90 -90 180 180">
+        {Array.from({ length: 60 }, (_, i) => <line key={i} x1="0" y1={i % 5 ? -80 : -85} x2="0" y2="-74" className={i === sec ? "on" : i < sec ? "past" : ""} transform={`rotate(${i * 6})`} />)}
+        <circle r="66" className="d-track" />
+        <circle r="66" className="d-val" strokeDasharray={`${part * c} ${c}`} transform="rotate(-90)" />
+        <circle r="58" className="d-in" />
       </svg>
-      <Sphere mode={mode} />
+      <span className="m">{now.toLocaleDateString([], { month: "long" })}</span>
+      <b>{String(now.getDate()).padStart(2, "0")}</b>
     </div>
   );
 }
 
-export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk, onStop, onAgent, onJarvis, onError }: {
-  agent: Agent; brain: Brain; view: View; queue: string[]; listening: boolean; inputRef: RefObject<HTMLInputElement | null>;
-  onTalk: () => void; onStop: () => void; onAgent: (a: Agent) => void; onJarvis: (on: boolean) => void; onError: (t: string) => void;
+/** The core: the arc reactor with the neural sphere, inside a wider frame of scales and two
+ *  diagnostic wings (CPU and memory history), with the time riding the outer ring. */
+function Hub({ mode, now, hist, stats }: { mode: string; now: Date; hist: { cpu: number[]; mem: number[] }; stats: Stats }) {
+  const wing = (data: number[], a0: number, a1: number) => data.map((v, i) => {
+    const a = a0 + ((a1 - a0) * (i + 0.5)) / HIST;
+    return <path key={i} d={`M${pt(258, a)} L${pt(264 + (v / 100) * 60, a)}`} />;
+  });
+  const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return (
+    <div className="jv-hub" aria-hidden>
+      <div className="jv-hub-in">
+        <svg className="jv-frame" viewBox="-480 -330 960 600">
+          <defs>
+            <path id="jv-time-path" d={arc(268, -160, -112)} />
+            <path id="jv-wing-l" d={arc(346, 210, 146)} />
+            <path id="jv-wing-r" d={arc(346, -32, 34)} />
+          </defs>
+          <g className="f-scale">
+            {Array.from({ length: 71 }, (_, i) => -160 + i * 2).map((a, i) => <path key={a} d={`M${pt(i % 5 ? 232 : 225, a)} L${pt(242, a)}`} className={i % 5 ? "" : "major"} />)}
+          </g>
+          <path className="f-north" d={`M${pt(248, -90)} L${pt(262, -93)} L${pt(262, -87)} Z`} />
+          <text className="f-time"><textPath href="#jv-time-path">{time}</textPath></text>
+          <path className="f-thin" d={arc(294, -100, -20)} />
+          <path className="f-thin" d={arc(302, -150, -110)} />
+          <path className="f-band" d={arc(250, 36, 144)} />
+          <path className="f-thin dashed" d={arc(276, 40, 140)} />
+          <path className="f-wing" d={sector(250, 334, 146, 210)} />
+          <g className="f-bars">{wing(hist.cpu, 148, 208)}</g>
+          <text className="f-label"><textPath href="#jv-wing-l" startOffset="50%" textAnchor="middle">{J.diagnostics}</textPath></text>
+          <path className="f-wing" d={sector(250, 334, -32, 34)} />
+          <g className="f-bars">{wing(hist.mem, -30, 32)}</g>
+          <text className="f-label"><textPath href="#jv-wing-r" startOffset="50%" textAnchor="middle">{J.memoryStatus}</textPath></text>
+          <path className="f-lead" d="M-356,150 L-300,150 L-286,132" /><path className="f-lead" d="M356,150 L300,150 L286,132" />
+          <g className="f-box" transform="translate(-470,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.cpu}</text><text x="104" y="40" className="v">{stats.cpu == null ? "—" : `${stats.cpu}%`}</text></g>
+          <g className="f-box" transform="translate(356,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.ram}</text><text x="104" y="40" className="v">{stats.mem ? `${stats.mem.pct}%` : "—"}</text></g>
+        </svg>
+        <div className={`jv-core ${mode}`}>
+          <div className="jv-sweep" />
+          <svg viewBox="0 0 400 400">
+            <defs><path id="jv-ring-path" d="M200,200 m-178,0 a178,178 0 1,1 356,0 a178,178 0 1,1 -356,0" /></defs>
+            <g className="ring-text"><text><textPath href="#jv-ring-path" textLength="1110" lengthAdjust="spacing">{J.ring}</textPath></text></g>
+            <g className="ring-ticks">
+              {Array.from({ length: 72 }, (_, i) => <line key={i} x1="200" y1={i % 6 ? 36 : 28} x2="200" y2="44" className={i % 6 ? "" : "major"} transform={`rotate(${i * 5} 200 200)`} />)}
+            </g>
+            <circle className="ring arc" cx="200" cy="200" r="152" />
+            <circle className="ring hi" cx="200" cy="200" r="142" />
+            <circle className="ring dash" cx="200" cy="200" r="132" />
+            <circle className="ring coil" cx="200" cy="200" r="114" />
+            <circle className="ring coil-in" cx="200" cy="200" r="98" />
+            <circle className="ring inner" cx="200" cy="200" r="90" />
+          </svg>
+          <Sphere mode={mode} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DockButton({ icon: Ic, label, on, onClick, disabled, kind = "" }: { icon: typeof Mic; label: string; on?: boolean; onClick: () => void; disabled?: boolean; kind?: string }) {
+  return (
+    <button type="button" className={`jv-dock-btn ${kind} ${on ? "on" : ""}`} onClick={onClick} disabled={disabled} aria-pressed={on} title={label}>
+      <span className="r" aria-hidden><Ic size={26} strokeWidth={1.6} /></span>
+      <small>{label}</small>
+    </button>
+  );
+}
+
+export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, onFull, onNav, onStop, onAgent, onJarvis, onError }: {
+  agent: Agent; brain: Brain; view: View; queue: string[]; mic: MicState; full: boolean; inputRef: RefObject<HTMLInputElement | null>;
+  onMic: () => void; onFull: () => void; onNav: (s: "home" | "settings") => void; onStop: () => void; onAgent: (a: Agent) => void; onJarvis: (on: boolean) => void; onError: (t: string) => void;
 }) {
+  const root = useRef<HTMLElement>(null);
+  const [size, setSize] = useState<Fit>({ z: 1, layout: "std" });
   const [now, setNow] = useState(new Date());
   const [stats, setStats] = useState<Stats>({ cpu: null, mem: null });
   const [speaking, setSpeaking] = useState(false);
   const [hist, setHist] = useState<{ cpu: number[]; mem: number[] }>({ cpu: [], mem: [] });
   const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
-  const [wake, setWake] = useState<Wake>({ on: false, listening: false, error: "" });
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
   const [tab, setTab] = useState<Tab>("routines");
   const [routines, setRoutines] = useState<Routine[]>([]);
@@ -95,6 +194,14 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
   const [text, setText] = useState("");
   const err = (e: unknown) => onError(String(e));
 
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setSize(fit(e.contentRect.width, e.contentRect.height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     const t = setInterval(() => setNow(new Date()), 1000);
     const poll = () => invoke<Stats>("system_stats").then((st) => {
@@ -104,7 +211,6 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
     poll();
     const p = setInterval(poll, 2000);
     invoke<{ jarvis: boolean; hud: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud })).catch(err);
-    invoke<Wake>("wake_state").then(setWake).catch(() => {});
     invoke<"ready" | "missing">("voice_state").then(setVoice).catch(() => {});
     invoke<Routine[]>("get_routines").then(setRoutines).catch(() => {});
     invoke<string[]>("get_memory").then(setMemory).catch(() => {});
@@ -117,7 +223,6 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
         setSpeaking(payload > 0);
         if (payload > 0) quiet = window.setTimeout(() => setSpeaking(false), payload + 300);
       }),
-      listen<Wake>("wake", ({ payload }) => setWake(payload)),
       listen<Routine[]>("routines", ({ payload }) => setRoutines(payload)),
       listen<string[]>("memory", ({ payload }) => setMemory(payload)),
       listen<string[]>("knowledge", ({ payload }) => setFolders(payload)),
@@ -126,9 +231,11 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
   }, []);
 
   const ask = live(view.state) ? view.items.find((a): a is Extract<Item, { k: "approval" }> => a.k === "approval" && !a.decision) : undefined;
-  const mode = ask ? "asking" : listening ? "listening" : speaking ? "speaking" : view.state === "running" ? "thinking" : view.state === "failed" ? "failed" : view.state === "waiting" || view.state === "done" ? "done" : "idle";
+  const hearing = mic.on && mic.listening;
+  const running = view.state === "running";
+  const mode = ask ? "asking" : speaking ? "speaking" : running ? "thinking" : view.state === "failed" ? "failed" : hearing ? "listening" : view.state === "waiting" || view.state === "done" ? "done" : "idle";
   const ready = brain.state === "ready";
-  const lines = view.items.slice(-10).map((it, i) => {
+  const lines = view.items.slice(-14).map((it, i) => {
     if (it.k === "step") return <p key={i} className="jv-line jv-step">{describe(it as Step, view.names)}</p>;
     if (it.k === "approval") return <p key={i} className="jv-line warn">{J.approvalLine(it.action)}</p>;
     return <p key={i} className={`jv-line ${it.role}`}><span className="who">{it.role === "user" ? J.you : it.role === "agent" ? J.nebula : ""}</span>{it.text}</p>;
@@ -152,144 +259,171 @@ export function Jarvis({ agent, brain, view, queue, listening, inputRef, onTalk,
   const hear = () => { setVoice("loading"); say(S.jarvis.sample).then(() => setVoice("ready")).catch((e) => { setVoice("ready"); err(e); }); };
   const saveRoutine = () => invoke("save_routine", { name: draft.name, task: draft.task, at: draft.at }).then(() => setDraft({ name: "", task: "", at: "" })).catch(err);
   const addFact = () => { const f = fact.trim(); if (f) invoke("add_memory", { fact: f }).then(() => setFact("")).catch(err); };
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const up = stats.up ?? 0;
+
+  // ---- the blocks; the layout at the end decides which column each goes in ----
+  const when = (
+    <Panel key="when" n={1} title={J.time} className="jv-when">
+      <div className="jv-when-in">
+        <DateRing now={now} />
+        <div>
+          <p className="jv-day">{now.toLocaleDateString([], { weekday: "long" })}</p>
+          <p className="jv-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}<sup>{String(now.getSeconds()).padStart(2, "0")}</sup></p>
+          <p className="jv-date">{now.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}</p>
+        </div>
+      </div>
+    </Panel>
+  );
+  const gauges = (
+    <Panel key="gauges" n={2} title={J.system}>
+      <div className="jv-gauges">
+        <Gauge label={J.cpu} pct={stats.cpu} />
+        <Gauge label={J.ram} pct={stats.mem?.pct ?? null} />
+        <Gauge label={J.disk} pct={stats.disk?.pct ?? null} />
+      </div>
+      <Bar label={J.memory} pct={stats.mem?.pct ?? null} value={stats.mem ? J.gb(stats.mem.used, stats.mem.total) : "—"} />
+      <Bar label={J.drive} pct={stats.disk?.pct ?? null} value={stats.disk ? J.free(stats.disk.free, stats.disk.total) : "—"} />
+      <p className="jv-uptime"><span>{J.uptime}</span><b>{J.dur(Math.floor(up / 3600), Math.floor((up % 3600) / 60))}</b></p>
+    </Panel>
+  );
+  const system = (
+    <Panel key="system" n={3} title={J.link}>
+      <div className="jv-rows">
+        <p><span>{J.status}</span><b className={ready ? "ok" : "bad"}>{ready ? J.online : J.offline}</b></p>
+        <p><span>{J.cpu} {J.load}</span><b>{stats.cpu == null ? "—" : `${stats.cpu}%`}</b></p>
+        <Spark data={hist.cpu} />
+        <p><span>{J.voice}</span><b>{J.voiceName}</b></p>
+        <p><span>{J.mic}</span><b className={hearing ? "ok" : ""}>{hearing ? J.modes.listening : J.muted}</b></p>
+      </div>
+      <Menu label={S.controls.agent} value={agent} items={agentItems()} up={false} disabled={live(view.state)} onPick={(v) => onAgent(v as Agent)} />
+      {!ready && <p className="jv-note">{brain.text}</p>}
+    </Panel>
+  );
+  const center = (
+    <div key="center" className="jv-center">
+      <h1 className="jv-word" data-text="NEBULA">NEBULA</h1>
+      <Hub mode={mode} now={now} hist={hist} stats={stats} />
+      <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
+      <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
+      {ask ? (
+        <div className="jv-ask" role="alert">
+          <p>{ask.action}</p>
+          {ask.where && <p className="jv-note">{ask.where}</p>}
+          <div className="jv-row center">
+            <button type="button" className="jv-btn primary" onClick={() => invoke("answer_approval", { id: ask.id, decision: "approve" }).catch(err)}>{S.approval.approve}</button>
+            <button type="button" className="jv-btn" onClick={() => invoke("answer_approval", { id: ask.id, decision: "deny" }).catch(err)}>{S.approval.deny}</button>
+          </div>
+        </div>
+      ) : (
+        <div className="jv-row center">
+          <button type="button" className={`jv-mic ${mic.on ? "on" : ""}`} onClick={onMic} aria-pressed={mic.on}>
+            {mic.on ? <Mic size={18} aria-hidden /> : <MicOff size={18} aria-hidden />}{mic.on ? J.mute : J.unmute}
+          </button>
+          {running && <button type="button" className="jv-btn danger" onClick={onStop}><Square size={12} fill="currentColor" aria-hidden />{S.run.stop}</button>}
+        </div>
+      )}
+      <p className={`jv-hint ${mic.error ? "warn" : ""}`}>{mic.error || (mic.on ? J.micOnHint : J.micOffHint)}</p>
+    </div>
+  );
+  const convo = (
+    <Panel key="convo" n={4} title={J.log} className="jv-convo">
+      <div className="jv-transcript" aria-live="polite">{lines.length ? lines : <p className="jv-line info">{J.empty}</p>}</div>
+      <div className="jv-command">
+        <span className="jv-prompt" aria-hidden>›</span>
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
+          placeholder={view.state === "waiting" ? J.replyPlaceholder : running ? J.nextPlaceholder : J.placeholder} aria-label={J.placeholder} disabled={!ready} />
+        <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={send}><ArrowUp size={16} aria-hidden /></button>
+      </div>
+      <p className="jv-hint">{J.keys(S.jarvis.talkKeys, S.hotkey)}</p>
+    </Panel>
+  );
+  const modules = (
+    <Panel key="modules" n={5} title={J.modules} className="jv-modules">
+      <div className="jv-tabs" role="tablist" aria-label={J.modules}>
+        {(["routines", "memory", "knowledge", "phone", "voice"] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{J.tabs[k]}</button>
+        ))}
+      </div>
+      {tab === "routines" && <div className="jv-tab" role="tabpanel">
+        <p className="jv-note">{T.routinesHint}</p>
+        <ul className="jv-list">{routines.length === 0 ? <li className="jv-note">{T.routinesEmpty}</li> : routines.map((r) => (
+          <li key={r.name}><span><b>{r.name}</b>{r.at && <em> · {r.at}</em>}<small>{r.task}</small></span>
+            <button type="button" className="jv-icon" aria-label={T.routineRun(r.name)} onClick={() => invoke("queue_task", { text: r.task }).catch(err)}><Play size={13} aria-hidden /></button>
+            <button type="button" className="jv-icon" aria-label={T.routineDelete(r.name)} onClick={() => invoke("delete_routine", { name: r.name }).catch(err)}><X size={13} aria-hidden /></button></li>
+        ))}</ul>
+        <div className="jv-form">
+          <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={T.routineName} aria-label={T.routineName} maxLength={60} />
+          <input value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} type="time" aria-label={T.routineAt} title={T.routineAt} />
+          <input className="wide" value={draft.task} onChange={(e) => setDraft({ ...draft, task: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveRoutine(); }} placeholder={T.routineTask} aria-label={T.routineTask} />
+          <button type="button" className="jv-btn" onClick={saveRoutine} disabled={!draft.name.trim() || !draft.task.trim()}>{T.routineSave}</button>
+        </div>
+      </div>}
+      {tab === "memory" && <div className="jv-tab" role="tabpanel">
+        <p className="jv-note">{T.memoryHint}</p>
+        <ul className="jv-list">{memory.length === 0 ? <li className="jv-note">{T.memoryEmpty}</li> : memory.map((f, i) => (
+          <li key={i}><span>{f}</span><button type="button" className="jv-icon" aria-label={T.memoryDelete(f)} onClick={() => invoke("delete_memory", { index: i }).catch(err)}><X size={13} aria-hidden /></button></li>
+        ))}</ul>
+        <div className="jv-form one">
+          <input value={fact} onChange={(e) => setFact(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addFact(); }} placeholder={T.memoryAdd} aria-label={T.memoryAdd} maxLength={300} />
+          <button type="button" className="jv-btn" onClick={addFact} disabled={!fact.trim()}>{T.memoryAddButton}</button>
+        </div>
+      </div>}
+      {tab === "knowledge" && <div className="jv-tab" role="tabpanel">
+        <p className="jv-note">{T.knowledgeHint}</p>
+        <ul className="jv-list">{folders.length === 0 ? <li className="jv-note">{T.knowledgeEmpty}</li> : folders.map((f) => (
+          <li key={f}><span className="mono">{f}</span><button type="button" className="jv-icon" aria-label={T.knowledgeRemove(f)} onClick={() => invoke("remove_knowledge", { folder: f }).catch(err)}><X size={13} aria-hidden /></button></li>
+        ))}</ul>
+        <button type="button" className="jv-btn" onClick={() => invoke<string | null>("pick_folder").then((f) => f && invoke("add_knowledge", { folder: f })).catch(err)}><FolderPlus size={14} aria-hidden />{T.knowledgeAdd}</button>
+      </div>}
+      {tab === "phone" && <div className="jv-tab" role="tabpanel">
+        <label className="jv-toggle"><span>{T.phone}</span><Switch label={T.phone} on={phone.on} onChange={(v) => invoke<Phone>("set_phone", { on: v }).then(setPhone).catch(err)} /></label>
+        <p className="jv-note">{T.phoneHint}</p>
+        {phone.on && <div className="jv-phone"><span>{T.phoneOpen}</span><b>{phone.url ?? "—"}</b><span>{T.phoneCode}</span><b>{phone.code}</b></div>}
+        {phone.on && <p className="jv-note">{T.phoneNote}</p>}
+      </div>}
+      {tab === "voice" && <div className="jv-tab" role="tabpanel">
+        {conf && <>
+          <label className="jv-toggle"><span>{T.jarvis}</span><Switch label={T.jarvis} on={conf.jarvis} onChange={(v) => setConfKey("jarvis", v)} /></label>
+          <p className="jv-note">{T.jarvisHint}</p>
+          <label className="jv-toggle"><span>{T.hud}</span><Switch label={T.hud} on={conf.hud} onChange={(v) => setConfKey("hud", v)} /></label>
+          <p className="jv-note">{T.hudHint}</p>
+        </>}
+        <p className="jv-note">{voice === "missing" ? T.voiceDownload : T.voiceHint}</p>
+        <p className="jv-note">{T.wakeHint}</p>
+      </div>}
+    </Panel>
+  );
+  const upNext = (
+    <Panel key="queue" n={6} title={J.queue(queue.length)} className="jv-upnext" aside={queue.length > 0 && !live(view.state) ? <button type="button" className="jv-btn sm" onClick={() => invoke("run_next").catch(err)}>{S.queue.runNext}</button> : undefined}>
+      <ol className="jv-queue">{queue.length === 0 ? <li className="jv-note">{J.queueEmpty}</li> : queue.map((t, i) => (
+        <li key={i}><span>{t}</span><button type="button" className="jv-icon" aria-label={S.queue.remove(t)} onClick={() => invoke("remove_queued", { index: i }).catch(err)}><X size={13} aria-hidden /></button></li>
+      ))}</ol>
+    </Panel>
+  );
+  const cols: ReactNode[][] = size.layout === "wide" ? [[when, gauges], [system, upNext], [center], [convo], [modules]]
+    : size.layout === "std" ? [[when, gauges, convo], [center], [system, modules, upNext]]
+    : [[center], [convo, when, gauges], [system, modules, upNext]];
 
   return (
-    <main className="jv" aria-label={J.title} onMouseMove={(e) => {
-      // the HUD leans a little toward the pointer
-      const r = e.currentTarget.getBoundingClientRect(), st = e.currentTarget.style;
-      st.setProperty("--mx", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-      st.setProperty("--my", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
-    }} onMouseLeave={(e) => { e.currentTarget.style.setProperty("--mx", "0"); e.currentTarget.style.setProperty("--my", "0"); }}>
+    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title}>
       <Dust />
       <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
-      <header className="jv-top">
-        <h1><span>NEBULA</span> <em>// {J.title}</em></h1>
-        <span className="jv-ticker" aria-hidden>{ready ? J.nominal : J.degraded} · {now.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" })} · {now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-        <span className="jv-top-state"><i className={`jv-led ${ready ? "ok" : "bad"}`} aria-hidden />{ready ? J.online : J.offline}</span>
-      </header>
-
-      <div className="jv-grid">
-        <div className="jv-col">
-          <Panel n={1} title={J.time}>
-            <p className="jv-clock">{now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</p>
-            <p className="jv-date">{now.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</p>
-          </Panel>
-          <Panel n={2} title={J.system}>
-            <Meter label={J.cpu} pct={stats.cpu} value={stats.cpu == null ? "—" : `${stats.cpu}%`} />
-            <Spark data={hist.cpu} />
-            <Meter label={J.memory} pct={stats.mem?.pct ?? null} value={stats.mem ? J.gb(stats.mem.used, stats.mem.total) : "—"} />
-            <Spark data={hist.mem} />
-          </Panel>
-          <Panel n={3} title={J.agent}>
-            <Menu label={S.controls.agent} value={agent} items={agentItems()} up={false} disabled={live(view.state)} onPick={(v) => onAgent(v as Agent)} />
-            <p className="jv-note">{brain.text}</p>
-          </Panel>
-          <Panel n={4} title={J.voice}>
-            {conf && <>
-              <label className="jv-toggle"><span>{T.jarvis}</span><Switch label={T.jarvis} on={conf.jarvis} onChange={(v) => setConfKey("jarvis", v)} /></label>
-              <label className="jv-toggle"><span>{T.wake}</span><Switch label={T.wake} on={wake.on} onChange={(v) => invoke<Wake>("set_wake", { on: v }).then(setWake).catch(err)} /></label>
-              <label className="jv-toggle"><span>{T.hud}</span><Switch label={T.hud} on={conf.hud} onChange={(v) => setConfKey("hud", v)} /></label>
-            </>}
-            {wake.error && <p className="jv-note warn">{wake.error}</p>}
-            <button type="button" className="jv-btn" disabled={voice === "loading" || !conf?.jarvis} onClick={hear}>
-              {voice === "loading" ? <LoaderCircle size={14} className="spin" aria-hidden /> : <Volume2 size={14} aria-hidden />}{T.hearIt}
-            </button>
-            {voice === "missing" && <p className="jv-note">{T.voiceDownload}</p>}
-          </Panel>
-        </div>
-
-        <div className="jv-center">
-          <div className="jv-reactor">
-          <div className="jv-reactor-wrap">
-            <Reactor mode={mode} />
-            <div className="jv-callout tl" aria-hidden><span>{J.cpu} {J.load}</span><b>{stats.cpu == null ? "—" : `${stats.cpu}%`}</b></div>
-            <div className="jv-callout tr" aria-hidden><span>{J.memory}</span><b>{stats.mem ? `${stats.mem.pct}%` : "—"}</b></div>
-            <div className="jv-callout bl" aria-hidden><span>{J.link}</span><b>{agentItems().find((a) => a.value === agent)?.label ?? agent}</b></div>
-            <div className="jv-callout br" aria-hidden><span>{J.voice}</span><b>{J.voiceName}</b></div>
-          </div>
-          <p className="jv-word" key={mode} data-text="NEBULA" aria-hidden>NEBULA</p>
-          <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
-          <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
-          {wake.on && wake.listening && mode === "idle" && <p className="jv-hint">{J.sayWake}</p>}
-          {ask ? (
-            <div className="jv-ask" role="alert">
-              <p>{ask.action}</p>
-              {ask.where && <p className="jv-note">{ask.where}</p>}
-              <div className="jv-row">
-                <button type="button" className="jv-btn primary" onClick={() => invoke("answer_approval", { id: ask.id, decision: "approve" }).catch(err)}>{S.approval.approve}</button>
-                <button type="button" className="jv-btn" onClick={() => invoke("answer_approval", { id: ask.id, decision: "deny" }).catch(err)}>{S.approval.deny}</button>
-              </div>
-            </div>
-          ) : (
-            <div className="jv-row center">
-              <button type="button" className={`jv-talk ${listening ? "on" : ""}`} onClick={onTalk} disabled={!ready} aria-label={S.jarvis.talkTip}><Mic size={22} aria-hidden /></button>
-              {view.state === "running" && <button type="button" className="jv-btn danger" onClick={onStop}><Square size={12} fill="currentColor" aria-hidden />{S.run.stop}</button>}
-            </div>
-          )}
-          </div>
-          <div className="jv-convo">
-          <div className="jv-transcript" aria-live="polite">{lines.length ? lines : <p className="jv-line info">{J.empty}</p>}</div>
-          <div className="jv-command">
-            <span className="jv-prompt" aria-hidden>›</span>
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
-              placeholder={view.state === "waiting" ? J.replyPlaceholder : view.state === "running" ? J.nextPlaceholder : J.placeholder} aria-label={J.placeholder} disabled={!ready} />
-            <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={send}><ArrowUp size={16} aria-hidden /></button>
-          </div>
-          <p className="jv-hint">{J.keys(S.jarvis.talkKeys, S.hotkey)}</p>
-          </div>
-        </div>
-
-        <div className="jv-col">
-          <Panel n={5} title={J.modules} className="jv-tabs-panel">
-            <div className="jv-tabs" role="tablist" aria-label={J.modules}>
-              {(["routines", "memory", "knowledge", "phone"] as const).map((k) => (
-                <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{J.tabs[k]}</button>
-              ))}
-            </div>
-            {tab === "routines" && <div className="jv-tab" role="tabpanel">
-              <p className="jv-note">{T.routinesHint}</p>
-              <ul className="jv-list">{routines.length === 0 ? <li className="jv-note">{T.routinesEmpty}</li> : routines.map((r) => (
-                <li key={r.name}><span><b>{r.name}</b>{r.at && <em> · {r.at}</em>}<small>{r.task}</small></span>
-                  <button type="button" className="jv-icon" aria-label={T.routineRun(r.name)} onClick={() => invoke("queue_task", { text: r.task }).catch(err)}><Play size={13} aria-hidden /></button>
-                  <button type="button" className="jv-icon" aria-label={T.routineDelete(r.name)} onClick={() => invoke("delete_routine", { name: r.name }).catch(err)}><X size={13} aria-hidden /></button></li>
-              ))}</ul>
-              <div className="jv-form">
-                <input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder={T.routineName} aria-label={T.routineName} maxLength={60} />
-                <input value={draft.at} onChange={(e) => setDraft({ ...draft, at: e.target.value })} type="time" aria-label={T.routineAt} title={T.routineAt} />
-                <input className="wide" value={draft.task} onChange={(e) => setDraft({ ...draft, task: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveRoutine(); }} placeholder={T.routineTask} aria-label={T.routineTask} />
-                <button type="button" className="jv-btn" onClick={saveRoutine} disabled={!draft.name.trim() || !draft.task.trim()}>{T.routineSave}</button>
-              </div>
-            </div>}
-            {tab === "memory" && <div className="jv-tab" role="tabpanel">
-              <p className="jv-note">{T.memoryHint}</p>
-              <ul className="jv-list">{memory.length === 0 ? <li className="jv-note">{T.memoryEmpty}</li> : memory.map((f, i) => (
-                <li key={i}><span>{f}</span><button type="button" className="jv-icon" aria-label={T.memoryDelete(f)} onClick={() => invoke("delete_memory", { index: i }).catch(err)}><X size={13} aria-hidden /></button></li>
-              ))}</ul>
-              <div className="jv-form one">
-                <input value={fact} onChange={(e) => setFact(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addFact(); }} placeholder={T.memoryAdd} aria-label={T.memoryAdd} maxLength={300} />
-                <button type="button" className="jv-btn" onClick={addFact} disabled={!fact.trim()}>{T.memoryAddButton}</button>
-              </div>
-            </div>}
-            {tab === "knowledge" && <div className="jv-tab" role="tabpanel">
-              <p className="jv-note">{T.knowledgeHint}</p>
-              <ul className="jv-list">{folders.length === 0 ? <li className="jv-note">{T.knowledgeEmpty}</li> : folders.map((f) => (
-                <li key={f}><span className="mono">{f}</span><button type="button" className="jv-icon" aria-label={T.knowledgeRemove(f)} onClick={() => invoke("remove_knowledge", { folder: f }).catch(err)}><X size={13} aria-hidden /></button></li>
-              ))}</ul>
-              <button type="button" className="jv-btn" onClick={() => invoke<string | null>("pick_folder").then((f) => f && invoke("add_knowledge", { folder: f })).catch(err)}><FolderPlus size={14} aria-hidden />{T.knowledgeAdd}</button>
-            </div>}
-            {tab === "phone" && <div className="jv-tab" role="tabpanel">
-              <label className="jv-toggle"><span>{T.phone}</span><Switch label={T.phone} on={phone.on} onChange={(v) => invoke<Phone>("set_phone", { on: v }).then(setPhone).catch(err)} /></label>
-              <p className="jv-note">{T.phoneHint}</p>
-              {phone.on && <div className="jv-phone"><span>{T.phoneOpen}</span><b>{phone.url ?? "—"}</b><span>{T.phoneCode}</span><b>{phone.code}</b></div>}
-              {phone.on && <p className="jv-note">{T.phoneNote}</p>}
-            </div>}
-          </Panel>
-          <Panel n={6} title={J.queue(queue.length)} aside={queue.length > 0 && !live(view.state) ? <button type="button" className="jv-btn sm" onClick={() => invoke("run_next").catch(err)}>{S.queue.runNext}</button> : undefined}>
-            <ol className="jv-queue">{queue.length === 0 ? <li className="jv-note">{J.queueEmpty}</li> : queue.map((t, i) => (
-              <li key={i}><span>{t}</span><button type="button" className="jv-icon" aria-label={S.queue.remove(t)} onClick={() => invoke("remove_queued", { index: i }).catch(err)}><X size={13} aria-hidden /></button></li>
-            ))}</ol>
-          </Panel>
-        </div>
+      <div className="jv-stage" style={{ zoom: size.z }}>
+        <ol className="jv-days" aria-hidden>
+          {Array.from({ length: days }, (_, i) => <li key={i} className={i + 1 === now.getDate() ? "on" : i + 1 < now.getDate() ? "past" : ""}>{String(i + 1).padStart(2, "0")}</li>)}
+        </ol>
+        <div className="jv-grid">{cols.map((c, i) => <div key={i} className="jv-col">{c}</div>)}</div>
+        <nav className="jv-dock" aria-label={J.dock}>
+          <DockButton icon={mic.on ? Mic : MicOff} label={mic.on ? J.mute : J.unmute} on={mic.on} onClick={onMic} kind="mic" />
+          <DockButton icon={Square} label={S.run.stop} onClick={onStop} disabled={!running} kind="stop" />
+          <DockButton icon={ListEnd} label={S.queue.runNext} onClick={() => invoke("run_next").catch(err)} disabled={!queue.length || live(view.state)} />
+          <DockButton icon={voice === "loading" ? LoaderCircle : Volume2} label={T.hearIt} onClick={hear} disabled={voice === "loading" || !conf?.jarvis} />
+          <DockButton icon={AppWindow} label={T.hud} on={!!conf?.hud} onClick={() => setConfKey("hud", !conf?.hud)} disabled={!conf} />
+          <DockButton icon={full ? Minimize : Maximize} label={full ? J.exitFull : J.full} on={full} onClick={onFull} />
+          <DockButton icon={House} label={J.tasks} onClick={() => onNav("home")} />
+          <DockButton icon={Gear} label={T.title} onClick={() => onNav("settings")} />
+        </nav>
       </div>
     </main>
   );

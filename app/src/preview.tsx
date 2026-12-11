@@ -2,7 +2,7 @@
 // Not part of the app build (vite builds index.html only).
 import { createRoot } from "react-dom/client";
 import { AgentCursor, type Tone } from "./ui/AgentCursor";
-import { mockIPC } from "@tauri-apps/api/mocks";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import App from "./App";
 import { Hud } from "./ui/Hud";
@@ -47,6 +47,7 @@ const upd = (() => {
   return base;
 })();
 
+mockWindows("main");
 mockIPC((cmd, args) => {
   if (cmd === "check_brain") return s === "start-loading" ? never : brain;
   if (cmd === "list_runs") return s === "start-loading" ? never : s === "start-empty" ? [] : runs;
@@ -62,8 +63,8 @@ mockIPC((cmd, args) => {
   if (cmd === "phone_state") return { on: false };
   if (cmd === "voice_state") return "ready";
   if (cmd === "get_routines") return [{ name: "Morning briefing", task: "Open Outlook and read me today's meetings", at: "07:30" }];
-  if (cmd === "wake_state") return { on: true, listening: true, error: "" };
-  if (cmd === "system_stats") return { cpu: 23, mem: { pct: 60, used: 9.6, total: 16 } };
+  if (cmd === "wake_state") return { on: s !== "jarvis-muted", listening: s !== "jarvis-muted", error: "" };
+  if (cmd === "system_stats") return { cpu: 18 + Math.round(Math.random() * 40), mem: { pct: 60, used: 9.6, total: 16 }, disk: { pct: 54, free: 209, total: 456 }, up: 16380 };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
   if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;

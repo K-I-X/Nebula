@@ -1,14 +1,15 @@
 // The HUD: a small always-on-top window (label "hud") with Nebula's status, the latest step or reply,
-// approval buttons when one is waiting, and its own task box with a mic. Ctrl+Alt+Space lands here.
+// approval buttons when one is waiting, and its own task box with a mute button.
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ArrowUp, Maximize2, Mic, X } from "lucide-react";
+import { ArrowUp, Maximize2, Mic, MicOff, X } from "lucide-react";
 import { describe, type Ev, type Step } from "../model";
 import { greeting } from "../jarvis";
 import { Mark } from "./Mark";
 import { S } from "../strings";
+import type { MicState } from "../App";
 
 const H = S.hud;
 
@@ -21,7 +22,8 @@ export function Hud() {
   const input = useRef<HTMLInputElement>(null);
   const run = useRef("");
 
-  const talk = () => { input.current?.focus(); setNote(H.listening); invoke("dictate").catch((e) => setNote(S.jarvis.noMic(String(e)))); };
+  const [mic, setMic] = useState<MicState>({ on: false, listening: false, error: "" });
+  const toggleMic = () => invoke<MicState>("set_wake", { on: !mic.on }).then(setMic).catch((e) => setNote(String(e)));
 
   useEffect(() => {
     document.documentElement.classList.add("hud-page");
@@ -34,7 +36,8 @@ export function Hud() {
       if (e.type === "approval") setAsk({ id: e.id, action: String(e.action ?? "") });
       if (e.type === "approval-answer") setAsk(null);
     });
-    const un2 = listen("hud-listen", talk);
+    invoke<MicState>("wake_state").then(setMic).catch(() => {});
+    const un2 = listen<MicState>("wake", ({ payload }) => setMic(payload));
     return () => { un1.then((f) => f()); un2.then((f) => f()); };
   }, []);
 
@@ -67,13 +70,13 @@ export function Hud() {
         </div>
       ) : (
         <div className="hud-box">
-          <button type="button" className="icon-btn" aria-label={S.jarvis.talkTip} title={S.jarvis.talkTip} onClick={talk}><Mic size={16} aria-hidden /></button>
+          <button type="button" className={`icon-btn ${mic.on ? "mic-on" : ""}`} aria-pressed={mic.on} aria-label={mic.on ? S.jarvis.muteTip : S.jarvis.unmuteTip} title={mic.on ? S.jarvis.muteTip : S.jarvis.unmuteTip} onClick={toggleMic}>{mic.on ? <Mic size={16} aria-hidden /> : <MicOff size={16} aria-hidden />}</button>
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); }}
             placeholder={state === "waiting" ? S.composer.replyPlaceholder : state === "running" ? H.next : H.placeholder} aria-label={H.placeholder} />
           <button type="button" className="icon-btn" aria-label={S.composer.send} disabled={!text.trim()} onClick={send}><ArrowUp size={16} aria-hidden /></button>
         </div>
       )}
-      {note && <p className="hud-note" role="status">{note}</p>}
+      {(note || mic.error) && <p className="hud-note" role="status">{note || mic.error}</p>}
     </div>
   );
 }

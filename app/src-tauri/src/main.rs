@@ -27,14 +27,14 @@ pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 pub static MCP: OnceLock<(u16, String)> = OnceLock::new();
 
 /// From the physical keyboard, wherever focus is: Ctrl+Alt+Esc stops the run; Ctrl+Alt+Space
-/// (Jarvis mode) brings Nebula to the front and starts voice typing into its task box.
+/// (Jarvis mode) mutes or unmutes Nebula's microphone.
 fn hotkey(vk: u32, down: bool) -> bool {
     if !down || (vk != VK_ESCAPE.0 as u32 && vk != VK_SPACE.0 as u32) { return false; }
     let held = |k: i32| unsafe { GetAsyncKeyState(k) } < 0;
     if !(held(VK_CONTROL.0 as i32) && held(VK_MENU.0 as i32)) { return false; }
     if vk == VK_SPACE.0 as u32 {
         if !config::get().jarvis { return false; }
-        std::thread::spawn(jarvis_listen);
+        std::thread::spawn(wake::toggle);
         return true;
     }
     reach_core::stop(); // instant; the rest runs off the hook thread
@@ -45,12 +45,11 @@ fn hotkey(vk: u32, down: bool) -> bool {
     true
 }
 
-/// Ctrl+Alt+Space or the wake word: start listening. The HUD, when it's open, is where Jarvis
-/// listens; otherwise the main window's task box.
+/// "Hey Nebula": bring Nebula forward (the HUD when it's open, otherwise the main window's Jarvis screen).
 pub fn jarvis_listen() {
     use tauri::Manager;
     let Some(a) = APP.get() else { return };
-    if let Some(h) = a.get_webview_window("hud") { let _ = h.show(); let _ = h.set_focus(); let _ = a.emit_to("hud", "hud-listen", ()); return; }
+    if let Some(h) = a.get_webview_window("hud") { let _ = h.show(); let _ = h.set_focus(); return; }
     if let Some(w) = a.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
     let _ = a.emit("jarvis-listen", ());
 }
@@ -138,7 +137,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             brain::check_brain, brain::start_task, brain::send_message, brain::stop_task, brain::take_over, brain::resume, brain::get_speed, brain::set_speed, brain::list_runs, brain::load_run, brain::rename_run, brain::delete_run, brain::open_run_folder, brain::answer_approval, brain::get_brain, brain::set_brain,
             desk::app_icon, desk::list_screens, desk::screen_thumb,
-            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::dictate, settings::system_stats, voice::speak, voice::hush, voice::voice_state,
+            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::system_stats, voice::speak, voice::hush, voice::voice_state,
             memory::get_memory, memory::add_memory, memory::delete_memory,
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,

@@ -1,0 +1,284 @@
+/* The Jarvis section: a blue holographic HUD, dark in either theme. Everything inside .jv-stage is
+   laid out for about 1480 x 860 and scaled (CSS zoom, set by Jarvis.tsx) to fill the window. */
+
+.app > .jv {
+  --jc: #3fa9ff; --jc2: #a6dcff; --jc-dim: #1b5f9c; --jglow: rgba(63, 169, 255, 0.45); --jline: rgba(63, 169, 255, 0.22); --jline-hi: rgba(63, 169, 255, 0.55);
+  --jtext: #d6edff; --jtext2: #86b6de; --jmuted: #4f7ea8; --jpanel: rgba(3, 14, 32, 0.66);
+  --jamber: #ffb547; --jred: #ff6b78; --jteal: #46ebd7;
+  --mc: var(--jc); /* the mode's colour: core, status pill, equaliser */
+  --jdisp: "Orbitron Variable", var(--display); --jfont: "Rajdhani", var(--font);
+  position: relative; min-width: 0; overflow: hidden; color: var(--jtext); font-family: var(--jfont); font-size: 15px;
+  background:
+    radial-gradient(55% 60% at 50% 46%, rgba(18, 92, 170, 0.34) 0%, transparent 72%),
+    radial-gradient(120% 95% at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.75) 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 0L56 16v32L28 64 0 48V16zM28 64v33' fill='none' stroke='%233fa9ff' stroke-opacity='0.06'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(0deg, rgba(120, 200, 255, 0.02) 0 1px, transparent 1px 3px),
+    #010613;
+}
+.jv[data-mode="listening"] { --mc: var(--jteal); }
+.jv[data-mode="speaking"] { --mc: #bfe6ff; }
+.jv[data-mode="asking"] { --mc: var(--jamber); }
+.jv[data-mode="failed"] { --mc: var(--jred); }
+.jv ::selection { background: rgba(63, 169, 255, 0.3); }
+.jv :focus-visible { outline-color: var(--jc); }
+.jv.compact { overflow-y: auto; }
+
+/* full screen: no sidebar, no frame */
+.app.full { grid-template-columns: minmax(0, 1fr); padding: 0; gap: 0; }
+.app.full > .side { display: none; }
+.app.full > main.jv { border: 0; border-radius: 0; }
+
+.jv-stage { position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 8px 18px 10px; }
+.jv.compact .jv-stage { height: auto; min-height: 100%; }
+
+/* the month's days along the top, today lit */
+.jv-days { display: flex; margin: 0; padding: 0 8px 6px; list-style: none; border-bottom: 1px solid var(--jline); }
+.jv-days li { flex: 1; text-align: center; font: 600 13px/1.6 var(--jdisp); color: var(--jmuted); letter-spacing: 0.04em; }
+.jv-days li.past { color: var(--jc-dim); }
+.jv-days li.on { color: #fff; background: rgba(63, 169, 255, 0.22); box-shadow: inset 0 0 0 1px var(--jc), 0 0 14px var(--jglow); text-shadow: 0 0 8px var(--jc); }
+
+/* columns */
+.jv-grid { display: grid; gap: 16px; min-height: 0; }
+.jv.std .jv-grid { grid-template-columns: 310px minmax(0, 1fr) 330px; }
+.jv.wide .jv-grid { grid-template-columns: 320px 330px minmax(0, 1.45fr) minmax(0, 1fr) 360px; }
+.jv.compact .jv-grid { grid-template-columns: 1fr 1fr; }
+.jv.compact .jv-col:first-child { grid-column: 1 / -1; }
+.jv-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.jv:not(.compact) .jv-col > .jv-convo, .jv:not(.compact) .jv-col > .jv-modules { flex: 1 1 0; min-height: 160px; }
+.jv:not(.compact) .jv-col > .jv-upnext { flex: 0 1 auto; min-height: 110px; max-height: 32%; }
+.jv.wide .jv-col > .jv-upnext { flex: 1 1 0; max-height: none; }
+
+/* panels: a thin frame, cut corners, a lit tab for the title */
+.jv-panel { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 10px 14px 12px; background: linear-gradient(180deg, rgba(10, 40, 80, 0.35), var(--jpanel) 40%);
+  border: 1px solid var(--jline); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+  box-shadow: inset 0 0 30px rgba(63, 169, 255, 0.06); }
+.jv-panel::before, .jv-panel::after { content: ""; position: absolute; width: 18px; height: 18px; border: 0 solid var(--jc); pointer-events: none; filter: drop-shadow(0 0 4px var(--jc)); }
+.jv-panel::before { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.jv-panel::after { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+.jv-panel-head { position: relative; display: flex; align-items: center; gap: 8px; margin: -10px -14px 10px; padding: 6px 14px; border-bottom: 1px solid var(--jline);
+  background: linear-gradient(90deg, rgba(63, 169, 255, 0.2), transparent 75%); }
+.jv-panel-head h2 { flex: 1; margin: 0; font: 600 12px/1 var(--jdisp); letter-spacing: 0.22em; text-transform: uppercase; color: var(--jc2); text-shadow: 0 0 8px var(--jglow); }
+.jv-idx { font: 600 10px/1 var(--jdisp); color: var(--jc); opacity: 0.7; }
+.jv-panel-head::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--jc2), transparent) no-repeat; background-size: 30% 100%;
+  animation: jv-scan 5s linear infinite; animation-delay: calc(var(--i, 0) * -0.8s); }
+@keyframes jv-scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+/* text */
+.jv-note { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--jtext2); }
+.jv-note.warn, .jv-hint.warn { color: var(--jamber); }
+.jv-hint { margin: 0; font: 500 13px/1.35 var(--jfont); letter-spacing: 0.04em; color: var(--jmuted); text-align: center; }
+
+/* date and time */
+.jv-when-in { display: flex; align-items: center; gap: 12px; }
+.jv-datering { position: relative; width: 128px; flex: none; aspect-ratio: 1; display: grid; place-content: center; text-align: center; }
+.jv-datering svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jv-datering line { stroke: var(--jc-dim); stroke-width: 2; }
+.jv-datering line.past { stroke: var(--jc); opacity: 0.55; }
+.jv-datering line.on { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 4px var(--jc)); }
+.jv-datering .d-track { fill: none; stroke: rgba(63, 169, 255, 0.15); stroke-width: 5; }
+.jv-datering .d-val { fill: none; stroke: var(--jc); stroke-width: 5; filter: drop-shadow(0 0 5px var(--jc)); }
+.jv-datering .d-in { fill: rgba(2, 12, 28, 0.8); stroke: var(--jline-hi); stroke-width: 1; }
+.jv-datering .m { position: relative; font: 600 13px/1 var(--jfont); letter-spacing: 0.12em; text-transform: uppercase; color: var(--jtext2); }
+.jv-datering b { position: relative; font: 700 40px/1.05 var(--jdisp); color: #fff; text-shadow: 0 0 14px var(--jc); }
+.jv-day { margin: 0; font: 600 15px/1 var(--jfont); letter-spacing: 0.16em; text-transform: uppercase; color: var(--jc2); }
+.jv-clock { margin: 6px 0 4px; font: 600 36px/1 var(--jdisp); color: #fff; white-space: nowrap; text-shadow: 0 0 16px var(--jglow); font-variant-numeric: tabular-nums; }
+.jv-clock sup { font-size: 14px; margin-left: 4px; color: var(--jc); vertical-align: top; }
+.jv-date { margin: 0; font-size: 14px; color: var(--jtext2); }
+
+/* gauges and readouts */
+.jv-gauges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.jv-gauge { position: relative; aspect-ratio: 1; display: grid; place-content: center; text-align: center; }
+.jv-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jv-gauge .g-tick { fill: none; stroke: var(--jc-dim); stroke-width: 4; stroke-dasharray: 1.2 4; }
+.jv-gauge .g-track { fill: none; stroke: rgba(63, 169, 255, 0.14); stroke-width: 8; }
+.jv-gauge .g-val { fill: none; stroke: var(--jc); stroke-width: 8; filter: drop-shadow(0 0 5px var(--jc)); transition: stroke-dasharray 0.8s var(--ease); }
+.jv-gauge .g-in { fill: rgba(2, 12, 28, 0.85); stroke: var(--jline); }
+.jv-gauge b { position: relative; font: 700 17px/1 var(--jdisp); color: #fff; text-shadow: 0 0 8px var(--jc); }
+.jv-gauge span { position: relative; margin-top: 3px; font: 600 11px/1 var(--jfont); letter-spacing: 0.16em; color: var(--jtext2); }
+.jv-meter { margin-top: 8px; }
+.jv-meter-row, .jv-uptime, .jv-rows p { display: flex; justify-content: space-between; gap: 8px; margin: 0; font: 600 13px/1.5 var(--jfont); letter-spacing: 0.08em; text-transform: uppercase; color: var(--jtext2); }
+.jv-meter-row b, .jv-uptime b, .jv-rows b { color: var(--jtext); font-weight: 600; letter-spacing: 0.02em; text-transform: none; font-variant-numeric: tabular-nums; }
+.jv-rows b.ok { color: var(--jteal); } .jv-rows b.bad { color: var(--jred); }
+.jv-bar { height: 6px; margin-top: 3px; background: repeating-linear-gradient(90deg, rgba(63, 169, 255, 0.14) 0 6px, transparent 6px 8px); }
+.jv-bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--jc) 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 4px var(--jc)); transition: width 0.6s var(--ease); }
+.jv-uptime { margin-top: 8px; }
+.jv-rows { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.jv-rows p { padding: 3px 8px; background: rgba(63, 169, 255, 0.06); border-left: 2px solid var(--jc); }
+.jv-spark { display: block; width: 100%; height: 30px; }
+.jv-spark polyline { fill: none; stroke: var(--jc); stroke-width: 1.4; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px var(--jc)); }
+.jv-spark polygon { fill: rgba(63, 169, 255, 0.14); }
+
+/* controls inside the HUD */
+.jv-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 0; font-size: 15px; font-weight: 600; color: var(--jtext); cursor: pointer; }
+.jv .switch { background: rgba(63, 169, 255, 0.16); }
+.jv .switch.on { background: var(--jc); }
+.jv .switch .knob, .jv .switch.on .knob { background: #010613; }
+.jv .pill { width: 100%; justify-content: space-between; color: var(--jtext); border-color: var(--jline-hi); border-radius: 0; background: rgba(3, 18, 40, 0.8); font-family: var(--jfont); font-weight: 600; font-size: 14px; }
+.jv .pill:hover:not(:disabled), .jv .pill.on { background: rgba(63, 169, 255, 0.12); color: var(--jtext); }
+.jv .pill .chev { color: var(--jc); }
+.jv .menu { background: #04142b; border: 1px solid var(--jline-hi); color: var(--jtext); }
+.jv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px; margin-top: 8px;
+  font: 600 11px/1 var(--jdisp); letter-spacing: 0.14em; text-transform: uppercase; color: var(--jtext); background: rgba(63, 169, 255, 0.06); border: 1px solid var(--jline-hi);
+  transition: background var(--fast) var(--ease), border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.jv-btn:hover:not(:disabled) { background: rgba(63, 169, 255, 0.16); border-color: var(--jc); box-shadow: 0 0 12px var(--jglow); }
+.jv-btn.primary { background: var(--jc); color: #01101f; border-color: var(--jc); }
+.jv-btn.primary:hover:not(:disabled) { background: #8fd0ff; }
+.jv-btn.danger { color: var(--jred); border-color: rgba(255, 107, 120, 0.55); margin-top: 0; }
+.jv-btn.sm { height: 24px; margin: 0; padding: 0 8px; font-size: 9px; }
+.jv-btn:disabled { opacity: 0.4; }
+.jv-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; color: var(--jtext2); flex: none; }
+.jv-icon:hover:not(:disabled) { color: var(--jc2); background: rgba(63, 169, 255, 0.12); }
+.jv-icon:disabled { opacity: 0.35; }
+.jv-row { display: flex; gap: 10px; align-items: center; }
+.jv-row.center { justify-content: center; }
+
+/* the centre */
+.jv-center { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+.jv-word { position: relative; margin: 2px 0 0; padding-left: 0.42em; font: 900 46px/1 var(--jdisp); letter-spacing: 0.42em; color: #e9f6ff;
+  background: linear-gradient(180deg, #ffffff 0%, #9fd6ff 55%, #3f8fe0 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 14px rgba(63, 169, 255, 0.65)); animation: jv-flicker 8s linear infinite; }
+@keyframes jv-flicker { 0%, 93%, 100% { opacity: 1; } 94% { opacity: 0.6; } 95% { opacity: 1; } 97% { opacity: 0.75; } 98% { opacity: 1; } }
+.jv-hub { flex: 1 1 0; min-height: 200px; width: 100%; display: grid; place-items: center; container-type: size; }
+.jv-hub-in { position: relative; width: min(100cqw, 160cqh); aspect-ratio: 960 / 600; }
+.jv-frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jv-frame path, .jv-frame rect { fill: none; stroke: var(--jc); }
+.jv-frame .f-scale path { stroke: var(--jc-dim); stroke-width: 2; }
+.jv-frame .f-scale path.major { stroke: var(--jc); stroke-width: 3; }
+.jv-frame .f-north { fill: var(--jc2); stroke: none; filter: drop-shadow(0 0 4px var(--jc)); }
+.jv-frame .f-time { font: 700 34px/1 var(--jdisp); fill: #fff; letter-spacing: 0.06em; filter: drop-shadow(0 0 8px var(--jc)); }
+.jv-frame .f-thin { stroke-width: 1.5; opacity: 0.7; }
+.jv-frame .f-thin.dashed { stroke-dasharray: 3 7; }
+.jv-frame .f-band { stroke-width: 12; stroke-dasharray: 30 6; opacity: 0.55; filter: drop-shadow(0 0 6px var(--jc)); }
+.jv-frame .f-wing { fill: rgba(30, 110, 200, 0.14); stroke: var(--jline-hi); stroke-width: 1.5; }
+.jv-frame .f-bars path { stroke: var(--jc); stroke-width: 7; filter: drop-shadow(0 0 3px var(--jc)); }
+.jv-frame .f-label { font: 600 13px/1 var(--jdisp); fill: var(--jc2); letter-spacing: 0.2em; }
+.jv-frame .f-lead { stroke-width: 1.5; opacity: 0.8; }
+.jv-frame .f-box rect { fill: rgba(3, 18, 40, 0.85); stroke: var(--jline-hi); stroke-width: 1.5; }
+.jv-frame .f-box .k { font: 600 13px/1 var(--jfont); fill: var(--jtext2); letter-spacing: 0.16em; }
+.jv-frame .f-box .v { font: 700 24px/1 var(--jdisp); fill: #fff; text-anchor: end; filter: drop-shadow(0 0 6px var(--jc)); }
+
+/* the reactor in the middle of the frame (its 400-unit box sits at the frame's centre) */
+.jv-core { position: absolute; left: calc(280 / 960 * 100%); top: calc(130 / 600 * 100%); width: calc(400 / 960 * 100%); aspect-ratio: 1; }
+.jv-core svg { position: relative; z-index: 1; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 6px var(--mc)); }
+.jv-core .ring { fill: none; stroke: var(--mc); transform-box: view-box; transform-origin: 200px 200px; transition: stroke 0.4s; }
+.jv-core .ring-text, .jv-core .ring-ticks { transform-box: view-box; transform-origin: 200px 200px; }
+.jv-core .ring-text { animation: jv-spin 90s linear infinite; }
+.jv-core .ring-text text { font: 600 10px/1 var(--jdisp); fill: var(--mc); opacity: 0.75; letter-spacing: 0.2em; }
+.jv-core .ring-ticks { animation: jv-spin 120s linear infinite reverse; }
+.jv-core .ring-ticks line { stroke: var(--mc); stroke-width: 1.5; opacity: 0.55; }
+.jv-core .ring-ticks line.major { stroke-width: 2.5; opacity: 1; }
+.jv-core .arc { stroke-width: 3; stroke-dasharray: 200 40 90 60 300 265; animation: jv-spin 20s linear infinite reverse; }
+.jv-core .hi { stroke: #d8efff; stroke-width: 4; stroke-dasharray: 60 160 30 196 80 366; filter: drop-shadow(0 0 6px var(--mc)); animation: jv-spin 14s linear infinite; }
+.jv-core .dash { stroke-width: 2; stroke-dasharray: 2 8; opacity: 0.7; animation: jv-spin 40s linear infinite; }
+.jv-core .coil { stroke-width: 22; stroke-dasharray: 55.6 16; opacity: 0.9; filter: drop-shadow(0 0 8px var(--mc)); animation: jv-spin 30s linear infinite reverse; }
+.jv-core .coil-in { stroke-width: 2; stroke-dasharray: 1 5.15; opacity: 0.9; }
+.jv-core .inner { fill: rgba(1, 8, 20, 0.85); stroke-width: 1.5; opacity: 0.8; }
+.jv-sphere { position: absolute; z-index: 2; inset: 24%; width: 52%; height: 52%; }
+.jv-sweep { position: absolute; z-index: 0; inset: 22%; border-radius: 50%; animation: jv-spin 4s linear infinite;
+  background: conic-gradient(from 0deg, transparent 0 300deg, color-mix(in srgb, var(--mc) 8%, transparent) 320deg, color-mix(in srgb, var(--mc) 45%, transparent) 359deg, transparent 360deg); }
+.jv-core.thinking .coil { animation-duration: 4s; } .jv-core.thinking .arc { animation-duration: 3s; } .jv-core.thinking .hi { animation-duration: 2.5s; } .jv-core.thinking .jv-sweep { animation-duration: 1.4s; }
+.jv-core.listening .coil { animation: jv-spin 10s linear infinite reverse, jv-pulse 1.1s ease-in-out infinite; }
+.jv-core.speaking .coil { animation: jv-spin 12s linear infinite reverse, jv-talk 0.32s ease-in-out infinite alternate; }
+.jv-core.failed .jv-sweep { display: none; }
+@keyframes jv-spin { to { transform: rotate(360deg); } }
+@keyframes jv-pulse { 50% { opacity: 0.4; } }
+@keyframes jv-talk { from { opacity: 0.6; stroke-width: 18; } to { opacity: 1; stroke-width: 24; } }
+
+/* status pill, equaliser, the mic */
+.jv-mode { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 16px; border: 1px solid color-mix(in srgb, var(--mc) 60%, transparent);
+  background: rgba(2, 12, 28, 0.85); font: 600 12px/1 var(--jdisp); letter-spacing: 0.24em; text-transform: uppercase; color: var(--mc); text-shadow: 0 0 10px var(--mc);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+.jv-mode i { width: 7px; height: 7px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 8px var(--mc); }
+.jv-mode.listening i, .jv-mode.thinking i, .jv-mode.speaking i { animation: jv-pulse 0.9s ease-in-out infinite; }
+.jv-eq { display: flex; align-items: center; gap: 3px; height: 24px; }
+.jv-eq i { width: 3px; height: 4px; background: var(--mc); box-shadow: 0 0 6px var(--mc); opacity: 0.5; border-radius: 1px; }
+.jv-eq.listening i, .jv-eq.thinking i, .jv-eq.speaking i { animation: jv-eq 0.9s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -73ms); opacity: 0.95; }
+.jv-eq.thinking i { animation-duration: 1.6s; }
+.jv-eq.speaking i { animation-duration: 0.42s; animation-delay: calc(var(--i) * -41ms); }
+@keyframes jv-eq { 0% { height: 3px; } 40% { height: 18px; } 70% { height: 8px; } 100% { height: 22px; } }
+.jv-mic { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 26px; font: 700 13px/1 var(--jdisp); letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--jtext2); background: rgba(2, 12, 28, 0.9); border: 1px solid var(--jline-hi); border-radius: 999px; transition: all var(--fast) var(--ease); }
+.jv-mic:hover { color: #fff; border-color: var(--jc); box-shadow: 0 0 16px var(--jglow); }
+.jv-mic.on { color: var(--jteal); border-color: var(--jteal); box-shadow: 0 0 18px rgba(70, 235, 215, 0.4), inset 0 0 14px rgba(70, 235, 215, 0.15); }
+.jv-ask { width: min(520px, 100%); border: 1px solid var(--jamber); background: rgba(40, 26, 6, 0.6); padding: 10px 16px; text-align: center; font-size: 16px; }
+.jv-ask p { margin: 0; }
+
+/* conversation */
+.jv-transcript { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 4px; font-size: 15px; line-height: 1.4; }
+.jv-line { margin: 0; overflow-wrap: anywhere; color: var(--jtext); }
+.jv-line .who { font: 600 10px/1 var(--jdisp); letter-spacing: 0.14em; text-transform: uppercase; margin-right: 8px; color: var(--jc); }
+.jv-line.user .who { color: var(--jtext2); }
+.jv-line.jv-step { color: var(--jmuted); font-size: 14px; }
+.jv-line.jv-step::before { content: "› "; color: var(--jc-dim); }
+.jv-line.info { color: var(--jtext2); } .jv-line.warn { color: var(--jamber); } .jv-line.error { color: var(--jred); }
+.jv-command { display: flex; align-items: center; gap: 8px; margin: 10px 0 6px; padding: 2px 6px 2px 12px; border: 1px solid var(--jline-hi); background: rgba(2, 14, 32, 0.9); }
+.jv-command:focus-within { border-color: var(--jc); box-shadow: 0 0 14px var(--jglow); }
+.jv-prompt { font: 700 16px/1 var(--jdisp); color: var(--jc); }
+.jv-command input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--jtext); font: 600 16px/1.4 var(--jfont); padding: 9px 0; }
+.jv-command input::placeholder { color: var(--jmuted); }
+
+/* modules and the queue */
+.jv-modules .jv-tab, .jv-upnext .jv-queue { overflow-y: auto; min-height: 0; flex: 1; }
+.jv-tabs { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--jline); }
+.jv-tabs button { flex: 1 1 auto; padding: 7px 2px; font: 700 13px/1 var(--jfont); letter-spacing: 0.06em; text-transform: uppercase; color: var(--jmuted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.jv-tabs button:hover { color: var(--jtext2); }
+.jv-tabs button.on { color: var(--jc2); border-bottom-color: var(--jc); text-shadow: 0 0 8px var(--jglow); }
+.jv-tab .jv-note:first-child { margin-top: 0; }
+.jv-list, .jv-queue { list-style: none; margin: 10px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.jv-list li, .jv-queue li { display: flex; align-items: center; gap: 4px; padding: 5px 4px 5px 10px; background: rgba(63, 169, 255, 0.06); border-left: 2px solid var(--jc); font-size: 15px; }
+.jv-list li.jv-note, .jv-queue li.jv-note { background: none; border: 0; padding: 0; }
+.jv-list li > span, .jv-queue li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.jv-list small { display: block; color: var(--jtext2); font-size: 13px; }
+.jv-list em { font-style: normal; color: var(--jc); }
+.jv-list .mono { font-family: var(--mono); font-size: 12px; }
+.jv-queue { counter-reset: q; margin: 0; }
+.jv-queue li { counter-increment: q; }
+.jv-queue li > span::before { content: counter(q, decimal-leading-zero) "  "; font-family: var(--jdisp); font-size: 11px; color: var(--jc); }
+.jv-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.jv-form .wide { grid-column: 1 / -1; }
+.jv-form .jv-btn { margin-top: 0; justify-self: start; }
+.jv-form input { min-width: 0; height: 32px; padding: 0 10px; background: rgba(2, 14, 32, 0.9); border: 1px solid var(--jline-hi); color: var(--jtext); font: 600 14px/1 var(--jfont); color-scheme: dark; }
+.jv-form input:focus { outline: none; border-color: var(--jc); }
+.jv-form input::placeholder { color: var(--jmuted); }
+.jv-phone { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin-top: 10px; font-size: 14px; }
+.jv-phone b { font-family: var(--mono); font-weight: 500; color: var(--jc2); user-select: all; }
+
+/* the dock: big round buttons along the bottom */
+.jv-dock { display: flex; justify-content: center; gap: clamp(10px, 2.2%, 46px); padding-top: 8px; border-top: 1px solid var(--jline); }
+.jv-dock-btn { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--jc); background: none; }
+.jv-dock-btn .r { position: relative; display: grid; place-items: center; width: 66px; height: 66px; border-radius: 50%;
+  border: 3px solid var(--jc); background: radial-gradient(circle, rgba(63, 169, 255, 0.2), rgba(2, 10, 24, 0.9) 68%);
+  box-shadow: 0 0 14px var(--jglow), inset 0 0 14px rgba(63, 169, 255, 0.3); transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease), color var(--fast); }
+.jv-dock-btn .r::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 2px dashed rgba(63, 169, 255, 0.55); }
+.jv-dock-btn .r::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1px solid transparent; border-top-color: var(--jc); border-bottom-color: var(--jc); opacity: 0; transition: opacity var(--fast); }
+.jv-dock-btn small { font: 700 11px/1 var(--jfont); letter-spacing: 0.14em; text-transform: uppercase; color: var(--jtext2); }
+.jv-dock-btn:hover:not(:disabled) .r { transform: translateY(-2px) scale(1.06); box-shadow: 0 0 24px var(--jc), inset 0 0 18px rgba(63, 169, 255, 0.45); color: #fff; }
+.jv-dock-btn:hover:not(:disabled) .r::before { animation: jv-spin 4s linear infinite; }
+.jv-dock-btn:hover:not(:disabled) .r::after, .jv-dock-btn.on .r::after { opacity: 1; animation: jv-spin 3s linear infinite; }
+.jv-dock-btn.on .r { color: #fff; background: radial-gradient(circle, rgba(63, 169, 255, 0.45), rgba(2, 10, 24, 0.9) 72%); }
+.jv-dock-btn.mic.on { color: var(--jteal); }
+.jv-dock-btn.mic.on .r { border-color: var(--jteal); color: var(--jteal); box-shadow: 0 0 20px rgba(70, 235, 215, 0.55), inset 0 0 16px rgba(70, 235, 215, 0.3); }
+.jv-dock-btn.mic.on .r::before { border-color: rgba(70, 235, 215, 0.6); animation: jv-spin 6s linear infinite; }
+.jv-dock-btn.mic.on .r::after { border-top-color: var(--jteal); border-bottom-color: var(--jteal); }
+.jv-dock-btn.stop:not(:disabled) .r { border-color: var(--jred); color: var(--jred); box-shadow: 0 0 16px rgba(255, 107, 120, 0.5); }
+.jv-dock-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* boot sequence: the lines type out, then the HUD powers up */
+.jv-dust { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.jv-boot { position: absolute; z-index: 20; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; pointer-events: none;
+  background: #010613; font: 600 14px/1.4 var(--jdisp); letter-spacing: 0.16em; text-transform: uppercase; color: var(--jc);
+  animation: jv-boot-out 0.45s ease-in 1.25s forwards; }
+.jv-boot p { width: min(420px, 90%); margin: 0; opacity: 0; animation: jv-type 0.18s steps(1) forwards; animation-delay: calc(var(--i) * 0.2s); }
+.jv-boot p:last-child { color: #fff; text-shadow: 0 0 10px var(--jc); }
+@keyframes jv-type { to { opacity: 1; } }
+@keyframes jv-boot-out { to { opacity: 0; visibility: hidden; } }
+.jv-grid > .jv-col { animation: jv-in 0.7s var(--ease-out) both; animation-delay: calc(1.25s + var(--n, 0) * 0.08s); }
+.jv-center { animation: jv-power 0.9s var(--ease-out) 1.2s both; }
+.jv-days, .jv-dock { animation: jv-in 0.6s var(--ease-out) 1.3s both; }
+@keyframes jv-in { from { opacity: 0; transform: translateY(14px); } }
+@keyframes jv-power { 0% { opacity: 0; transform: scale(0.88); filter: brightness(3) blur(4px); } 60% { opacity: 1; filter: brightness(1.5); } 100% { transform: none; filter: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .jv-boot { display: none; }
+  .jv *, .jv *::before, .jv *::after { animation: none !important; }
+}

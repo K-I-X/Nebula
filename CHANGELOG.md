@@ -5,19 +5,20 @@
 - Fix: the Jarvis voice was silent on PCs without Microsoft's Visual C++ runtime, or with an unusual character in the Windows user name. Nebula now carries the runtime for the voice engine, and if the voice still fails it says why.
 - Fix: the voice engine never unpacked ("Expand-Archive: Cannot validate argument on parameter 'LiteralPath'"); Nebula now unzips it itself.
 - Fix: the wake word listener could stop straight away; its script is now passed to PowerShell encoded, and if it stops it says why (for example, no microphone access).
+- The microphone is now Nebula's own: **Unmute** and just talk, and each sentence becomes a command (Windows' offline recognizer, nothing recorded). **Mute** closes it. This replaces Windows voice typing (Win+H) and the separate wake word switch; Ctrl+Alt+Space now mutes and unmutes.
+- The Jarvis screen is a blue holographic HUD: a strip of the month's days, a date ring, round CPU/RAM/disk gauges, drive and uptime readouts, the core framed by a degree scale, the time on its outer ring and two diagnostic wings with live CPU and memory history, and a dock of round buttons. It scales to fill the window (five columns on super-wide screens), and **Full screen** (F11) covers the monitor without the sidebar.
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 
 - **Jarvis screen** (sidebar or Ctrl+J): a dark HUD of its own with a clock, CPU and memory meters, an arc reactor (a ring of coils, a degree scale, a turning text ring, gold arcs and a radar sweep) around a turning neural sphere (its colour follows what Nebula is doing), a boot sequence, live CPU and memory graphs, callouts on wide screens, a voice equaliser and scanlines, a drifting particle field and hex grid, side columns angled like a wraparound display that lean toward the pointer, a Speaking mode while the voice plays, and a glitch on the wordmark when the mode changes, a wide-monitor layout with the conversation beside the core, transcript, command line, and the voice, routines, memory, knowledge and phone controls. The rest of Nebula has its own space look: dark by default, a nebula glow behind every screen, a starfield and glowing core on the home screen, glass task box and violet-to-indigo controls (light theme in Settings > Theme). The sidebar and content float as glass panels over the space backdrop, with Space Grotesk headings and Manrope text, a gradient New task button, card-style Settings groups, an inset screen panel and glowing step markers.
-- **Jarvis mode** (on by default, Jarvis > Voice): Ctrl+Alt+Space or the mic button starts Windows voice typing in the task box; replies and approval requests are read aloud in Nebula's own British voice (Piper "Alan", medium quality, open source, downloaded once and checked, then offline); the agent speaks like a butler. The agent can't press the talk hotkey.
+- **Jarvis mode** (on by default, Jarvis > Voice): Unmute and talk (or type); replies and approval requests are read aloud in Nebula's own British voice (Piper "Alan", medium quality, open source, downloaded once and checked, then offline); the agent speaks like a butler. The agent can't press the talk hotkey.
 - **Personal memory**: the agent saves and forgets facts about you (remember / forget tools) and every task starts with them; Jarvis > Memory to view, add and delete.
 - **Background tasks**: tasks added while one runs wait in a queue (Up next) and start one after another.
 - **Phone dashboard** (off by default): send tasks, reply, approve and stop from a phone on the same network, paired with a 6-digit code.
-- **Wake word** (off by default): "Hey Nebula" starts listening, with Windows' offline speech recognizer.
 - **Routines**: named tasks, run by button, by name (typed or said) or every day at a set time.
 - **Knowledge**: search_knowledge and read_knowledge tools over folders you choose (text, Word, PDF).
 - **Local agent**: Codex's --oss mode on a model in Ollama on your PC; free, no account.
-- **HUD window**: a small always-on-top status window with a task box and mic; Ctrl+Alt+Space talks into it.
+- **HUD window**: a small always-on-top status window with a task box and a mute button.
 - New name and logo (a spiral galaxy), its own data folder (`%LOCALAPPDATA%\Nebula`, `~/.nebula`) and app id, so it can sit next to Reach.
 - Updates come from K-I-X/Nebula's releases.
 - The CLI is now `nebula.exe`.
