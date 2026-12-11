@@ -78,7 +78,7 @@ impl Default for Config {
             user_pause_timeout_ms: 60000,
             motion: "smooth".into(),
             auto_path: true,
-            theme: "system".into(),
+            theme: "dark".into(),
             update_auto: true,
             update_beta: false,
             update_skipped: Vec::new(),

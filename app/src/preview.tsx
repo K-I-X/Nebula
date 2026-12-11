@@ -64,7 +64,7 @@ mockIPC((cmd, args) => {
   if (cmd === "wake_state") return { on: true, listening: true, error: "" };
   if (cmd === "system_stats") return { cpu: 23, mem: { pct: 60, used: 9.6, total: 16 } };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
-  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
+  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;
 }, { shouldMockEvents: true });
 

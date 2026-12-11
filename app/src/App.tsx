@@ -18,6 +18,7 @@ import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
 import { S } from "./strings";
 import { hush, say } from "./jarvis";
+import markDark from "./assets/brand/nebula-mark-dark.svg";
 
 export { describe, reduce } from "./model";
 
@@ -268,7 +269,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const home = (
     <main className="home">
       <div className="home-col">
-        <h1 className="greeting">{S.home.greeting.join("")}</h1>
+        <div className="hero">
+          <div className="orb" aria-hidden><img src={markDark} alt="" /></div>
+          <h1 className="greeting">{S.home.greeting[0]}<em>{S.home.greeting[1]}</em>{S.home.greeting[2]}</h1>
+        </div>
         {brain.state !== "ready" && brain.state !== "checking" && (
           <div className="notice warn" role="alert"><TriangleAlert size={16} aria-hidden /><span>{rich(brain.text)}</span><Button size="sm" onClick={() => check()}>{S.retry}</Button></div>
         )}
