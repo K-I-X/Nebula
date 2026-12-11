@@ -1,6 +1,8 @@
 import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { Hud } from "./ui/Hud";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { S } from "./strings";
 import "@fontsource-variable/inter";
 import "./styles.css";
@@ -22,4 +24,6 @@ class Guard extends Component<{ children: ReactNode }, { err: string }> {
   }
 }
 
-createRoot(document.getElementById("root")!).render(<Guard><App /></Guard>);
+// the same page serves the main window and the HUD window (label "hud")
+const isHud = (() => { try { return getCurrentWindow().label === "hud"; } catch { return false; } })();
+createRoot(document.getElementById("root")!).render(<Guard>{isHud ? <Hud /> : <App />}</Guard>);

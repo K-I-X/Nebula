@@ -65,6 +65,15 @@ On by default; switch it off in Settings > Jarvis.
 
 The voice downloads once, the first time Nebula speaks (about 85 MB: the Piper engine from its GitHub release and the voice from Piper's Hugging Face page, each checked against a fixed SHA-256 before it's used), into `%LOCALAPPDATA%\Nebula\voice`; after that it speaks offline. Settings > Jarvis > **Hear it** plays a sample. Listening uses Windows voice typing (Win+H): Nebula itself never records or sends audio, but Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings.
 
+## Memory, background tasks, phone and HUD
+
+- **Memory.** Say "remember that my sister is called Mia" in any task, and Nebula keeps it and uses it in every later task. "Forget Mia" removes it. Settings > Memory lists everything it knows about you, where you can add and delete facts. Nothing in memory leaves your PC except as part of a task's instructions to Claude or ChatGPT.
+- **Background tasks.** Type a new task while one is running and it waits under the task box in **Up next**. When a task ends, the next one starts by itself. Stop holds the queue until you press **Run next**.
+- **Phone dashboard.** Settings > Phone > switch it on, then on your phone (same Wi-Fi) open the address it shows and enter the 6-digit code. From the phone you can send tasks, reply, approve or deny, and stop. It only answers devices on your local network, the code changes every time you switch it on, and 5 wrong codes lock it for a minute. It's plain HTTP, so use it on your home Wi-Fi, not public Wi-Fi.
+- **HUD window.** A small always-on-top window at the top right with Nebula's status, the step it's on or its last reply, Approve and Deny when it needs you, and its own task box and mic. Ctrl+Alt+Space talks into it. Close it with its X (Settings > Jarvis > HUD window brings it back).
+
+These features were inspired by FatihMakes's [Mark-LVIII](https://github.com/FatihMakes/Mark-LVIII); the code is Nebula's own.
+
 ## Install
 
 Download from the [Releases](https://github.com/K-I-X/Nebula/releases) page:

@@ -125,7 +125,10 @@ pub fn system_for(p: &Prompts, agent: &str) -> String {
         .iter().filter(|(e, _)| installed(e)).map(|(_, n)| *n).collect();
     rel.push("Notepad");
     let speed = match config::get().motion.as_str() { "instant" => "Instant", "smooth" => "Human", _ => "Fast" };
-    let system = if config::get().jarvis { format!("{}\n\n{}", p.system, strings::JARVIS_PERSONA) } else { p.system.clone() };
+    let mut system = p.system.clone();
+    if config::get().jarvis { system = format!("{system}\n\n{}", strings::JARVIS_PERSONA); }
+    let memory = crate::memory::prompt_block();
+    if !memory.is_empty() { system = format!("{system}\n\n{memory}"); }
     fill(&system, &[
         ("agent_name", agent.to_string()),
         ("datetime", now_local()),

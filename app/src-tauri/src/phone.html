@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Nebula</title>
+<style>
+  :root { --bg: #fafafa; --card: #fff; --text: #171717; --text2: #525252; --muted: #737373; --line: rgba(23,23,23,.1); --accent: #171717; --on-accent: #fff; --warn: #b45309; --bad: #dc2626; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141415; --card: #1c1c1e; --text: #ededed; --text2: #a1a1a6; --muted: #85858b; --line: rgba(237,237,237,.1); --accent: #ededed; --on-accent: #141415; --warn: #f59e0b; --bad: #e5484d; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px calc(24px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  header h1 { font-size: 20px; font-weight: 600; margin: 0; flex: 1; }
+  .state { font-size: 13px; color: var(--text2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
+  .running .dot { background: #22c55e; } .waiting .dot, .done .dot { background: var(--text2); } .failed .dot { background: var(--bad); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .task { font-weight: 600; margin: 0 0 4px; }
+  .msgs { display: flex; flex-direction: column; gap: 8px; max-height: 45vh; overflow-y: auto; }
+  .msg { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.user { align-self: flex-end; background: var(--line); padding: 8px 12px; border-radius: 12px; max-width: 85%; }
+  .msg.info { color: var(--muted); font-size: 14px; }
+  .ask { border-color: var(--warn); }
+  .ask h2 { font-size: 15px; margin: 0 0 6px; color: var(--warn); }
+  .ask p { margin: 0 0 4px; }
+  .row { display: flex; gap: 8px; margin-top: 12px; }
+  textarea, input { width: 100%; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; resize: none; }
+  textarea { min-height: 52px; }
+  button { font: inherit; font-weight: 600; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--text); padding: 12px 16px; min-height: 48px; }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  button.danger { color: var(--bad); }
+  button:disabled { opacity: .5; }
+  .grow { flex: 1; }
+  h3 { font-size: 13px; font-weight: 600; color: var(--text2); margin: 16px 0 8px; }
+  ol { margin: 0; padding-left: 20px; color: var(--text2); }
+  .note { color: var(--muted); font-size: 14px; }
+  .error { color: var(--bad); font-size: 14px; min-height: 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Nebula</h1><span id="state" class="state"></span></header>
+
+  <section id="pair" class="card hidden">
+    <p class="task">Pair this phone</p>
+    <p class="note">Enter the 6-digit code from Nebula's Settings &gt; Phone on your PC.</p>
+    <div class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Code" aria-label="Pairing code"><button class="primary" id="pairBtn">Pair</button></div>
+    <p id="pairErr" class="error" role="alert"></p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div id="ask" class="card ask hidden" role="alert">
+      <h2>Needs your OK</h2>
+      <p id="askAction"></p><p id="askWhere" class="note"></p><p id="askContent" class="msg"></p>
+      <div class="row"><button class="primary grow" id="approve">Approve</button><button class="grow" id="deny">Deny</button></div>
+    </div>
+    <div id="run" class="card hidden">
+      <p class="task" id="task"></p>
+      <div class="msgs" id="msgs" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <textarea id="text" rows="2" placeholder="Describe a task" aria-label="Task or reply"></textarea>
+      <div class="row"><button class="primary grow" id="send">Send</button><button class="danger hidden" id="stop">Stop</button></div>
+      <p id="err" class="error" role="alert"></p>
+      <div id="queueBox" class="hidden"><h3>Up next</h3><ol id="queue"></ol></div>
+    </div>
+    <p class="note">Tasks you send while one is running wait in line and start one after another.</p>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let token = localStorage.getItem("nebula-token") || "";
+  let last = null;
+  const call = async (what, body) => {
+    const r = await fetch("/api/" + what, { method: "POST", headers: { "content-type": "application/json", "x-nebula-token": token }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && what !== "pair") { token = ""; localStorage.removeItem("nebula-token"); show(); }
+    if (!r.ok) throw new Error(j.error || ("Error " + r.status));
+    return j;
+  };
+  function show() { $("pair").classList.toggle("hidden", !!token); $("app").classList.toggle("hidden", !token); }
+  const LABEL = { running: "Working", waiting: "Done, you can reply", done: "Done", failed: "Didn't finish", stopped: "Stopped" };
+  function render(s) {
+    last = s;
+    const run = s.run, st = run ? run.state : "idle";
+    $("state").className = "state " + st;
+    $("state").innerHTML = '<span class="dot"></span>' + (LABEL[st] || "Ready");
+    $("run").classList.toggle("hidden", !run);
+    if (run) {
+      $("task").textContent = run.task;
+      const box = $("msgs"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      box.replaceChildren(...s.items.filter((m, i) => !(i === 0 && m.role === "user")).map((m) => { const d = document.createElement("div"); d.className = "msg " + m.role; d.textContent = m.text; return d; }));
+      if (atEnd) box.scrollTop = box.scrollHeight;
+    }
+    $("ask").classList.toggle("hidden", !s.approval);
+    if (s.approval) { $("askAction").textContent = s.approval.action; $("askWhere").textContent = s.approval.where; $("askContent").textContent = s.approval.content; }
+    $("stop").classList.toggle("hidden", st !== "running");
+    $("text").placeholder = st === "waiting" ? "Reply, or start a new task with a + in front" : st === "running" ? "Add a task to do next" : "Describe a task";
+    $("queueBox").classList.toggle("hidden", !s.queue.length);
+    $("queue").replaceChildren(...s.queue.map((t) => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  }
+  async function poll() { if (token) { try { render(await call("state")); $("err").textContent = ""; } catch (e) { $("err").textContent = e.message; } } }
+  $("pairBtn").onclick = async () => {
+    $("pairErr").textContent = "";
+    try { token = (await call("pair", { code: $("code").value.trim() })).token; localStorage.setItem("nebula-token", token); show(); poll(); }
+    catch (e) { $("pairErr").textContent = e.message; }
+  };
+  $("send").onclick = async () => {
+    let t = $("text").value.trim(); if (!t) return;
+    $("err").textContent = ""; $("send").disabled = true;
+    try {
+      const waiting = last && last.run && last.run.state === "waiting";
+      if (waiting && !t.startsWith("+")) await call("reply", { text: t });
+      else await call("task", { text: t.replace(/^\+\s*/, "") });
+      $("text").value = ""; poll();
+    } catch (e) { $("err").textContent = e.message; }
+    $("send").disabled = false;
+  };
+  $("stop").onclick = () => call("stop").then(poll).catch((e) => ($("err").textContent = e.message));
+  $("approve").onclick = () => call("approve", { id: last.approval.id, decision: "approve" }).then(poll).catch((e) => ($("err").textContent = e.message));
+  $("deny").onclick = () => call("approve", { id: last.approval.id, decision: "deny" }).then(poll).catch((e) => ($("err").textContent = e.message));
+  show(); poll(); setInterval(poll, 2000);
+</script>
+</body>
+</html>

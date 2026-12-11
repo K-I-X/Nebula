@@ -5,6 +5,7 @@ import { AgentCursor, type Tone } from "./ui/AgentCursor";
 import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import App from "./App";
+import { Hud } from "./ui/Hud";
 import "@fontsource-variable/inter";
 import "./styles.css";
 
@@ -55,7 +56,11 @@ mockIPC((cmd, args) => {
   if (cmd === "list_screens") return [{ n: 1, primary: true, w: 2560, h: 1440, scale: 1.5 }, { n: 2, primary: false, w: 1920, h: 1080, scale: 1 }];
   if (cmd === "screen_thumb") return `/preview-assets/${(args as { n: number }).n === 2 && !s.startsWith("start") ? "desk-pad" : "desk"}.jpg`;
   if (cmd === "get_brain") return s.startsWith("codex") ? "codex" : "claude";
-  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true };
+  if (cmd === "get_queue") return s.startsWith("start") ? ["Tidy my Downloads folder", "Check the weather for tomorrow"] : [];
+  if (cmd === "get_memory") return ["The user's name is Sam", "The user's sister is called Mia"];
+  if (cmd === "phone_state") return { on: false };
+  if (cmd === "voice_state") return "ready";
+  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;
 }, { shouldMockEvents: true });
 
@@ -132,7 +137,7 @@ if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   else { row.focus(); row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); }
 }, 300);
 
-createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : <App initial={s.startsWith("settings") ? "settings" : "home"} />);
+createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : <App initial={s.startsWith("settings") ? "settings" : "home"} />);
 if (!s.startsWith("start") && !s.endsWith("signed-out") && !s.startsWith("settings")) {
   setTimeout(async () => { for (const e of script) await emit("run-event", e); document.body.dataset.ready = "1"; }, 300);
 } else document.body.dataset.ready = "1";

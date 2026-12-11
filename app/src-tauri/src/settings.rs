@@ -9,7 +9,7 @@ pub fn get_settings() -> Value {
     json!({
         "speed": c.motion, "pauseOnUser": c.pause_on_user, "pauseIdleMs": c.user_pause_idle_ms,
         "agentCursor": c.agent_cursor, "cursorRipple": c.cursor_ripple, "maxDim": c.max_dim, "theme": c.theme,
-        "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis,
+        "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis, "hud": c.hud,
         "home": config::path("").display().to_string(), "version": env!("CARGO_PKG_VERSION"),
     })
 }

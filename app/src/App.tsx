@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Hand, LoaderCircle, Mic, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
+import { Hand, ListPlus, LoaderCircle, Mic, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
 import { describe, empty, fmtDur, idDate, live, reduce, rich, type Brain, type Ev, type Item, type RunMeta, type Step, type View } from "./model";
 import { Composer } from "./ui/Composer";
 import { Message, StepGroup } from "./ui/Message";
@@ -74,6 +74,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const [sideSmall, setSideSmall] = useState(false); // sidebar opened by hand while the window is small
   const [panel, setPanel] = useState(true);
   const [jarvis, setJarvis] = useState(false);
+  const [queue, setQueue] = useState<string[]>([]);
   const jarvisRef = useRef(false);
   jarvisRef.current = jarvis;
   const lastText = useRef(""); // the agent's latest message in the open run: read aloud when the turn ends
@@ -121,6 +122,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     refreshRuns();
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
     invoke<{ jarvis?: boolean }>("get_settings").then((c) => setJarvis(!!c.jarvis)).catch(() => {});
+    invoke<string[]>("get_queue").then(setQueue).catch(() => {});
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
       if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen("run"); stick.current = true; lastText.current = ""; }
       if (e.type === "start" || e.run === viewId.current) {
@@ -136,9 +138,11 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     });
     const un2 = listen("hotkey-stop", () => flash(S.banners.stoppedByHotkey));
     const un3 = listen("jarvis-listen", () => talkRef.current());
+    const un4 = listen<string[]>("queue", ({ payload }) => setQueue(payload));
+    const un5 = listen<string>("queue-error", ({ payload }) => flash(String(payload)));
     const onResize = () => { setNarrow(window.innerWidth < NARROW); setSmall(window.innerWidth < SMALL); };
     window.addEventListener("resize", onResize);
-    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); window.removeEventListener("resize", onResize); };
+    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); window.removeEventListener("resize", onResize); };
   }, []);
 
   const steps = view.items.filter((i): i is { k: "step" } & Step => i.k === "step");
@@ -207,7 +211,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     setError("");
     try {
       if (waiting && screen === "run") await invoke("send_message", { text });
-      else await invoke("start_task", { text });
+      // a new task starts now, or waits in the queue while another one runs (background tasks)
+      else if ((await invoke<string>("queue_task", { text })) === "queued") flash(S.queue.added);
       setInput("");
     } catch (e) { setError(String(e)); }
   }
@@ -258,7 +263,18 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
         {update && showUpdate(update) && !liveRun && <UpdateCard u={update} busy={false} onError={flash} />}
         <Composer value={input} onChange={setInput} onSubmit={submit} inputRef={inputRef} label={S.home.composerLabel}
           placeholder={S.home.placeholder} disabled={brain.state === "checking" ? false : !ready}
-          canSend={ready && !!input.trim() && !liveRun} sendTitle={liveRun ? S.home.otherRunning : !ready ? brain.text : S.home.start} controls={controls} />
+          canSend={ready && !!input.trim()} sendTitle={liveRun ? S.queue.add : !ready ? brain.text : S.home.start} controls={controls} />
+        {queue.length > 0 && (
+          <div className="queue" aria-label={S.queue.title(queue.length)}>
+            <div className="queue-head"><ListPlus size={14} aria-hidden /><span>{S.queue.title(queue.length)}</span>
+              {!liveRun && <Button size="sm" onClick={() => invoke("run_next").catch((e) => flash(String(e)))}>{S.queue.runNext}</Button>}</div>
+            {!liveRun && runs?.[0]?.state === "stopped" && <p className="set-hint">{S.queue.held}</p>}
+            {queue.map((t, i) => (
+              <div className="queue-item" key={i}><span title={t}>{t}</span>
+                <IconButton icon={X} label={S.queue.remove(t)} tip="none" size={14} onClick={() => invoke("remove_queued", { index: i }).catch((e) => flash(String(e)))} /></div>
+            ))}
+          </div>
+        )}
         <div className="ideas" role="list" aria-label={S.home.suggestions}>
           {S.home.ideas.map(([label, t], i) => (
             <button key={t} type="button" role="listitem" className="idea" title={t} onClick={() => { setInput(t); inputRef.current?.focus(); }}><AppIcon appKey={IDEA_APPS[i]} size={18} />{label}</button>

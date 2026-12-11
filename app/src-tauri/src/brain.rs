@@ -47,6 +47,19 @@ pub fn busy() -> bool {
     ACTIVE.load(SeqCst) || RUN.lock().unwrap().as_ref().is_some_and(|r| r.state == "running" || r.state == "waiting")
 }
 
+/// A turn is in progress (not waiting for a reply).
+pub fn running() -> bool { RUN.lock().unwrap().as_ref().is_some_and(|r| r.state == "running") }
+
+/// (id, task, state) of the open run, for the phone dashboard and the HUD.
+pub fn current() -> Option<(String, String, String)> {
+    RUN.lock().unwrap().as_ref().map(|r| (r.id.clone(), r.task.clone(), r.state.clone()))
+}
+
+/// The approval card waiting for an answer, if any.
+pub fn pending_approval() -> Option<u32> {
+    APPROVAL.lock().unwrap().as_ref().and_then(|(id, a)| a.is_none().then_some(*id))
+}
+
 fn home_runs() -> PathBuf { config::home().join("runs") }
 
 fn append(dir: &PathBuf, file: &str, line: &str) {
@@ -88,6 +101,7 @@ fn set_state(state: &str) {
     // the pill next to the agent's cursor; "waiting" here means the turn ended, so it says Done
     let pill = match state { "running" => "thinking", "waiting" | "done" => "done", "failed" => "error", "stopped" => "stopped", _ => "idle" };
     reach_core::overlay::status(agent, pill, "", 0);
+    crate::queue::on_state(state);
 }
 
 // ---------- finding and checking the CLI ----------
@@ -221,6 +235,7 @@ pub fn gate(tool: &str, args: &mut Map<String, Value>) -> Option<ActResult> {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     if tool == "request_approval" { return Some(request_approval(args)); }
+    if let Some(r) = crate::memory::tool(tool, args) { return Some(r); }
     if let Some(msg) = admin_block(tool, args) { return Some(ActResult::fail(msg)); }
     if let Some(msg) = fence_block(tool, args) { return Some(ActResult::fail(msg)); }
     if tool == "screenshot" {
@@ -336,7 +351,7 @@ pub async fn start_task(text: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || start(text)).await.map_err(|e| e.to_string())?
 }
 
-fn start(text: String) -> Result<String, String> {
+pub fn start(text: String) -> Result<String, String> {
     if text.trim().is_empty() { return Err(strings::EMPTY_TASK.into()); }
     {
         let g = RUN.lock().unwrap();

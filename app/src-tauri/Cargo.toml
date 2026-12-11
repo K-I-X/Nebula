@@ -21,6 +21,9 @@ ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
 native-tls = "0.2"
 sha2 = "0.10"
 semver = "1"
+# the phone dashboard's local web server (the same versions reach-core already uses)
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
 
 [features]
 # Embed dist/ (plain cargo builds; the tauri CLI also sets this for bundles).

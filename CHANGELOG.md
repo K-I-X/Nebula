@@ -5,6 +5,10 @@
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 
 - **Jarvis mode** (on by default, Settings > Jarvis): Ctrl+Alt+Space or the mic button starts Windows voice typing in the task box; replies and approval requests are read aloud in Nebula's own British voice (Piper "Alan", medium quality, open source, downloaded once and checked, then offline); the agent speaks like a butler; the home screen greets you by the hour. The agent can't press the talk hotkey.
+- **Personal memory**: the agent saves and forgets facts about you (remember / forget tools) and every task starts with them; Settings > Memory to view, add and delete.
+- **Background tasks**: tasks added while one runs wait in a queue (Up next) and start one after another.
+- **Phone dashboard** (off by default): send tasks, reply, approve and stop from a phone on the same network, paired with a 6-digit code.
+- **HUD window**: a small always-on-top status window with a task box and mic; Ctrl+Alt+Space talks into it.
 - New name and logo (a spiral galaxy), its own data folder (`%LOCALAPPDATA%\Nebula`, `~/.nebula`) and app id, so it can sit next to Reach.
 - Updates come from K-I-X/Nebula's releases.
 - The CLI is now `nebula.exe`.

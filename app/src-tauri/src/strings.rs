@@ -30,6 +30,13 @@ pub const VOICE_DOWNLOAD_FAILED: &str = "Couldn't download the Jarvis voice. Che
 pub const VOICE_BAD_FILE: &str = "The Jarvis voice download didn't match the expected file, so it wasn't used.";
 pub const VOICE_FAILED: &str = "The Jarvis voice couldn't speak that.";
 
+pub const MEMORY_PROMPT: &str = "What you know about the user (saved with the remember tool; use it, and keep it up to date with remember and forget):";
+pub const MEMORY_EMPTY: &str = "There's nothing to remember in that.";
+pub const MEMORY_FULL: &str = "Memory is full (100 facts). Delete some in Settings > Memory first.";
+pub const MEMORY_SAVED: &str = "Saved to memory.";
+pub const MEMORY_KNOWN: &str = "That was already in memory.";
+pub fn memory_forgot(n: usize) -> String { if n == 0 { "Nothing in memory matched that.".into() } else { format!("Forgot {n} fact{}.", if n == 1 { "" } else { "s" }) } }
+
 pub const SERVER_DOWN: &str = "Nebula server isn't running.";
 pub fn codex_start_failed(e: impl std::fmt::Display) -> String { format!("Couldn't start Codex: {e}") }
 pub fn claude_start_failed(e: impl std::fmt::Display) -> String { format!("Couldn't start Claude: {e}") }

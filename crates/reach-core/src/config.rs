@@ -53,6 +53,10 @@ pub struct Config {
     /// Jarvis mode (app only): replies are read aloud in a British voice, the agent talks like a butler,
     /// and Ctrl+Alt+Space starts voice typing from anywhere
     pub jarvis: bool,
+    /// Phone dashboard on the local network (app only), off until switched on in Settings
+    pub phone: bool,
+    /// The small always-on-top HUD window (app only)
+    pub hud: bool,
     #[serde(skip)]
     pub token: String,
 }
@@ -77,6 +81,8 @@ impl Default for Config {
             update_last_check: 0,
             update_later_until: 0,
             jarvis: true,
+            phone: false,
+            hud: true,
             token: String::new(),
         }
     }

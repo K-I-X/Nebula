@@ -100,6 +100,27 @@ export const S = {
     noMic: (e: string) => `Couldn't start voice typing. ${e}`,
   },
 
+  /** The small always-on-top HUD window. */
+  hud: {
+    ready: "Ready",
+    listening: "Listening… speak, then press Enter",
+    placeholder: "Ask Nebula",
+    next: "Add a task to do next",
+    queued: "Added to the queue",
+    open: "Open Nebula",
+    hide: "Hide the HUD (Settings > Jarvis brings it back)",
+  },
+
+  /** Tasks waiting their turn (background tasks). */
+  queue: {
+    title: (n: number) => `Up next (${n})`,
+    remove: (t: string) => `Remove “${t}” from the queue`,
+    runNext: "Run next",
+    held: "Stopped. The queue waits until you press Run next.",
+    add: "Add to queue (Enter)",
+    added: "Added to the queue. It starts when the current task ends.",
+  },
+
   controls: {
     agent: "Agent",
     speed: "Speed",
@@ -274,6 +295,20 @@ export const S = {
     voiceDownload: "Alan, a British voice from Piper (open source). The first time Nebula speaks it downloads the voice once (about 85 MB), then it works offline.",
     voiceLoading: "Getting the voice ready. The first time takes a minute while it downloads.",
     hearIt: "Hear it",
+    hud: "HUD window",
+    hudHint: "A small always-on-top window with Nebula's status, a task box and a mic. Ctrl+Alt+Space talks into it when it's open.",
+    groupMemory: "Memory",
+    memoryHint: "Facts Nebula keeps about you and uses in every task. Say \"remember …\" in a task, or add them here.",
+    memoryEmpty: "Nothing yet.",
+    memoryAdd: "Add a fact, e.g. My sister is called Mia",
+    memoryAddButton: "Add",
+    memoryDelete: (f: string) => `Forget “${f}”`,
+    groupPhone: "Phone",
+    phone: "Phone dashboard",
+    phoneHint: "Send tasks, reply, approve and stop from your phone's browser, on the same Wi-Fi. Off until you switch it on.",
+    phoneOpen: "On your phone, open",
+    phoneCode: "Pairing code",
+    phoneNote: "Windows may ask to allow Nebula on the network: allow Private networks only. The code changes each time you switch this on. Use it on your home Wi-Fi, not public Wi-Fi.",
     groupSafety: "Safety",
     hotkey: "Stop hotkey",
     hotkeyHint: "Stops the agent from anywhere, even when Nebula is hidden.",

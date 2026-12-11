@@ -16,6 +16,14 @@ To turn it off, clear **Settings > Updates > Check for updates automatically**. 
 
 With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine from Piper's GitHub release (`github.com/rhasspy/piper`) and the "Alan" voice from Piper's Hugging Face page (`huggingface.co/rhasspy/piper-voices`): three HTTPS requests, about 85 MB. The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening (Ctrl+Alt+Space or the mic) is Windows voice typing; Nebula doesn't record audio.
 
+## The phone dashboard
+
+Off until you switch it on in Settings > Phone. Then Nebula listens on port 7431 on your PC's network and answers only addresses on private networks (home and office ranges). A phone gets in with the 6-digit code shown in Settings (new each time you switch it on) and then sees the open task's messages, the queue and any approval waiting. The page and its traffic are plain HTTP on your local network.
+
+## Memory
+
+Facts you or the agent save are kept in `memory.json` in Nebula's folder and added to the instructions of every task, so they are sent to Claude or ChatGPT with each task. Delete them in Settings > Memory.
+
 ## Sent to the AI company
 
 | What | When | Notes |

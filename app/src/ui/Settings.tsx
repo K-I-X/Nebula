@@ -1,8 +1,9 @@
 // Settings: one column of grouped rows, each a label, a one-line explanation and a control.
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw, Volume2 } from "lucide-react";
-import { Button, Menu, Switch } from "./primitives";
+import { CircleAlert, FolderOpen, LoaderCircle, RefreshCw, Volume2, X } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
+import { Button, IconButton, Menu, Switch } from "./primitives";
 import { SPEEDS, agentItems } from "./options";
 import type { Brain } from "../model";
 import { UpdateCard, fmtDate, type Update } from "./UpdateCard";
@@ -10,7 +11,8 @@ import { S } from "../strings";
 import { say } from "../jarvis";
 
 const T = S.settings;
-type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean };
+type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean };
+type Phone = { on: boolean; url?: string | null; code?: string | null };
 
 function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -27,6 +29,16 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onJarvi
   const [s, setS] = useState<Conf | null>(null);
   const [failed, setFailed] = useState("");
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
+  const [memory, setMemory] = useState<string[]>([]);
+  const [fact, setFact] = useState("");
+  const [phone, setPhone] = useState<Phone>({ on: false });
+  useEffect(() => {
+    invoke<string[]>("get_memory").then(setMemory).catch(() => {});
+    invoke<Phone>("phone_state").then(setPhone).catch(() => {});
+    const un = listen<string[]>("memory", ({ payload }) => setMemory(payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+  const addFact = () => { const f = fact.trim(); if (!f) return; invoke("add_memory", { fact: f }).then(() => setFact("")).catch((e) => onError(String(e))); };
   useEffect(() => { invoke<"ready" | "missing">("voice_state").then(setVoice).catch(() => {}); }, []);
   const hear = () => {
     const was = voice;
@@ -62,10 +74,37 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onJarvi
                 <Switch label={T.jarvis} on={s.jarvis} onChange={(v) => { set("jarvis", v); onJarvis(v); }} />
               </Row>
               <Row title={T.talk} hint={T.talkHint}><kbd>{S.jarvis.talkKeys}</kbd></Row>
+              <Row title={T.hud} hint={T.hudHint}>
+                <Switch label={T.hud} on={s.hud} onChange={(v) => { setS({ ...s, hud: v }); invoke("hud_show", { on: v }).catch((e) => { setS(s); onError(String(e)); }); }} />
+              </Row>
               <Row title={T.voice} hint={voice === "missing" ? T.voiceDownload : voice === "loading" ? T.voiceLoading : T.voiceHint}>
                 <Button size="sm" icon={voice === "loading" ? LoaderCircle : Volume2} className={voice === "loading" ? "checking" : ""}
                   disabled={!s.jarvis || voice === "loading"} onClick={hear}>{T.hearIt}</Button>
               </Row>
+            </section>
+            <section className="set-group" aria-labelledby="gm"><h2 id="gm">{T.groupMemory}</h2>
+              <p className="set-hint">{T.memoryHint}</p>
+              <div className="mem-list">
+                {memory.length === 0 ? <p className="set-hint">{T.memoryEmpty}</p> : memory.map((f, i) => (
+                  <div className="mem-item" key={i}><span>{f}</span>
+                    <IconButton icon={X} label={T.memoryDelete(f)} tip="none" size={14} onClick={() => invoke("delete_memory", { index: i }).catch((e) => onError(String(e)))} /></div>
+                ))}
+              </div>
+              <div className="mem-add">
+                <input value={fact} onChange={(e) => setFact(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") addFact(); }} placeholder={T.memoryAdd} aria-label={T.memoryAdd} maxLength={300} />
+                <Button size="sm" onClick={addFact} disabled={!fact.trim()}>{T.memoryAddButton}</Button>
+              </div>
+            </section>
+            <section className="set-group" aria-labelledby="gp"><h2 id="gp">{T.groupPhone}</h2>
+              <Row title={T.phone} hint={T.phoneHint}>
+                <Switch label={T.phone} on={phone.on} onChange={(v) => invoke<Phone>("set_phone", { on: v }).then(setPhone).catch((e) => onError(String(e)))} />
+              </Row>
+              {phone.on && (
+                <>
+                  <div className="phone-info"><span>{T.phoneOpen}</span><b>{phone.url ?? "—"}</b><span>{T.phoneCode}</span><b>{phone.code}</b></div>
+                  <p className="set-hint">{T.phoneNote}</p>
+                </>
+              )}
             </section>
             <section className="set-group" aria-labelledby="g1"><h2 id="g1">{T.groupAgent}</h2>
               <Row title={T.model} hint={brain.state === "ready" ? T.modelHint : brain.text}>

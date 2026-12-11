@@ -4,6 +4,9 @@
 
 mod brain;
 mod desk;
+mod memory;
+mod phone;
+mod queue;
 mod prompts;
 mod settings;
 mod strings;
@@ -31,6 +34,8 @@ fn hotkey(vk: u32, down: bool) -> bool {
         std::thread::spawn(|| {
             use tauri::Manager;
             let Some(a) = APP.get() else { return };
+            // the HUD, when it's open, is where Jarvis listens; otherwise the main window's task box
+            if let Some(h) = a.get_webview_window("hud") { let _ = h.show(); let _ = h.set_focus(); let _ = a.emit_to("hud", "hud-listen", ()); return; }
             if let Some(w) = a.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
             let _ = a.emit("jarvis-listen", ());
         });
@@ -42,6 +47,35 @@ fn hotkey(vk: u32, down: bool) -> bool {
         if let Some(a) = APP.get() { let _ = a.emit("hotkey-stop", ()); }
     });
     true
+}
+
+/// The HUD: a small always-on-top window at the top right of the main screen (the same page, label "hud").
+fn open_hud(app: &tauri::AppHandle) -> Result<(), String> {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window("hud") { let _ = w.show(); return Ok(()); }
+    let (w, h) = (380.0, 156.0);
+    let mut b = tauri::WebviewWindowBuilder::new(app, "hud", tauri::WebviewUrl::App("index.html".into()))
+        .title("Nebula HUD").inner_size(w, h).resizable(false).decorations(false).always_on_top(true)
+        .skip_taskbar(true).focused(false);
+    if let Ok(Some(m)) = app.primary_monitor() {
+        let s = m.scale_factor();
+        b = b.position(m.size().width as f64 / s - w - 24.0, 24.0);
+    }
+    b.build().map(|_| ()).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn hud_show(app: tauri::AppHandle, on: bool) -> Result<(), String> {
+    use tauri::Manager;
+    config::update(|c| c.hud = on);
+    if on { open_hud(&app) } else { if let Some(w) = app.get_webview_window("hud") { let _ = w.close(); } Ok(()) }
+}
+
+/// The HUD's Open button: the main window to the front.
+#[tauri::command]
+fn show_main(app: tauri::AppHandle) {
+    use tauri::Manager;
+    if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
 }
 
 fn main() {
@@ -66,7 +100,7 @@ fn main() {
     let _ = reach_core::guard::HOOK.set(brain::guard);
     let token = reach_core::util::random_hex(32);
     let port = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())
-        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: vec![brain::approval_tool()], after: Some(Arc::new(brain::flag_injection)) }))
+        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool()], memory::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
         .unwrap_or_else(|e| { config::log(&format!("app server: {e}")); 0 });
     let _ = brain::write_mcp_config(port, &token);
     let _ = MCP.set((port, token));
@@ -87,12 +121,19 @@ fn main() {
                 let _ = w.show();
             }
             update::start();
+            phone::init();
+            if config::get().hud { if let Err(e) = open_hud(app.handle()) { config::log(&format!("hud: {e}")); } }
             Ok(())
         })
+        // closing the main window quits Nebula, HUD included
+        .on_window_event(|w, e| if w.label() == "main" { if let tauri::WindowEvent::CloseRequested { .. } = e { tauri::Manager::app_handle(w).exit(0); } })
         .invoke_handler(tauri::generate_handler![
             brain::check_brain, brain::start_task, brain::send_message, brain::stop_task, brain::take_over, brain::resume, brain::get_speed, brain::set_speed, brain::list_runs, brain::load_run, brain::rename_run, brain::delete_run, brain::open_run_folder, brain::answer_approval, brain::get_brain, brain::set_brain,
             desk::app_icon, desk::list_screens, desk::screen_thumb,
             settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::dictate, voice::speak, voice::hush, voice::voice_state,
+            memory::get_memory, memory::add_memory, memory::delete_memory,
+            queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
+            phone::phone_state, phone::set_phone, hud_show, show_main,
             update::update_state, update::update_check, update::update_install, update::update_cancel, update::update_run, update::update_skip, update::update_later, update::update_open
         ])
         .run(tauri::generate_context!())
