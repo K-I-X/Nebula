@@ -7,7 +7,8 @@
   /* type */
   --t12: 12px; --t13: 13px; --t14: 14px; --t15: 15px; --t16: 16px; --t20: 20px; --t28: 28px; --t36: 36px;
   --lh-tight: 1.2; --lh-ui: 1.45; --lh-body: 1.6;
-  --font: "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font: "Manrope Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Space Grotesk Variable", "Manrope Variable", "Segoe UI", sans-serif;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   /* layout */
   --side-w: 256px; --side-w-closed: 60px; --col-w: 680px; --home-w: 720px;
@@ -57,7 +58,7 @@
   font-family: var(--font);
   font-size: var(--t14);
   line-height: var(--lh-ui);
-  font-feature-settings: "cv11", "ss01";
+  font-feature-settings: normal;
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -706,14 +707,14 @@ pre { font: var(--t13) / 1.55 var(--mono); background: var(--raised); border-rad
 }
 
 /* ---------- the Nebula look: a space backdrop, a glowing core and glass on top ---------- */
-.app > main:not(.jv) {
+.app {
   background:
     radial-gradient(900px 520px at 88% -12%, var(--nebula-a), transparent 62%),
     radial-gradient(700px 460px at -8% 108%, var(--nebula-b), transparent 60%),
     radial-gradient(520px 320px at 55% 118%, var(--nebula-c), transparent 62%),
-    var(--bg);
+    var(--side);
 }
-.side-brand { letter-spacing: 0.02em; }
+
 .side-item.sel, .side-run.sel { position: relative; background: linear-gradient(90deg, var(--sel), transparent 92%); }
 .side-item.sel::before, .side-run.sel::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent-text); box-shadow: 0 0 8px var(--accent); }
 .side-jarvis .side-icon { color: #38bdf8; }
@@ -763,3 +764,62 @@ pre { font: var(--t13) / 1.55 var(--mono); background: var(--raised); border-rad
 .dot.live { box-shadow: 0 0 6px var(--accent); }
 .menu { backdrop-filter: blur(16px); }
 @media (prefers-reduced-motion: reduce) { .orb::before, .orb::after, .orb img, .home::after { animation: none; } }
+
+/* ---------- Nebula frame: floating glass panels over the space backdrop ---------- */
+:root { --panel: color-mix(in srgb, var(--bg) 78%, transparent); --panel-line: var(--line); --gap: 10px; }
+@media (prefers-color-scheme: dark) { :root { --panel: rgba(13, 11, 28, 0.72); --panel-line: rgba(190, 170, 255, 0.12); } }
+h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set-group h2, .approval-action { font-family: var(--display); }
+.app { padding: var(--gap); gap: var(--gap); }
+.app > main, .side { border: 1px solid var(--panel-line); border-radius: 20px; backdrop-filter: blur(22px) saturate(150%); overflow: hidden; }
+.app > main:not(.jv) { background: var(--panel); box-shadow: 0 20px 60px -30px rgba(0, 0, 0, 0.5); }
+.app > main.jv { border-radius: 20px; }
+.side { background: color-mix(in srgb, var(--panel) 70%, transparent); padding: 0 var(--s2) var(--s2); }
+.side.collapsed { overflow: visible; }
+
+/* sidebar */
+.side-top { height: 56px; }
+.side-brand { font-size: 17px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.side-item.new { justify-content: flex-start; margin: 0 0 var(--s2); height: 40px; border-radius: 12px; color: #fff; background: var(--grad); box-shadow: 0 8px 22px -10px var(--glow); }
+.side-item.new:hover { background: var(--grad); filter: brightness(1.1); }
+.side-item.new kbd { color: rgba(255, 255, 255, 0.8); border-color: rgba(255, 255, 255, 0.35); }
+.side.collapsed .side-item.new { width: 40px; }
+.side-find { border-radius: 12px; background: var(--hover); }
+.side-h { font-family: var(--display); font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); padding-top: var(--s4); }
+.side-run, .side-item, .side-screen { border-radius: 12px; }
+.side-foot { border-top: 1px solid var(--panel-line); margin: 0 calc(-1 * var(--s2)); padding: var(--s2) var(--s2) 0; }
+
+/* home */
+.greeting { font-size: 44px; font-weight: 600; letter-spacing: -0.04em; }
+.composer { border-radius: 22px; }
+.queue-item { background: var(--hover); border-radius: 12px; }
+
+/* task view: the chat on the left, the screen in its own inset card */
+.run-head { height: 64px; border-bottom: 0; padding-left: var(--s6); }
+.run-title h2 { font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
+.screen-panel { margin: 0 var(--gap) var(--gap) 0; border: 1px solid var(--panel-line); border-radius: 16px; background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.live-shot, .live-empty { border-radius: 12px; }
+.scrub::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--accent-text) var(--p), var(--line-strong) var(--p)); }
+.scrub::-webkit-slider-thumb { background: #fff; box-shadow: 0 0 10px var(--glow); border-color: var(--accent); }
+.live-pill.on { background: var(--grad); box-shadow: 0 0 14px -2px var(--glow); }
+.win.sel .crop { box-shadow: 0 0 0 2px var(--accent-text), 0 0 18px -4px var(--glow); }
+
+/* steps: glowing orbits on a gradient thread */
+.step-tile { border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--panel-line); }
+.step:not(:last-child)::before { width: 2px; left: 15px; background: linear-gradient(var(--accent-text), transparent 140%); opacity: 0.45; }
+.step.active .step-tile { box-shadow: 0 0 0 1.5px var(--accent-text), 0 0 14px var(--glow); }
+.step.active .step-tile::after { border-radius: 50%; }
+.step.sel .step-btn { background: linear-gradient(90deg, var(--sel), transparent); }
+.steps-head { border: 1px solid var(--panel-line); }
+
+/* settings: each group is a card */
+.page h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; }
+.set-group { background: color-mix(in srgb, var(--raised) 45%, transparent); border: 1px solid var(--panel-line); border-radius: 18px; padding: var(--s4) var(--s5) var(--s1); }
+.set-group h2 { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-text); padding-bottom: var(--s1); }
+.set-group .set-row:first-of-type { border-top: 0; }
+
+/* cards and menus */
+.approval.open, .update { border-radius: 18px; border-color: var(--panel-line); background: var(--panel); backdrop-filter: blur(16px); }
+.approval.open { box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.35), 0 0 30px -10px rgba(251, 191, 36, 0.35); }
+.menu { border-radius: 16px; }
+.pill { border-color: var(--panel-line); }
+.toast { background: var(--grad); color: #fff; box-shadow: 0 10px 30px -8px var(--glow); }

@@ -6,7 +6,8 @@ import { mockIPC } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import App from "./App";
 import { Hud } from "./ui/Hud";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/space-grotesk";
 import "./styles.css";
 
 const s = new URLSearchParams(location.search).get("s") ?? "start";

@@ -47,7 +47,7 @@ You type a task. The agent (Claude Code or Codex, signed in with your own accoun
   </tr>
 </table>
 
-Nebula opens in its dark space theme: a nebula glow behind every screen, a starfield and glowing core on the home screen, and a glassy task box. Settings > Theme switches to light, or to follow your Windows setting.
+Nebula opens in its dark space theme: a nebula glow behind every screen, a starfield and glowing core on the home screen, a glassy task box, and the sidebar and content floating as glass panels. Settings > Theme switches to light, or to follow your Windows setting.
 
 While it works, the agent's own pointer moves on your screen, separate from your mouse, with a small tag on its tail that says what it's doing. When it needs your OK, the tag opens into Approve, Edit and Deny.
 

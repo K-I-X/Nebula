@@ -4,7 +4,8 @@ import App from "./App";
 import { Hud } from "./ui/Hud";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { S } from "./strings";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/space-grotesk";
 import "./styles.css";
 
 /** A render error shows what broke instead of a blank window. Stop and the hotkey keep working (they live in Rust). */

@@ -15,7 +15,7 @@ How the Nebula app looks and why. The tokens at the top of `app/src/styles.css` 
 | Spacing | 4 px grid |
 | Type scale | 12, 13, 14, 15, 16, 20, 28, 36 px; weights 400, 500, 600, 700. Large headings are bold with tight tracking |
 | Radii | 6, 8, 12, 16, 20 px and full (pills) |
-| Typeface | Inter Variable (bundled), Cascadia Mono for code |
+| Typeface | Space Grotesk Variable for headings, Manrope Variable for text (both bundled, SIL OFL), Cascadia Mono for code |
 | Icons | `lucide-react` only, no emoji |
 | Accent | One colour, cobalt blue #2563ff. White text on it passes 4.5:1. Used for your messages, the main button, the Live badge, the working status, the selected window and the agent's pointer and tag; everything else is neutral. A lighter tone of the same colour is used for links and focus in dark mode |
 | Buttons | Accent pills for the main action; outlined pills for the rest |
