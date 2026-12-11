@@ -374,3 +374,104 @@
 .jv-list li, .jv-queue li { transition: background var(--fast), transform var(--fast) var(--ease); }
 .jv-list li:hover, .jv-queue li:hover { background: rgba(63, 169, 255, 0.14); transform: translateX(2px); }
 @media (prefers-reduced-motion: reduce) { .jv-ripple { display: none; } }
+
+/* ---- power and network: a battery cell, a turning globe, live throughput ---- */
+.jv-power-in { display: flex; align-items: center; gap: 14px; }
+.jv-cell { position: relative; display: flex; align-items: center; flex: none; }
+.jv-cell-body { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; width: 150px; height: 46px; padding: 4px; border: 2px solid var(--jc); box-shadow: 0 0 12px var(--jglow), inset 0 0 10px rgba(63, 169, 255, 0.2); }
+.jv-cell-body i { background: rgba(63, 169, 255, 0.1); }
+.jv-cell-body i.on { background: linear-gradient(180deg, #bfe6ff, var(--jc)); box-shadow: 0 0 8px var(--jc); }
+.jv-cell-tip { width: 6px; height: 18px; background: var(--jc); box-shadow: 0 0 8px var(--jc); }
+.jv-cell b { position: absolute; left: 0; right: 6px; display: flex; align-items: center; justify-content: center; gap: 2px; font: 800 20px/1 var(--jdisp); color: #fff; text-shadow: 0 0 6px #000, 0 0 12px var(--jc); }
+.jv-cell .bolt { color: #fff6c2; fill: #ffd84a; filter: drop-shadow(0 0 6px #ffd84a); animation: jv-pulse 1.2s ease-in-out infinite; }
+.jv-cell.charging .jv-cell-body i.on { animation: jv-charge 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.1s); }
+@keyframes jv-charge { 50% { filter: brightness(1.7); } }
+.jv-cell.low .jv-cell-body { border-color: var(--jred); box-shadow: 0 0 14px rgba(255, 107, 120, 0.5); animation: jv-pulse 1s ease-in-out infinite; }
+.jv-cell.low .jv-cell-body i.on { background: linear-gradient(180deg, #ffc2c8, var(--jred)); box-shadow: 0 0 8px var(--jred); }
+.jv-cell.low .jv-cell-tip { background: var(--jred); }
+.jv-cell.ac .jv-cell-body i { background: repeating-linear-gradient(135deg, rgba(63, 169, 255, 0.25) 0 3px, transparent 3px 6px); }
+.jv-power-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.jv-power-tx b { font: 700 13px/1.2 var(--jdisp); letter-spacing: 0.14em; text-transform: uppercase; color: var(--jc2); }
+.jv-power-tx b.ok { color: var(--jteal); text-shadow: 0 0 8px rgba(70, 235, 215, 0.5); } .jv-power-tx b.bad { color: var(--jred); }
+.jv-power-tx span { font: 600 14px/1.2 var(--jfont); color: var(--jtext2); }
+.jv-power-tx span.warn { color: var(--jamber); }
+.jv-net { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--jline); }
+.jv-globe { width: 74px; height: 74px; flex: none; filter: drop-shadow(0 0 6px var(--jc)); }
+.jv-net-tx { flex: 1; min-width: 0; }
+.jv-net-tx p { display: flex; justify-content: space-between; margin: 0; font: 600 13px/1.5 var(--jfont); letter-spacing: 0.08em; text-transform: uppercase; color: var(--jtext2); }
+.jv-net-tx p span { display: inline-flex; align-items: center; gap: 4px; }
+.jv-net-tx p svg { color: var(--jc); }
+.jv-net-tx p.up svg { color: var(--jteal); }
+.jv-net-tx b { font: 700 14px/1.5 var(--jdisp); color: #fff; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.jv-spark.net { height: 30px; margin: 2px 0 0; }
+.jv-spark.net polyline.up { stroke: var(--jteal); stroke-dasharray: 3 2; filter: drop-shadow(0 0 3px var(--jteal)); }
+.jv-frame .f-box .v.sm { font-size: 17px; }
+.jv-frame .f-box.low rect { stroke: var(--jred); } .jv-frame .f-box.low .v { fill: var(--jred); }
+
+/* satellites orbiting the core */
+.jv-frame .f-orbit { transform-box: view-box; transform-origin: 480px 330px; animation: jv-spin 24s linear infinite; }
+.jv-frame .f-orbit.slow { animation-duration: 40s; animation-direction: reverse; }
+.jv-frame .o-path { fill: none; stroke: var(--jc); stroke-width: 1; stroke-dasharray: 2 10; opacity: 0.35; }
+.jv-frame .o-sat { fill: #fff; stroke: none; filter: drop-shadow(0 0 6px var(--jc)) drop-shadow(0 0 12px var(--jc)); }
+.jv-frame .o-sat.dim { fill: var(--jc2); }
+
+/* the telemetry ticker under the days */
+.jv-ticker { position: relative; overflow: hidden; height: 22px; margin-top: -4px; border-bottom: 1px solid var(--jline); background: linear-gradient(90deg, rgba(63, 169, 255, 0.12), transparent 18%, transparent 82%, rgba(63, 169, 255, 0.12));
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.jv-ticker > div { display: flex; width: max-content; animation: jv-tick 60s linear infinite; }
+.jv-ticker span { padding-right: 60px; white-space: nowrap; font: 600 12px/22px var(--jdisp); letter-spacing: 0.18em; text-transform: uppercase; color: var(--jc2); text-shadow: 0 0 8px var(--jglow); }
+.jv-ticker:hover > div { animation-play-state: paused; }
+@keyframes jv-tick { to { transform: translateX(-50%); } }
+.jv-stage { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+
+/* timers: chips over the core with a draining bar, rows in the Timers tab */
+.jv-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.jv-timers { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.jv-timer { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 4px 6px 12px; border: 1px solid var(--jline-hi); background: rgba(2, 14, 32, 0.85);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.jv-timer::after, .jv-timer-row::after { content: ""; position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); background: var(--jc); box-shadow: 0 0 8px var(--jc); transition: width 1s linear; }
+.jv-timer span { font: 600 12px/1 var(--jfont); letter-spacing: 0.14em; text-transform: uppercase; color: var(--jtext2); }
+.jv-timer b { font: 700 18px/1 var(--jdisp); color: #fff; text-shadow: 0 0 10px var(--jc); font-variant-numeric: tabular-nums; }
+.jv-timer .jv-icon { width: 22px; height: 22px; }
+.jv-timer.hot { border-color: var(--jamber); animation: jv-pulse 0.5s ease-in-out infinite; }
+.jv-timer.hot b { color: var(--jamber); text-shadow: 0 0 10px var(--jamber); }
+.jv-timer-row { position: relative; }
+.jv-timer-left { font: 700 16px/1 var(--jdisp); color: #fff; margin-right: 4px; font-variant-numeric: tabular-nums; }
+
+/* a targeting reticle that follows the pointer, and the side columns leaning toward it */
+.jv-reticle { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.jv:hover > .jv-reticle { opacity: 1; }
+.jv-reticle .h, .jv-reticle .v { position: absolute; background: linear-gradient(90deg, transparent, rgba(63, 169, 255, 0.35) 30%, rgba(63, 169, 255, 0.35) 70%, transparent); }
+.jv-reticle .h { left: 0; right: 0; top: var(--my, -10px); height: 1px; }
+.jv-reticle .v { top: 0; bottom: 0; left: var(--mx, -10px); width: 1px; background: linear-gradient(180deg, transparent, rgba(63, 169, 255, 0.35) 30%, rgba(63, 169, 255, 0.35) 70%, transparent); }
+.jv-reticle .ring { position: absolute; left: var(--mx, -99px); top: var(--my, -99px); width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  border: 1px solid var(--jc2); border-left-color: transparent; border-right-color: transparent; box-shadow: 0 0 10px var(--jglow); animation: jv-spin 2.4s linear infinite; }
+.jv-reticle b { position: absolute; left: var(--mx, -99px); top: var(--my, -99px); transform: translate(22px, 14px); font: 600 10px/1 var(--jdisp); letter-spacing: 0.12em; color: var(--jc2); white-space: nowrap; text-shadow: 0 0 6px var(--jc); }
+.jv:not(.compact) .jv-grid { perspective: 2200px; }
+.jv:not(.compact) .jv-col:first-child { transform: rotateY(calc(3deg + var(--px, 0) * 1.5deg)) rotateX(calc(var(--py, 0) * -1deg)); transform-origin: left center; transition: transform 0.25s ease-out; }
+.jv:not(.compact) .jv-col:last-child { transform: rotateY(calc(-3deg + var(--px, 0) * 1.5deg)) rotateX(calc(var(--py, 0) * -1deg)); transform-origin: right center; transition: transform 0.25s ease-out; }
+
+/* hex streams up the edges */
+.jv-stream { position: absolute; z-index: 0; top: 0; width: 120px; white-space: pre; pointer-events: none; font: 500 10px/1.6 var(--mono); color: var(--jc); opacity: 0.16;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent); animation: jv-stream 40s linear infinite; }
+.jv-stream.l { left: 6px; } .jv-stream.r { right: 6px; text-align: right; animation-duration: 55s; }
+@keyframes jv-stream { from { transform: translateY(0); } to { transform: translateY(-50%); } }
+
+/* alerts: an amber pulse round the edge while Nebula needs your approval, a red flash when a task fails */
+.jv-alert { position: absolute; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+.jv[data-mode="asking"] > .jv-alert { opacity: 1; box-shadow: inset 0 0 0 2px var(--jamber), inset 0 0 80px rgba(255, 181, 71, 0.35); animation: jv-pulse 1.2s ease-in-out infinite; }
+.jv[data-mode="failed"] > .jv-alert { box-shadow: inset 0 0 0 2px var(--jred), inset 0 0 90px rgba(255, 107, 120, 0.4); animation: jv-fail 1.6s ease-out; }
+@keyframes jv-fail { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
+
+/* a light sweeping across each panel now and then */
+.jv-panel { --sheen: linear-gradient(115deg, transparent 40%, rgba(166, 220, 255, 0.08) 48%, rgba(166, 220, 255, 0.16) 50%, rgba(166, 220, 255, 0.08) 52%, transparent 60%); }
+.jv-panel { background: var(--sheen) no-repeat, linear-gradient(180deg, rgba(10, 40, 80, 0.35), var(--jpanel) 40%); background-size: 300% 100%, auto; background-position: 150% 0, 0 0;
+  animation: jv-sheen 9s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 1.3s); }
+@keyframes jv-sheen { 0%, 70% { background-position: 150% 0, 0 0; } 100% { background-position: -50% 0, 0 0; } }
+
+@media (prefers-reduced-motion: reduce) { .jv-reticle, .jv-stream { display: none; } .jv:not(.compact) .jv-col { transform: none !important; } }
+.jv-frame .f-box .k { text-transform: uppercase; }
+.jv-cell b { text-shadow: 0 0 2px #01101f, 0 0 4px #01101f, 0 0 8px #01101f, 0 0 16px var(--jc); }
+.jv-tabs { gap: 2px; }
+.jv-tabs button { padding: 7px 1px; font-size: 12px; letter-spacing: 0.02em; }
+.jv.wide .jv-tabs button { font-size: 13px; letter-spacing: 0.06em; }

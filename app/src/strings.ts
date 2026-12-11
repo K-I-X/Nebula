@@ -116,7 +116,7 @@ export const S = {
     gb: (used: number, total: number) => `${used} / ${total} GB`,
     voice: "Voice",
     modules: "Modules",
-    tabs: { routines: "Routines", memory: "Memory", knowledge: "Knowledge", phone: "Phone", voice: "Voice" },
+    tabs: { routines: "Routines", timers: "Timers", memory: "Memory", knowledge: "Knowledge", phone: "Phone", voice: "Voice" },
     queue: (n: number) => (n ? `Up next · ${n}` : "Up next"),
     queueEmpty: "Nothing waiting. Tasks you add while one runs line up here.",
     modes: { speaking: "Speaking", idle: "Standing by", listening: "Listening", thinking: "Working", asking: "Awaiting your approval", done: "Task complete", failed: "Task failed" } as Record<string, string>,
@@ -127,10 +127,10 @@ export const S = {
     placeholder: "Speak or type a command",
     replyPlaceholder: "Reply to Nebula",
     nextPlaceholder: "Add a command to do next",
-    keys: (talk: string, stop: string) => `M or ${talk}: mute · /: type · ${stop}: stop · F11: full screen`,
+    keys: (talk: string, stop: string) => `M or ${talk}: mute · /: type · S: sounds · ${stop}: stop · F11: full screen`,
     coreTip: "Drag the core to spin it; tap it to mute or unmute",
     quick: "Quick commands",
-    suggest: ["What's on my screen?", "Open Notepad", "Tidy my Downloads folder", "Read me today's headlines"],
+    suggest: ["Set a timer for 5 minutes", "What's on my screen?", "Open Notepad", "Tidy my Downloads folder", "Read me today's headlines"],
     fold: "Fold this panel",
     unfold: "Show this panel",
     ring: "NEBULA VOICE INTERFACE · NEURAL CORE ONLINE · AGENT LINK STABLE · SCREEN CONTROL ARMED · ",
@@ -161,6 +161,41 @@ export const S = {
     exitFull: "Exit full screen",
     tasks: "Tasks",
     voiceName: "Alan · en-GB",
+    power: "Power",
+    battery: "Battery",
+    charging: "Charging",
+    onBattery: "On battery",
+    plugged: "Plugged in",
+    noBattery: "Mains power",
+    saver: "Battery saver",
+    left: (s: number) => `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")} min left`,
+    net: "Network",
+    down: "Down",
+    upload: "Up",
+    rate: (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB/s` : b >= 1024 ? `${Math.round(b / 1024)} KB/s` : `${Math.round(b)} B/s`),
+    procs: "Processes",
+    sounds: "Sounds",
+    soundsOff: "Sounds off",
+    ticker: "Telemetry",
+  },
+
+  /** Timers ("set a timer for 5 minutes"), timed by Nebula itself, not the agent. */
+  timers: {
+    title: "Timers",
+    span: (sec: number) => {
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      const p = (n: number, w: string) => (n ? `${n} ${w}${n === 1 ? "" : "s"}` : "");
+      return [p(h, "hour"), p(m, "minute"), p(s, "second")].filter(Boolean).join(" ");
+    },
+    set: (sec: number, label: string) => `Timer set: ${S.timers.span(sec)}${label ? ` (${label})` : ""}`,
+    setSay: (sec: number, label: string) => `Timer set for ${S.timers.span(sec)}${label ? `, for the ${label}` : ""}, sir.`,
+    done: (label: string) => (label ? `Time's up: ${label}` : "Time's up"),
+    doneSay: (label: string) => (label ? `Sir, your ${label} timer is done.` : "Sir, your timer is done."),
+    empty: "No timers running. Pick one, type one like \"3m for tea\", or just say \"set a timer for ten minutes\".",
+    custom: "e.g. 3m tea, 1h 30m, 90s",
+    start: "Start",
+    cancel: (label: string) => `Cancel the ${label || "timer"}`,
+    unnamed: "Timer",
   },
 
   /** The small always-on-top HUD window. */

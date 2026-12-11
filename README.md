@@ -7,9 +7,23 @@
 
 # Nebula
 
-Nebula lets Claude or ChatGPT use the apps on your Windows PC for you, and with **Jarvis mode** you can talk to it and it talks back. You watch every step and approve anything risky before it happens.
+**Your Windows PC, run by voice.** Tell Nebula what you want done, out loud or typed, and Claude or ChatGPT does it in your real apps while you watch every step. Anything risky waits for your OK.
 
-Nebula is based on [Reach](https://github.com/carbongotfound/reach) by Carbon (MIT License). The screenshots below are from Reach and still show its name and logo.
+<p align="center"><img src="docs/images/jarvis-hud.jpg" alt="The Jarvis screen: a blue holographic HUD with the date, CPU, RAM and disk gauges, a battery cell and network globe, a glowing core with two running timers above it, the conversation, modules and a dock of round buttons" width="100%"></p>
+
+<p align="center"><b>Talk to it</b> · <b>it talks back</b> · <b>it uses your apps</b> · <b>it asks before anything risky</b> · <b>no API keys</b></p>
+
+| | |
+|---|---|
+| 🎙️ **Hands-free** | Unmute and just talk. Every sentence is a command; "stop" stops. Offline speech recognition, nothing recorded. |
+| 🗣️ **A voice of its own** | Replies in **Alan**, a British Piper voice that runs on your PC. |
+| 🖥️ **Jarvis HUD** | A full-screen holographic dashboard: live CPU, RAM, disk, **battery**, **network**, timers, the agent's work, scaling up to 5120 × 1440. |
+| 🧠 **Remembers you** | "Remember that my sister is called Mia" sticks for every later task. |
+| ⏱️ **Timers** | "Set a timer for ten minutes for the pasta": Nebula rings and tells you when it's done. |
+| 📱 **Phone remote** | Send tasks, approve and stop from your phone on the same Wi-Fi. |
+| 🔒 **Safe by default** | Approval cards before sending, paying, deleting or signing in, plus an engine check that catches what the model forgets. |
+
+Nebula is based on [Reach](https://github.com/carbongotfound/reach) by Carbon (MIT License). The screenshots further down are from Reach and still show its name and logo; the HUD above is Nebula's own preview with sample data.
 
 **Public beta, version 1.0.0.** It works for the tasks in [CHANGELOG.md](CHANGELOG.md), but expect rough edges. See [Known issues](#known-issues) for what hasn't been tested yet.
 
@@ -57,15 +71,47 @@ When a new version is published on GitHub, Nebula shows a card with Install, Rem
 
 ## Jarvis mode
 
-Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or Ctrl+J. It's a dark HUD, separate from the plain Nebula screens: a clock, CPU and memory meters, the agent picker, the voice switches, an animated core that shows whether it's listening, working or needs you, a live transcript, a command line, and tabs for routines, memory, knowledge and the phone dashboard. Tasks you start there stay on the Jarvis screen. Jarvis mode is on by default; switch it off with Jarvis > Voice > Jarvis mode.
+Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J**. It's on by default; switch it off with Jarvis > Modules > Voice > Jarvis mode.
 
-The Jarvis screen scales to fill any window, from a laptop to a 5120 x 1440 super-wide (which gets four columns). **Full screen** (its dock button, or F11; Esc leaves) hides the sidebar and covers the whole monitor. Along the bottom is a dock of round buttons: Mute/Unmute, Stop, Run next, Hear it, HUD window, Full screen, Tasks and Settings.
+### Talk to it
 
-- **Talk to it.** Press **Unmute** (on the Jarvis screen, next to the task box, in the HUD, or **Ctrl+Alt+Space** from anywhere) and just talk: each sentence Nebula hears becomes a command, as if you'd typed it ("Hey Nebula" in front is optional, "stop" stops the task). It listens with Windows' own offline speech recognizer; nothing is recorded or sent. **Mute** closes the microphone; mute when you're talking to someone else. It's muted until you unmute it.
-- **It talks back, in its own voice.** When a task finishes or needs your reply, Nebula reads its answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC, not Windows' voices). When it needs your approval, it says what for.
-- **A butler's manners.** The agent addresses you as "sir", keeps its replies short and spoken-friendly, and the HUD window greets you by the time of day.
+- **Unmute and talk.** Press **Unmute** (on the Jarvis screen, its dock, next to the task box, in the HUD window, **M** on the Jarvis screen, or **Ctrl+Alt+Space** from anywhere). Each sentence Nebula hears becomes a command, as if you'd typed it. "Hey Nebula" in front is optional; "stop" stops the task. **Mute** when you're talking to someone else. It starts muted.
+- **It listens on your PC.** Nebula uses Windows' own offline speech recognizer (System.Speech). It doesn't record or send audio, and it ignores what it hears while it's speaking, so it doesn't answer itself.
+- **It talks back.** When a task finishes or needs your reply, Nebula reads the answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC). When it needs your approval, it says what for. It calls you "sir" and keeps it short.
 
-The voice downloads once, the first time Nebula speaks (about 85 MB: the Piper engine from its GitHub release and the voice from Piper's Hugging Face page, each checked against a fixed SHA-256 before it's used), into `%LOCALAPPDATA%\Nebula\voice`; after that it speaks offline. Piper needs Microsoft's Visual C++ runtime, so Nebula carries those three files (msvcp140, vcruntime140, vcruntime140_1, from Visual Studio's redistributable folder) and puts them next to the engine; you don't have to install anything. Jarvis > **Hear it** plays a sample. Listening uses Windows voice typing (Win+H): Nebula itself never records or sends audio, but Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings.
+### The HUD
+
+| Panel | What it shows |
+|---|---|
+| **Time** | A date ring with a ticking second hand, the clock and the date; the month's days run along the top. |
+| **System** | Round CPU, RAM and disk gauges, memory and drive bars, uptime. |
+| **Power** | Your **battery** as a ten-segment cell (pulses while charging, turns red at 20%), charging or on battery, time left, battery saver; on a desktop, "Mains power". Below it a turning globe with live **download and upload** speeds and their history. |
+| **Core** | The arc reactor and neural sphere, coloured by what Nebula is doing (standing by, listening, working, speaking, needs you, failed), with CPU and memory history wings, CPU / RAM / battery / network readouts, orbiting satellites and a hologram projector. |
+| **Conversation** | You and Nebula as HUD chat bubbles, the agent's steps as a log, quick-command chips (your routines and suggestions) and a command bar. |
+| **Agent link** | Online or not, the agent (Claude, ChatGPT or Local), the voice, the microphone, how many processes are running. |
+| **Modules** | Tabs for routines, **timers**, memory, knowledge folders, the phone dashboard and voice settings. |
+| **Up next** | Tasks waiting their turn. |
+
+A telemetry ticker scrolls along the top (hover to pause it), and a dock of round buttons runs along the bottom: Mute, Stop, Run next, Hear it, HUD window, Full screen, Sounds, Tasks, Settings.
+
+**It's hands-on.** Drag the core to spin it; tap it to mute or unmute. Click a panel's title to fold it. A targeting reticle follows your pointer, the side columns lean toward it, and clicks send a ripple across the glass. Soft synthesized sounds mark button presses, mode changes and the mic opening (**S** or the Sounds button turns them off). The whole edge pulses amber when Nebula needs your approval and flashes red when a task fails.
+
+**Any screen size.** The HUD scales to fill the window, from a laptop to a 5120 × 1440 super-wide (which gets four columns). **Full screen** (dock button or **F11**; **Esc** leaves) hides the sidebar and covers the monitor.
+
+**Timers.** Say or type "set a timer for 5 minutes", "ten minute timer for the pasta" or "timer 1h 30m", or use Modules > Timers (one-click 1 to 60 minutes, or type "3m for tea"). Running timers sit above the core with a draining bar; when one ends Nebula rings and says so. Nebula times them itself; the agent isn't involved. They last until you close Nebula.
+
+| Key | On the Jarvis screen |
+|---|---|
+| **M** | Mute / unmute |
+| **/** | Jump to the command bar (**Esc** leaves it) |
+| **S** | Sounds on / off |
+| **F11** / **Esc** | Full screen / leave it |
+| **Ctrl+Alt+Space** | Mute / unmute, from anywhere |
+| **Ctrl+Alt+Esc** | Stop the task, from anywhere |
+
+### The voice download
+
+The voice downloads once, the first time Nebula speaks: about 85 MB, the Piper engine from its GitHub release and the voice from Piper's Hugging Face page, each checked against a fixed SHA-256 before it's used. It goes into `%LOCALAPPDATA%\Nebula\voice`, and after that Nebula speaks offline. Piper needs Microsoft's Visual C++ runtime, so Nebula carries those three files (msvcp140, vcruntime140, vcruntime140_1) and puts them next to the engine; you don't have to install anything. **Hear it** in the dock plays a sample.
 
 ## Memory, background tasks, phone and HUD
 

@@ -5,12 +5,14 @@ import { AgentCursor, type Tone } from "./ui/AgentCursor";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
 import App from "./App";
+import { addTimer } from "./timers";
 import { Hud } from "./ui/Hud";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/space-grotesk";
 import "./styles.css";
 
 const s = new URLSearchParams(location.search).get("s") ?? "start";
+if (s === "jarvis") { addTimer(272, "tea"); addTimer(1500); }
 // started 75 s ago, so the header timer reads like a real run
 const ID = ((d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${[d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join("")}`)(new Date(Date.now() - 75000));
 const TASK = s === "long" ? "Open Excel (or Notepad if Excel is not installed), and enter these three invoices into a table: Acme 1200, Northwind 850, Contoso 430. Then add a total row underneath, make the header bold, widen the columns so every value fits, and save the file to the Desktop as invoices-november-2026-final.xlsx" : "Open Notepad and write hello, then save it to the Desktop as hello";
@@ -64,7 +66,7 @@ mockIPC((cmd, args) => {
   if (cmd === "voice_state") return "ready";
   if (cmd === "get_routines") return [{ name: "Morning briefing", task: "Open Outlook and read me today's meetings", at: "07:30" }];
   if (cmd === "wake_state") return { on: s !== "jarvis-muted", listening: s !== "jarvis-muted", error: "" };
-  if (cmd === "system_stats") return { cpu: 18 + Math.round(Math.random() * 40), mem: { pct: 60, used: 9.6, total: 16 }, disk: { pct: 54, free: 209, total: 456 }, up: 16380 };
+  if (cmd === "system_stats") return { cpu: 18 + Math.round(Math.random() * 40), mem: { pct: 60, used: 9.6, total: 16 }, disk: { pct: 54, free: 209, total: 456 }, up: 16380, procs: 214 + Math.round(Math.random() * 6), net: { down: Math.round(Math.random() * 2.4e6), up: Math.round(Math.random() * 9e4) }, bat: s === "jarvis-muted" ? null : { pct: 87, charging: s !== "jarvis", left: 9000 } };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
   if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;

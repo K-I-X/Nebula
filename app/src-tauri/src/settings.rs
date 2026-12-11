@@ -85,7 +85,54 @@ pub fn system_stats() -> Value {
         json!({ "pct": (100 * (total - free) / total), "free": gb(free), "total": gb(total) })
     } else { Value::Null };
     let up = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() } / 1000;
-    json!({ "cpu": cpu, "mem": mem, "disk": disk, "up": up })
+    json!({ "cpu": cpu, "mem": mem, "disk": disk, "up": up, "net": net(), "bat": battery(), "procs": processes() })
+}
+
+/// Bytes per second down and up across the physical network adapters, since the last call.
+fn net() -> Value {
+    use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};
+    static PREV: std::sync::Mutex<Option<(u64, u64, std::time::Instant)>> = std::sync::Mutex::new(None);
+    let mut t: *mut MIB_IF_TABLE2 = std::ptr::null_mut();
+    if unsafe { GetIfTable2(&mut t) }.is_err() || t.is_null() { return Value::Null; }
+    let (mut down, mut upb) = (0u64, 0u64);
+    unsafe {
+        let rows = std::slice::from_raw_parts((*t).Table.as_ptr(), (*t).NumEntries as usize);
+        // hardware adapters only, not the filter drivers stacked on them (which repeat the same bytes)
+        for r in rows.iter().filter(|r| { let f = r.InterfaceAndOperStatusFlags._bitfield; f & 1 != 0 && f & 2 == 0 }) {
+            down += r.InOctets;
+            upb += r.OutOctets;
+        }
+        FreeMibTable(t as _);
+    }
+    let now = std::time::Instant::now();
+    let mut p = PREV.lock().unwrap_or_else(|e| e.into_inner());
+    let out = match *p {
+        Some((d, u, at)) if now > at => {
+            let s = now.duration_since(at).as_secs_f64().max(0.1);
+            json!({ "down": (down.saturating_sub(d) as f64 / s).round(), "up": (upb.saturating_sub(u) as f64 / s).round() })
+        }
+        _ => Value::Null,
+    };
+    *p = Some((down, upb, now));
+    out
+}
+
+/// The battery's charge and whether it's charging; null on a PC without one.
+fn battery() -> Value {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut s = SYSTEM_POWER_STATUS::default();
+    if unsafe { GetSystemPowerStatus(&mut s) }.is_err() || s.BatteryFlag & 128 != 0 || s.BatteryLifePercent > 100 { return Value::Null; }
+    // BatteryLifeTime is seconds left on battery, u32::MAX when Windows doesn't know (or it's plugged in)
+    let left = if s.BatteryLifeTime == u32::MAX { Value::Null } else { json!(s.BatteryLifeTime) };
+    json!({ "pct": s.BatteryLifePercent, "charging": s.ACLineStatus == 1, "saver": s.SystemStatusFlag == 1, "left": left })
+}
+
+/// How many processes are running.
+fn processes() -> Value {
+    let mut ids = vec![0u32; 8192];
+    let mut got = 0u32;
+    if unsafe { windows::Win32::System::ProcessStatus::EnumProcesses(ids.as_mut_ptr(), (ids.len() * 4) as u32, &mut got) }.is_err() { return Value::Null; }
+    json!(got / 4)
 }
 
 /// Opens the folder with run history and settings in Explorer.

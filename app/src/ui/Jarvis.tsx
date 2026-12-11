@@ -11,7 +11,7 @@ import "./jarvis.css";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, ArrowUp, ChevronDown, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Settings as Gear, Square, Volume2, X } from "lucide-react";
+import { AppWindow, ArrowDown, ArrowUp, ChevronDown, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Plug, Settings as Gear, Square, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { describe, live, type Brain, type Item, type Step, type View } from "../model";
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
@@ -19,15 +19,22 @@ import { say } from "../jarvis";
 import { Dust, Sphere } from "./Sphere";
 import type { MicState } from "../App";
 import { S } from "../strings";
+import { addTimer, cancelTimer, clock, parseTimer, useTimers } from "../timers";
+import { sfx, sfxOn, setSfx } from "./sfx";
 
 const T = S.settings;
 const J = S.jv;
 type Routine = { name: string; task: string; at: string };
 type Phone = { on: boolean; url?: string | null; code?: string | null };
-type Stats = { cpu: number | null; mem: { pct: number; used: number; total: number } | null; disk?: { pct: number; free: number; total: number } | null; up?: number };
-type Tab = "routines" | "memory" | "knowledge" | "phone" | "voice";
+type Stats = {
+  cpu: number | null; mem: { pct: number; used: number; total: number } | null; disk?: { pct: number; free: number; total: number } | null; up?: number;
+  net?: { down: number; up: number } | null; bat?: { pct: number; charging: boolean; saver?: boolean; left?: number | null } | null; procs?: number | null;
+};
+type Tab = "routines" | "timers" | "memory" | "knowledge" | "phone" | "voice";
 type Fit = { z: number; layout: "wide" | "std" | "compact" };
 const HIST = 24;
+/** Lines of hex running up the screen's edges, made once. */
+const STREAM = Array.from({ length: 60 }, () => Array.from({ length: 4 }, () => Math.floor(Math.random() * 65536).toString(16).toUpperCase().padStart(4, "0")).join(" ")).join("\n");
 
 /** Polar helpers for the core's SVG: angles in degrees, 0 = right, 90 = down. */
 const pt = (r: number, a: number) => [r * Math.cos((a * Math.PI) / 180), r * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(1)).join(",");
@@ -79,16 +86,6 @@ function Bar({ label, pct, value }: { label: string; pct: number | null; value: 
       <div className="jv-meter-row"><span>{label}</span><b>{value}</b></div>
       <div className="jv-bar" aria-hidden><i style={{ width: `${pct ?? 0}%` }} /></div>
     </div>
-  );
-}
-
-function Spark({ data }: { data: number[] }) {
-  if (data.length < 2) return <svg className="jv-spark" aria-hidden />;
-  const line = data.map((v, i) => `${(i / (data.length - 1)) * 100},${24 - (v / 100) * 22}`).join(" ");
-  return (
-    <svg className="jv-spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden>
-      <polygon points={`0,24 ${line} 100,24`} /><polyline points={line} />
-    </svg>
   );
 }
 
@@ -164,6 +161,11 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
           <path className="f-lead" d="M-356,150 L-300,150 L-286,132" /><path className="f-lead" d="M356,150 L300,150 L286,132" />
           <g className="f-box" transform="translate(-470,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.cpu}</text><text x="104" y="40" className="v">{stats.cpu == null ? "—" : `${stats.cpu}%`}</text></g>
           <g className="f-box" transform="translate(356,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.ram}</text><text x="104" y="40" className="v">{stats.mem ? `${stats.mem.pct}%` : "—"}</text></g>
+          <path className="f-lead" d="M-356,210 L-318,210 L-300,236" /><path className="f-lead" d="M356,210 L318,210 L300,236" />
+          <g className={`f-box ${stats.bat && stats.bat.pct <= 20 && !stats.bat.charging ? "low" : ""}`} transform="translate(-470,186)"><rect width="114" height="48" /><text x="10" y="17" className="k">{stats.bat?.charging ? `${J.battery} ⚡` : J.battery}</text><text x="104" y="40" className="v">{stats.bat ? `${stats.bat.pct}%` : "AC"}</text></g>
+          <g className="f-box" transform="translate(356,186)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.net} ↓</text><text x="104" y="40" className="v sm">{stats.net ? J.rate(stats.net.down) : "—"}</text></g>
+          <g className="f-orbit"><circle r="300" className="o-path" /><circle cx="300" r="5" className="o-sat" /><circle cx="-300" r="3" className="o-sat dim" /></g>
+          <g className="f-orbit slow"><circle cy="-238" r="4" className="o-sat" /></g>
         </svg>
         <div className={`jv-core ${mode}`}>
           <div className="jv-sweep" />
@@ -187,6 +189,61 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
   );
 }
 
+/** A battery cell: ten segments, lit up to the charge, a bolt while charging. */
+function Cell({ bat }: { bat: Stats["bat"] }) {
+  const pct = bat?.pct ?? 100, lit = Math.ceil(pct / 10);
+  return (
+    <div className={`jv-cell ${!bat ? "ac" : bat.charging ? "charging" : pct <= 20 ? "low" : ""}`} role="meter" aria-label={J.battery} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+      <div className="jv-cell-body">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < lit ? "on" : ""} style={{ "--i": i } as CSSProperties} />)}</div>
+      <span className="jv-cell-tip" />
+      <b>{bat ? `${pct}%` : <Plug size={22} aria-label={J.noBattery} />}{bat?.charging && <Zap size={18} className="bolt" aria-hidden />}</b>
+    </div>
+  );
+}
+
+/** A turning globe of dots, for the network panel. */
+function Globe() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current, g = cv?.getContext("2d");
+    if (!cv || !g) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pts: [number, number][] = [];
+    for (let lat = -80; lat <= 80; lat += 10) { const n = Math.max(6, Math.round(36 * Math.cos((lat * Math.PI) / 180))); for (let i = 0; i < n; i++) pts.push([(lat * Math.PI) / 180, (i / n) * Math.PI * 2]); }
+    let raf = 0, rot = 0, last = performance.now();
+    const draw = (t: number) => {
+      rot += ((t - last) / 1000) * 0.5; last = t;
+      const w = (cv.width = cv.clientWidth * 2), h = (cv.height = cv.clientHeight * 2), r = Math.min(w, h) / 2 - 4, cx = w / 2, cy = h / 2;
+      g.clearRect(0, 0, w, h);
+      g.strokeStyle = "rgba(63,169,255,0.45)"; g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.ellipse(cx, cy, r, r * 0.28, 0, 0, Math.PI * 2); g.stroke();
+      for (const [la, lo] of pts) {
+        const x = Math.cos(la) * Math.sin(lo + rot), z = Math.cos(la) * Math.cos(lo + rot), y = Math.sin(la);
+        const ty = y * 0.96 - z * 0.27; // tilt toward the viewer
+        g.fillStyle = z > 0 ? `rgba(166,220,255,${0.35 + z * 0.65})` : "rgba(63,169,255,0.12)";
+        g.fillRect(cx + x * r - 1.5, cy - ty * r - 1.5, 3, 3);
+      }
+      if (!still) raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="jv-globe" aria-hidden />;
+}
+
+/** Two thin history lines in one box: download (solid) and upload (dashed), scaled to the larger. */
+function NetSpark({ down, up }: { down: number[]; up: number[] }) {
+  const top = Math.max(1, ...down, ...up);
+  const line = (d: number[]) => d.map((v, i) => `${(i / Math.max(1, d.length - 1)) * 100},${24 - (v / top) * 22}`).join(" ");
+  return (
+    <svg className="jv-spark net" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden>
+      {down.length > 1 && <><polygon points={`0,24 ${line(down)} 100,24`} /><polyline points={line(down)} /></>}
+      {up.length > 1 && <polyline className="up" points={line(up)} />}
+    </svg>
+  );
+}
+
 function DockButton({ icon: Ic, label, on, onClick, disabled, kind = "" }: { icon: typeof Mic; label: string; on?: boolean; onClick: () => void; disabled?: boolean; kind?: string }) {
   return (
     <button type="button" className={`jv-dock-btn ${kind} ${on ? "on" : ""}`} onClick={onClick} disabled={disabled} aria-pressed={on} title={label}>
@@ -205,7 +262,10 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const [now, setNow] = useState(new Date());
   const [stats, setStats] = useState<Stats>({ cpu: null, mem: null });
   const [speaking, setSpeaking] = useState(false);
-  const [hist, setHist] = useState<{ cpu: number[]; mem: number[] }>({ cpu: [], mem: [] });
+  const [hist, setHist] = useState<{ cpu: number[]; mem: number[]; down: number[]; up: number[] }>({ cpu: [], mem: [], down: [], up: [] });
+  const [sounds, setSounds] = useState(sfxOn());
+  const [timerText, setTimerText] = useState("");
+  const timers = useTimers();
   const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
   const [tab, setTab] = useState<Tab>("routines");
@@ -230,7 +290,8 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     const t = setInterval(() => setNow(new Date()), 1000);
     const poll = () => invoke<Stats>("system_stats").then((st) => {
       setStats(st);
-      setHist((h) => ({ cpu: [...h.cpu, st.cpu ?? 0].slice(-HIST), mem: [...h.mem, st.mem?.pct ?? 0].slice(-HIST) }));
+      setHist((h) => ({ cpu: [...h.cpu, st.cpu ?? 0].slice(-HIST), mem: [...h.mem, st.mem?.pct ?? 0].slice(-HIST),
+        down: st.net ? [...h.down, st.net.down].slice(-HIST) : h.down, up: st.net ? [...h.up, st.net.up].slice(-HIST) : h.up }));
     }).catch(() => {});
     poll();
     const p = setInterval(poll, 2000);
@@ -269,6 +330,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   async function send(quick?: string) {
     const t = (quick ?? text).trim();
     if (!t) return;
+    if (timer(t)) { if (quick === undefined) setText(""); return; }
     try {
       if (view.state === "waiting") await invoke("send_message", { text: t });
       else await invoke<string>("queue_task", { text: t });
@@ -283,14 +345,45 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement)?.closest?.("input, textarea, select, [role=menu]")) return;
       if (e.key.toLowerCase() === "m") { e.preventDefault(); micRef.current(); }
       else if (e.key === "/") { e.preventDefault(); inputRef.current?.focus(); }
+      else if (e.key.toLowerCase() === "s") { e.preventDefault(); toggleSounds(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // a chime when Nebula's mode changes or the mic opens or closes (not on the first render)
+  const seen = useRef({ mode: "", mic: mic.on });
+  useEffect(() => {
+    if (seen.current.mode && seen.current.mode !== mode && mode !== "idle") sfx.mode(mode);
+    if (seen.current.mic !== mic.on) sfx.mic(mic.on);
+    seen.current = { mode, mic: mic.on };
+  }, [mode, mic.on]);
+  const toggleSounds = () => setSounds((v) => { setSfx(!v); return !v; });
+  /** A typed or quick "timer" command: Nebula times it itself. */
+  function timer(t: string) {
+    const p = parseTimer(t);
+    if (!p) return false;
+    addTimer(p.sec, p.label);
+    sfx.mode("done");
+    return true;
+  }
+  const customTimer = () => { if (timer(/\b(timer|countdown)\b/i.test(timerText) ? timerText : `timer ${timerText}`)) setTimerText(""); };
+  // the targeting reticle follows the pointer, and the side columns lean toward it (CSS variables, no re-render)
+  const raf = useRef(0);
+  const aim = (e: React.PointerEvent<HTMLElement>) => {
+    const el = e.currentTarget, r = el.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      el.style.setProperty("--mx", `${x}px`); el.style.setProperty("--my", `${y}px`);
+      el.style.setProperty("--px", ((x / r.width) * 2 - 1).toFixed(3)); el.style.setProperty("--py", ((y / r.height) * 2 - 1).toFixed(3));
+      const tag = el.querySelector<HTMLElement>(".jv-reticle b");
+      if (tag) tag.textContent = `X ${String(Math.round(x)).padStart(4, "0")} · Y ${String(Math.round(y)).padStart(4, "0")}`;
+    });
+  };
   // a ring of light where you click, like touching a hologram
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
   const ripple = (e: React.PointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest("input, textarea")) return;
+    if ((e.target as HTMLElement).closest("button")) sfx.tap();
     const r = e.currentTarget.getBoundingClientRect(), id = e.timeStamp;
     setRipples((rs) => [...rs.slice(-4), { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
   };
@@ -335,8 +428,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     <Panel key="system" n={3} title={J.link}>
       <div className="jv-rows">
         <p><span>{J.status}</span><b className={ready ? "ok" : "bad"}>{ready ? J.online : J.offline}</b></p>
-        <p><span>{J.cpu} {J.load}</span><b>{stats.cpu == null ? "—" : `${stats.cpu}%`}</b></p>
-        <Spark data={hist.cpu} />
+        <p><span>{J.procs}</span><b>{stats.procs ?? "—"}</b></p>
         <p><span>{J.voice}</span><b>{J.voiceName}</b></p>
         <p><span>{J.mic}</span><b className={hearing ? "ok" : ""}>{hearing ? J.modes.listening : J.muted}</b></p>
       </div>
@@ -344,9 +436,47 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       {!ready && <p className="jv-note">{brain.text}</p>}
     </Panel>
   );
+  const bat = stats.bat;
+  const power = (
+    <Panel key="power" n={7} title={J.power} className="jv-power">
+      <div className="jv-power-in">
+        <Cell bat={bat} />
+        <div className="jv-power-tx">
+          <b className={bat?.charging ? "ok" : bat && bat.pct <= 20 ? "bad" : ""}>{!bat ? J.noBattery : bat.charging ? J.charging : J.onBattery}</b>
+          {bat && (bat.charging || bat.left) && <span>{bat.charging ? J.plugged : J.left(bat.left!)}</span>}
+          {bat?.saver && <span className="warn">{J.saver}</span>}
+        </div>
+      </div>
+      <div className="jv-net">
+        <Globe />
+        <div className="jv-net-tx">
+          <p><span><ArrowDown size={13} aria-hidden />{J.down}</span><b>{stats.net ? J.rate(stats.net.down) : "—"}</b></p>
+          <p className="up"><span><ArrowUp size={13} aria-hidden />{J.upload}</span><b>{stats.net ? J.rate(stats.net.up) : "—"}</b></p>
+          <NetSpark down={hist.down} up={hist.up} />
+        </div>
+      </div>
+    </Panel>
+  );
+  const ticker = [
+    `${J.cpu} ${stats.cpu ?? "—"}%`, `${J.ram} ${stats.mem?.pct ?? "—"}%`, `${J.disk} ${stats.disk?.pct ?? "—"}%`,
+    bat ? `${J.battery} ${bat.pct}%${bat.charging ? " ⚡" : ""}` : J.noBattery,
+    `${J.net} ↓ ${stats.net ? J.rate(stats.net.down) : "—"} ↑ ${stats.net ? J.rate(stats.net.up) : "—"}`,
+    `${J.procs} ${stats.procs ?? "—"}`, `${J.uptime} ${J.dur(Math.floor(up / 3600), Math.floor((up % 3600) / 60))}`,
+    `${J.mic} ${hearing ? J.modes.listening : J.muted}`, J.queue(queue.length), J.modes[mode],
+    ...timers.map((t) => `${t.label || S.timers.unnamed} ${clock((t.end - now.getTime()) / 1000)}`),
+  ].join("   ◆   ");
   const center = (
     <div key="center" className="jv-center">
       <div className="jv-title"><h1 className="jv-word" data-text="NEBULA">NEBULA</h1><p>{J.tagline}</p></div>
+      {timers.length > 0 && <div className="jv-timers" aria-label={S.timers.title}>{timers.map((t) => {
+        const left = (t.end - now.getTime()) / 1000;
+        return (
+          <div key={t.id} className={`jv-timer ${left <= 10 ? "hot" : ""}`} style={{ "--p": Math.max(0, left * 1000 / t.total) } as CSSProperties}>
+            <span>{t.label || S.timers.unnamed}</span><b>{clock(left)}</b>
+            <button type="button" className="jv-icon" aria-label={S.timers.cancel(t.label)} onClick={() => cancelTimer(t.id)}><X size={12} aria-hidden /></button>
+          </div>
+        );
+      })}</div>}
       <Hub mode={mode} now={now} hist={hist} stats={stats} onTap={onMic} />
       <div className="jv-voice">
         <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
@@ -392,7 +522,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const modules = (
     <Panel key="modules" n={5} title={J.modules} className="jv-modules">
       <div className="jv-tabs" role="tablist" aria-label={J.modules}>
-        {(["routines", "memory", "knowledge", "phone", "voice"] as const).map((k) => (
+        {(["routines", "timers", "memory", "knowledge", "phone", "voice"] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{J.tabs[k]}</button>
         ))}
       </div>
@@ -409,6 +539,20 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <input className="wide" value={draft.task} onChange={(e) => setDraft({ ...draft, task: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveRoutine(); }} placeholder={T.routineTask} aria-label={T.routineTask} />
           <button type="button" className="jv-btn" onClick={saveRoutine} disabled={!draft.name.trim() || !draft.task.trim()}>{T.routineSave}</button>
         </div>
+      </div>}
+      {tab === "timers" && <div className="jv-tab" role="tabpanel">
+        <div className="jv-presets">{[1, 3, 5, 10, 15, 25, 45, 60].map((m) => <button key={m} type="button" className="jv-chip" onClick={() => { addTimer(m * 60); sfx.mode("done"); }}>{m < 60 ? `${m}m` : "1h"}</button>)}</div>
+        <div className="jv-form one">
+          <input value={timerText} onChange={(e) => setTimerText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") customTimer(); }} placeholder={S.timers.custom} aria-label={S.timers.custom} maxLength={60} />
+          <button type="button" className="jv-btn" onClick={customTimer} disabled={!timerText.trim()}>{S.timers.start}</button>
+        </div>
+        <ul className="jv-list">{timers.length === 0 ? <li className="jv-note">{S.timers.empty}</li> : timers.map((t) => (
+          <li key={t.id} className="jv-timer-row" style={{ "--p": Math.max(0, (t.end - now.getTime()) / t.total) } as CSSProperties}>
+            <span><b>{t.label || S.timers.unnamed}</b><small>{S.timers.span(Math.round(t.total / 1000))}</small></span>
+            <b className="jv-timer-left">{clock((t.end - now.getTime()) / 1000)}</b>
+            <button type="button" className="jv-icon" aria-label={S.timers.cancel(t.label)} onClick={() => cancelTimer(t.id)}><X size={13} aria-hidden /></button>
+          </li>
+        ))}</ul>
       </div>}
       {tab === "memory" && <div className="jv-tab" role="tabpanel">
         <p className="jv-note">{T.memoryHint}</p>
@@ -452,19 +596,23 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       ))}</ol>
     </Panel>
   );
-  const cols: ReactNode[][] = size.layout === "wide" ? [[when, gauges, upNext], [system, modules], [center], [convo]]
-    : size.layout === "std" ? [[when, gauges, convo], [center], [system, modules, upNext]]
-    : [[center], [convo, when, gauges], [system, modules, upNext]];
+  const cols: ReactNode[][] = size.layout === "wide" ? [[when, gauges, upNext], [system, power, modules], [center], [convo]]
+    : size.layout === "std" ? [[when, gauges, convo], [center], [system, power, modules, upNext]]
+    : [[center], [convo, when, gauges], [system, power, modules, upNext]];
 
   return (
-    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title} onPointerDown={ripple}>
+    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title} onPointerDown={ripple} onPointerMove={aim}>
       <Dust />
+      <div className="jv-alert" aria-hidden />
+      <div className="jv-reticle" aria-hidden><i className="h" /><i className="v" /><span className="ring" /><b /></div>
+      <div className="jv-stream l" aria-hidden>{STREAM}</div><div className="jv-stream r" aria-hidden>{STREAM}</div>
       {ripples.map((r) => <span key={r.id} className="jv-ripple" style={{ left: r.x, top: r.y }} aria-hidden onAnimationEnd={() => setRipples((rs) => rs.filter((x) => x.id !== r.id))} />)}
       <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
       <div className="jv-stage" style={{ zoom: size.z }}>
         <ol className="jv-days" aria-hidden>
           {Array.from({ length: days }, (_, i) => <li key={i} className={i + 1 === now.getDate() ? "on" : i + 1 < now.getDate() ? "past" : ""}>{String(i + 1).padStart(2, "0")}</li>)}
         </ol>
+        <div className="jv-ticker" aria-label={J.ticker}><div><span>{ticker}</span><span aria-hidden>{ticker}</span></div></div>
         <div className="jv-grid">{cols.map((c, i) => <div key={i} className="jv-col">{c}</div>)}</div>
         <nav className="jv-dock" aria-label={J.dock}>
           <DockButton icon={mic.on ? Mic : MicOff} label={mic.on ? J.mute : J.unmute} on={mic.on} onClick={onMic} kind="mic" />
@@ -473,6 +621,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <DockButton icon={voice === "loading" ? LoaderCircle : Volume2} label={T.hearIt} onClick={hear} disabled={voice === "loading" || !conf?.jarvis} />
           <DockButton icon={AppWindow} label={T.hud} on={!!conf?.hud} onClick={() => setConfKey("hud", !conf?.hud)} disabled={!conf} />
           <DockButton icon={full ? Minimize : Maximize} label={full ? J.exitFull : J.full} on={full} onClick={onFull} />
+          <DockButton icon={sounds ? Volume2 : VolumeX} label={sounds ? J.sounds : J.soundsOff} on={sounds} onClick={toggleSounds} />
           <DockButton icon={House} label={J.tasks} onClick={() => onNav("home")} />
           <DockButton icon={Gear} label={T.title} onClick={() => onNav("settings")} />
         </nav>
