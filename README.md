@@ -63,7 +63,7 @@ On by default; switch it off in Settings > Jarvis.
 - **It talks back.** When a task finishes or needs your reply, Nebula reads its answer aloud. When it needs your approval, it says what for.
 - **A butler's manners.** The agent addresses you as "sir", keeps its replies short and spoken-friendly, and the home screen greets you by the time of day.
 
-Voice typing and the voice are Windows' own: nothing extra is installed and no audio is sent anywhere by Nebula. For a British accent, add an English (United Kingdom) voice in Windows Settings > Time & language > Speech; Nebula picks it automatically.
+Voice typing and the voice are Windows' own: nothing extra is installed and Nebula itself never records or sends audio. Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings; the spoken replies use the voices installed on your PC. For a British accent, add an English (United Kingdom) voice in Windows Settings > Time & language > Speech; Nebula picks it automatically.
 
 ## Install
 
