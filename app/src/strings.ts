@@ -149,6 +149,7 @@ export const S = {
     micOnHint: "Listening. Just say what to do, or \"stop\". Mute when you're talking to someone else.",
     micOffHint: "Muted. Unmute and just talk: Nebula does what you say.",
     log: "Conversation",
+    tagline: "Autonomous desktop agent · voice interface",
     dock: "Controls",
     full: "Full screen",
     exitFull: "Exit full screen",

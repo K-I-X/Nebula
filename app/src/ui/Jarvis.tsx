@@ -2,7 +2,7 @@
 // the middle with diagnostic wings and the time on its outer ring; date, gauges and the conversation
 // on the left; system, modules and the queue on the right; a dock of round buttons at the bottom.
 // The whole HUD scales to fill the window (up to 5120 x 1440 and beyond); super-wide screens get
-// five columns instead of three. The microphone is Nebula's own (Mute / Unmute), not Windows'.
+// four columns instead of three. The microphone is Nebula's own (Mute / Unmute), not Windows'.
 import "@fontsource-variable/orbitron";
 import "@fontsource/rajdhani/500.css";
 import "@fontsource/rajdhani/600.css";
@@ -106,26 +106,45 @@ function DateRing({ now }: { now: Date }) {
 }
 
 /** The core: the arc reactor with the neural sphere, inside a wider frame of scales and two
- *  diagnostic wings (CPU and memory history), with the time riding the outer ring. */
+ *  diagnostic wings (CPU and memory history), with the time riding the outer ring, two level
+ *  ladders at the sides, and a hologram projector underneath casting the beam it floats in. */
 function Hub({ mode, now, hist, stats }: { mode: string; now: Date; hist: { cpu: number[]; mem: number[] }; stats: Stats }) {
   const wing = (data: number[], a0: number, a1: number) => data.map((v, i) => {
     const a = a0 + ((a1 - a0) * (i + 0.5)) / HIST;
     return <path key={i} d={`M${pt(258, a)} L${pt(264 + (v / 100) * 60, a)}`} />;
   });
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const ladder = (x: number, pct: number | null, label: string) => (
+    <g className="f-ladder">
+      {Array.from({ length: 21 }, (_, i) => <path key={i} d={`M${x},${-250 + i * 16} h${(i % 5 ? 10 : 18) * Math.sign(-x)}`} className={i % 5 ? "" : "major"} />)}
+      <path className="f-ladder-fill" d={`M${x - 4 * Math.sign(x)},70 V${70 - ((pct ?? 0) / 100) * 320}`} />
+      <path className="f-ladder-mark" d={`M${x + 24 * Math.sign(-x)},${70 - ((pct ?? 0) / 100) * 320} l${10 * Math.sign(-x)},-6 v12 z`} />
+      <text x={x} y={-266} className="k" textAnchor="middle">{label}</text>
+    </g>
+  );
   return (
     <div className="jv-hub" aria-hidden>
       <div className="jv-hub-in">
-        <svg className="jv-frame" viewBox="-480 -330 960 600">
+        <svg className="jv-frame" viewBox="-480 -330 960 660">
           <defs>
+            <linearGradient id="jv-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#8fd0ff" stopOpacity="0.55" /><stop offset="0.6" stopColor="#3fa9ff" stopOpacity="0.16" /><stop offset="1" stopColor="#3fa9ff" stopOpacity="0" /></linearGradient>
+            <radialGradient id="jv-pad"><stop offset="0" stopColor="#bfe6ff" stopOpacity="0.9" /><stop offset="0.35" stopColor="#3fa9ff" stopOpacity="0.45" /><stop offset="1" stopColor="#3fa9ff" stopOpacity="0" /></radialGradient>
             <path id="jv-time-path" d={arc(268, -160, -112)} />
             <path id="jv-wing-l" d={arc(346, 210, 146)} />
             <path id="jv-wing-r" d={arc(346, -32, 34)} />
           </defs>
+          <path className="f-beam" d="M-70,300 L70,300 L230,-20 L-230,-20 Z" fill="url(#jv-beam)" />
+          <g className="f-pad">
+            <ellipse cx="0" cy="300" rx="230" ry="30" fill="url(#jv-pad)" className="glow" />
+            <ellipse cx="0" cy="300" rx="215" ry="27" /><ellipse cx="0" cy="300" rx="165" ry="20" className="dash" /><ellipse cx="0" cy="300" rx="110" ry="13" /><ellipse cx="0" cy="300" rx="60" ry="7" className="hot" />
+          </g>
+          <circle r="214" className="f-ring seg" /><circle r="222" className="f-ring dots" />
+          {[-120, -90, -60, -30].map((a) => { const [x, y] = pt(256, a).split(","); return <text key={a} x={x} y={y} className="f-deg" textAnchor="middle" transform={`rotate(${a + 90} ${x} ${y})`}>{String((a + 450) % 360).padStart(3, "0")}</text>; })}
+          {ladder(-440, stats.cpu, J.load)}{ladder(440, stats.mem?.pct ?? null, J.ram)}
           <g className="f-scale">
             {Array.from({ length: 71 }, (_, i) => -160 + i * 2).map((a, i) => <path key={a} d={`M${pt(i % 5 ? 232 : 225, a)} L${pt(242, a)}`} className={i % 5 ? "" : "major"} />)}
           </g>
-          <path className="f-north" d={`M${pt(248, -90)} L${pt(262, -93)} L${pt(262, -87)} Z`} />
+          <path className="f-north" d={`M${pt(266, -90)} L${pt(280, -93)} L${pt(280, -87)} Z`} />
           <text className="f-time"><textPath href="#jv-time-path">{time}</textPath></text>
           <path className="f-thin" d={arc(294, -100, -20)} />
           <path className="f-thin" d={arc(302, -150, -110)} />
@@ -302,10 +321,13 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   );
   const center = (
     <div key="center" className="jv-center">
-      <h1 className="jv-word" data-text="NEBULA">NEBULA</h1>
+      <div className="jv-title"><h1 className="jv-word" data-text="NEBULA">NEBULA</h1><p>{J.tagline}</p></div>
       <Hub mode={mode} now={now} hist={hist} stats={stats} />
-      <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
-      <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
+      <div className="jv-voice">
+        <div className={`jv-eq ${mode}`} aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
+        <p className={`jv-mode ${mode}`} aria-live="polite"><i aria-hidden />{J.modes[mode]}</p>
+        <div className={`jv-eq ${mode} flip`} aria-hidden>{Array.from({ length: 20 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
+      </div>
       {ask ? (
         <div className="jv-ask" role="alert">
           <p>{ask.action}</p>
@@ -401,7 +423,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       ))}</ol>
     </Panel>
   );
-  const cols: ReactNode[][] = size.layout === "wide" ? [[when, gauges], [system, upNext], [center], [convo], [modules]]
+  const cols: ReactNode[][] = size.layout === "wide" ? [[when, gauges, upNext], [system, modules], [center], [convo]]
     : size.layout === "std" ? [[when, gauges, convo], [center], [system, modules, upNext]]
     : [[center], [convo, when, gauges], [system, modules, upNext]];
 
