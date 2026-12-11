@@ -30,6 +30,7 @@ pub fn list() -> Vec<String> { with(|q| q.clone()) }
 
 /// Start `text` now if nothing is running, else add it to the queue. Ok("started" | "queued").
 pub fn add(text: &str) -> Result<&'static str, String> {
+    let text = crate::routines::resolve(text.trim(), &crate::routines::load());
     let text = text.trim();
     if text.is_empty() { return Err(strings::EMPTY_TASK.into()); }
     if !brain::running() && with(|q| q.is_empty()) && !STARTING.load(SeqCst) {

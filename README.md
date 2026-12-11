@@ -72,7 +72,12 @@ The voice downloads once, the first time Nebula speaks (about 85 MB: the Piper e
 - **Phone dashboard.** Settings > Phone > switch it on, then on your phone (same Wi-Fi) open the address it shows and enter the 6-digit code. From the phone you can send tasks, reply, approve or deny, and stop. It only answers devices on your local network, the code changes every time you switch it on, and 5 wrong codes lock it for a minute. It's plain HTTP, so use it on your home Wi-Fi, not public Wi-Fi.
 - **HUD window.** A small always-on-top window at the top right with Nebula's status, the step it's on or its last reply, Approve and Deny when it needs you, and its own task box and mic. Ctrl+Alt+Space talks into it. Close it with its X (Settings > Jarvis > HUD window brings it back).
 
-These features were inspired by FatihMakes's [Mark-LVIII](https://github.com/FatihMakes/Mark-LVIII); the code is Nebula's own.
+- **Wake word.** Settings > Jarvis > Wake word: say "Hey Nebula" and it starts listening, no hotkey. Windows' own offline speech recognizer listens for just that phrase; nothing is recorded or sent. Off until you switch it on, because it keeps the microphone open.
+- **Routines.** Settings > Routines: save a task under a name (for example "Morning briefing"), optionally at a daily time. Run it from its button on the home screen, or type or say its name, from the window, the HUD or your phone.
+- **Knowledge.** Settings > Knowledge > Add folder: the agent can search your notes, Word files, PDFs and text files in those folders, and read the ones it needs. It can't read anything outside them.
+- **Local (free).** A third agent next to Claude and ChatGPT: a free model running on your PC with [Ollama](https://ollama.com), so no account at all. Install the Codex CLI (`npm install -g @openai/codex`) and Ollama, run `ollama pull gpt-oss:20b` (or pick another model in Settings), then choose **Local** in the agent menu. It's slower and less reliable at using apps than Claude or ChatGPT, and needs a strong PC.
+
+These features were inspired by FatihMakes's [Mark-LVIII](https://github.com/FatihMakes/Mark-LVIII) and [OpenUltron](https://github.com/codeWithNitish01/OpenUltron); the code is Nebula's own.
 
 ## Install
 
@@ -86,7 +91,7 @@ Tested on Windows 11. Windows 10 with the WebView2 runtime should work but hasn'
 
 **SmartScreen.** The builds are not code-signed yet, so Windows shows "Windows protected your PC" the first time. Choose **More info**, then **Run anyway**. [docs/signing.md](docs/signing.md) explains why and the plan for signing.
 
-## Sign in with Claude or ChatGPT
+## Sign in with Claude or ChatGPT, or run Local
 
 Nebula has no API keys and no account of its own. It runs an agent CLI that you have already signed in to:
 

@@ -20,6 +20,18 @@ With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech 
 
 Off until you switch it on in Settings > Phone. Then Nebula listens on port 7431 on your PC's network and answers only addresses on private networks (home and office ranges). A phone gets in with the 6-digit code shown in Settings (new each time you switch it on) and then sees the open task's messages, the queue and any approval waiting. The page and its traffic are plain HTTP on your local network.
 
+## The wake word
+
+Off until you switch it on. Then Windows' built-in speech recognizer (System.Speech, offline) listens to the microphone for "Hey Nebula" only. Nebula doesn't record or keep audio, and nothing is sent.
+
+## Knowledge folders
+
+Nebula reads only the folders you add in Settings > Knowledge, on your PC. When a task searches them, the matching snippets and any file the agent reads go to Claude or ChatGPT as part of that task (or stay on your PC with Local).
+
+## The Local agent
+
+With Local chosen, the agent runs on Ollama on your PC: tasks, screenshots and memory stay on your PC.
+
 ## Memory
 
 Facts you or the agent save are kept in `memory.json` in Nebula's folder and added to the instructions of every task, so they are sent to Claude or ChatGPT with each task. Delete them in Settings > Memory.

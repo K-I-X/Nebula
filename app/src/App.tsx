@@ -11,7 +11,7 @@ import { Sidebar } from "./ui/Sidebar";
 import { Settings } from "./ui/Settings";
 import { UpdateCard, showUpdate, useUpdate } from "./ui/UpdateCard";
 import { Button, IconButton, Menu, Toast } from "./ui/primitives";
-import { agentItems, IDEA_APPS, SPEEDS } from "./ui/options";
+import { agentItems, IDEA_APPS, SPEEDS, type Agent } from "./ui/options";
 import { AppIcon } from "./ui/AppIcon";
 import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
@@ -54,7 +54,8 @@ function useTitlebar() {
 }
 
 export default function App({ initial = "home" as Screen }: { initial?: Screen }) {
-  const [agent, setAgent] = useState<"claude" | "codex">("claude");
+  const [agent, setAgent] = useState<Agent>("claude");
+  const [routines, setRoutines] = useState<{ name: string; task: string; at: string }[]>([]);
   const [brain, setBrain] = useState<Brain>({ state: "checking", text: S.checking });
   const [runs, setRuns] = useState<RunMeta[] | null>(null);
   const [view, setView] = useState<View>(empty);
@@ -98,7 +99,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     setBrain({ state: "checking", text: S.checking });
     invoke<Brain>("check_brain", b ? { brain: b } : {}).then(set).catch((e) => set({ state: "missing", text: String(e) }));
   };
-  const pickAgent = (b: "claude" | "codex") => {
+  const pickAgent = (b: Agent) => {
     if (b === agent) return;
     setAgent(b); invoke("set_brain", { brain: b }).catch((e) => flash(String(e))); check(b);
     // in an open task the next message goes to the new brain: say so once in the thread (a second switch replaces the line)
@@ -117,7 +118,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const sideOpen = small ? sideSmall : side;
 
   useEffect(() => {
-    invoke<string>("get_brain").then((b) => b === "codex" && setAgent("codex")).catch(() => {});
+    invoke<string>("get_brain").then((b) => (b === "codex" || b === "local") && setAgent(b)).catch(() => {});
+    invoke<{ name: string; task: string; at: string }[]>("get_routines").then(setRoutines).catch(() => {});
     check();
     refreshRuns();
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
@@ -140,9 +142,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     const un3 = listen("jarvis-listen", () => talkRef.current());
     const un4 = listen<string[]>("queue", ({ payload }) => setQueue(payload));
     const un5 = listen<string>("queue-error", ({ payload }) => flash(String(payload)));
+    const un6 = listen<{ name: string; task: string; at: string }[]>("routines", ({ payload }) => setRoutines(payload));
     const onResize = () => { setNarrow(window.innerWidth < NARROW); setSmall(window.innerWidth < SMALL); };
     window.addEventListener("resize", onResize);
-    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); window.removeEventListener("resize", onResize); };
+    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); un6.then((f) => f()); window.removeEventListener("resize", onResize); };
   }, []);
 
   const steps = view.items.filter((i): i is { k: "step" } & Step => i.k === "step");
@@ -237,7 +240,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       <IconButton icon={Mic} label={S.jarvis.talkTip} tip="top" size={16} onClick={talk} disabled={!ready || running} />
       <Menu label={S.controls.agent} value={agent} disabled={!!liveRun} title={liveRun ? S.controls.agentBusy : undefined}
         lead={brain.state === "checking" ? <LoaderCircle size={14} className="spin" aria-hidden /> : <span className={`dot ${ready ? "ok" : "bad"}`} aria-hidden />}
-        items={agentItems()} onPick={(v) => pickAgent(v as "claude" | "codex")} />
+        items={agentItems()} onPick={(v) => pickAgent(v as Agent)} />
       <Menu label={S.controls.speed} value={speed} disabled={!!liveRun} title={liveRun ? S.controls.agentBusy : undefined} items={SPEEDS.map(([value, label, hint]) => ({ value, label, hint }))} onPick={pickSpeed} />
     </>
   );
@@ -276,6 +279,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
           </div>
         )}
         <div className="ideas" role="list" aria-label={S.home.suggestions}>
+          {routines.map((r) => (
+            <button key={`r-${r.name}`} type="button" role="listitem" className="idea" title={r.task} disabled={!ready}
+              onClick={() => invoke<string>("queue_task", { text: r.task }).then((v) => v === "queued" && flash(S.queue.added)).catch((e) => flash(String(e)))}><Play size={14} aria-hidden />{r.name}</button>
+          ))}
           {S.home.ideas.map(([label, t], i) => (
             <button key={t} type="button" role="listitem" className="idea" title={t} onClick={() => { setInput(t); inputRef.current?.focus(); }}><AppIcon appKey={IDEA_APPS[i]} size={18} />{label}</button>
           ))}

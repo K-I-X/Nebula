@@ -9,7 +9,7 @@ pub fn get_settings() -> Value {
     json!({
         "speed": c.motion, "pauseOnUser": c.pause_on_user, "pauseIdleMs": c.user_pause_idle_ms,
         "agentCursor": c.agent_cursor, "cursorRipple": c.cursor_ripple, "maxDim": c.max_dim, "theme": c.theme,
-        "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis, "hud": c.hud,
+        "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis, "hud": c.hud, "localModel": c.local_model,
         "home": config::path("").display().to_string(), "version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -24,6 +24,11 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
         "cursorRipple" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.cursor_ripple = v) }
         "updateAuto" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.update_auto = v) }
         "jarvis" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.jarvis = v) }
+        "localModel" => {
+            // an Ollama model name: letters, digits and . _ - : / only (it's passed to Codex on the command line)
+            let v = value.as_str().map(str::trim).filter(|v| !v.is_empty() && v.len() <= 80 && v.chars().all(|c| c.is_ascii_alphanumeric() || "._-:/".contains(c))).ok_or_else(bad)?.to_string();
+            config::update(|c| c.local_model = v)
+        }
         "updateBeta" => {
             let v = value.as_bool().ok_or_else(bad)?;
             config::update(|c| c.update_beta = v);

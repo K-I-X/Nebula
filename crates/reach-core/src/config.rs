@@ -57,6 +57,10 @@ pub struct Config {
     pub phone: bool,
     /// The small always-on-top HUD window (app only)
     pub hud: bool,
+    /// "Hey Nebula" wake word (app only), off until switched on: it keeps the microphone open
+    pub wake: bool,
+    /// The Ollama model the Local agent runs (Codex --oss)
+    pub local_model: String,
     #[serde(skip)]
     pub token: String,
 }
@@ -83,6 +87,8 @@ impl Default for Config {
             jarvis: true,
             phone: false,
             hud: true,
+            wake: false,
+            local_model: "gpt-oss:20b".into(),
             token: String::new(),
         }
     }

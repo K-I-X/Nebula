@@ -8,6 +8,10 @@ Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 - **Personal memory**: the agent saves and forgets facts about you (remember / forget tools) and every task starts with them; Settings > Memory to view, add and delete.
 - **Background tasks**: tasks added while one runs wait in a queue (Up next) and start one after another.
 - **Phone dashboard** (off by default): send tasks, reply, approve and stop from a phone on the same network, paired with a 6-digit code.
+- **Wake word** (off by default): "Hey Nebula" starts listening, with Windows' offline speech recognizer.
+- **Routines**: named tasks, run by button, by name (typed or said) or every day at a set time.
+- **Knowledge**: search_knowledge and read_knowledge tools over folders you choose (text, Word, PDF).
+- **Local agent**: Codex's --oss mode on a model in Ollama on your PC; free, no account.
 - **HUD window**: a small always-on-top status window with a task box and mic; Ctrl+Alt+Space talks into it.
 - New name and logo (a spiral galaxy), its own data folder (`%LOCALAPPDATA%\Nebula`, `~/.nebula`) and app id, so it can sit next to Reach.
 - Updates come from K-I-X/Nebula's releases.

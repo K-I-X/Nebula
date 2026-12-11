@@ -1,7 +1,8 @@
 import { S } from "../strings";
 
 // Keys are fixed; labels and hints live in strings.ts.
-export const AGENTS = [["claude", S.agents.claude], ["codex", S.agents.codex]] as const;
+export const AGENTS = [["claude", S.agents.claude], ["codex", S.agents.codex], ["local", S.agents.local]] as const;
+export type Agent = (typeof AGENTS)[number][0];
 /** The model picker's items: plain names, no service marks. */
 export const agentItems = () => AGENTS.map(([value, label]) => ({ value, label, hint: S.agentHints[value] || undefined }));
 export const SPEEDS = (["instant", "fast", "smooth"] as const).map((k) => [k, S.speeds[k].label, S.speeds[k].hint] as const);

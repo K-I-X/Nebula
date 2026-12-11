@@ -28,6 +28,18 @@ const NO_WINDOW: u32 = 0x0800_0000;
 /// One download or synthesis at a time; the WAV that is playing stays alive here.
 static BUSY: Mutex<()> = Mutex::new(());
 static PLAYING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+static SPEAKING_UNTIL: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
+/// Nebula's voice is playing (so the wake word ignores what it hears).
+pub fn speaking() -> bool { SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t > std::time::Instant::now()) }
+
+/// A 16-bit PCM WAV's length from its header (Piper writes plain 44-byte headers).
+fn wav_secs(wav: &[u8]) -> f64 {
+    if wav.len() < 44 { return 0.0; }
+    let n = |i: usize, k: usize| wav[i..i + k].iter().rev().fold(0u64, |a, b| a << 8 | *b as u64);
+    let bytes_per_sec = n(28, 4).max(1);
+    (wav.len() as f64 - 44.0) / bytes_per_sec as f64
+}
 
 fn dir() -> PathBuf { config::path("voice") }
 fn exe() -> PathBuf { dir().join("piper").join("piper.exe") }
@@ -91,6 +103,7 @@ fn synth(text: &str) -> Result<Vec<u8>, String> {
 
 fn stop() {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_PURGE};
+    *SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = None;
     unsafe { let _ = PlaySoundW(windows::core::PCWSTR::null(), None, SND_PURGE); }
 }
 
@@ -98,6 +111,7 @@ fn play(wav: Vec<u8>) {
     use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
     let mut cur = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
     stop(); // the old buffer must not be freed while it plays
+    *SPEAKING_UNTIL.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now() + std::time::Duration::from_secs_f64(wav_secs(&wav) + 0.7));
     *cur = wav;
     unsafe { let _ = PlaySoundW(windows::core::PCWSTR(cur.as_ptr() as _), None, SND_MEMORY | SND_ASYNC | SND_NODEFAULT); }
 }

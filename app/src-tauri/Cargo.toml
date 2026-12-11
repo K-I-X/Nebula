@@ -24,6 +24,9 @@ semver = "1"
 # the phone dashboard's local web server (the same versions reach-core already uses)
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "sync", "time"] }
+# the knowledge store reads Word (.docx is a zip of XML) and PDF files
+zip = { version = "2", default-features = false, features = ["deflate"] }
+pdf-extract = "0.9"
 
 [features]
 # Embed dist/ (plain cargo builds; the tauri CLI also sets this for bundles).

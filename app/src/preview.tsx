@@ -60,6 +60,9 @@ mockIPC((cmd, args) => {
   if (cmd === "get_memory") return ["The user's name is Sam", "The user's sister is called Mia"];
   if (cmd === "phone_state") return { on: false };
   if (cmd === "voice_state") return "ready";
+  if (cmd === "get_routines") return [{ name: "Morning briefing", task: "Open Outlook and read me today's meetings", at: "07:30" }];
+  if (cmd === "wake_state") return { on: true, listening: true, error: "" };
+  if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
   if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "system", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;
 }, { shouldMockEvents: true });

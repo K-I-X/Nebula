@@ -547,3 +547,7 @@ pre { font: var(--t13) / 1.55 var(--mono); background: var(--raised); border-rad
 .mem-add input { flex: 1; min-width: 0; height: 36px; padding: 0 var(--s3); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t14); }
 .phone-info { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s3); margin: var(--s2) 0; font-size: var(--t14); }
 .phone-info b { font-family: var(--mono); font-weight: 500; user-select: all; }
+.routine-add { display: grid; grid-template-columns: 1fr auto; gap: var(--s2); }
+.routine-add input { min-width: 0; height: 36px; padding: 0 var(--s3); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: var(--t14); }
+.routine-add .wide { grid-column: 1 / -1; }
+.routine-add .btn { justify-self: start; }

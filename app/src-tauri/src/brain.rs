@@ -18,7 +18,7 @@ const NO_WINDOW: u32 = 0x0800_0000;
 
 struct Run {
     id: String,
-    /// "claude" | "codex"
+    /// "claude" | "codex" | "local" (Codex on a model running in Ollama on this PC)
     brain: String,
     /// Codex thread id, for `codex exec resume` on a follow-up.
     thread: Option<String>,
@@ -129,11 +129,28 @@ pub fn find_codex() -> Option<PathBuf> {
 }
 
 /// Display name of a brain; also the agent name in the prompt and on the overlay.
-pub fn agent_name(brain: &str) -> &'static str { if brain == "codex" { strings::AGENT_CODEX } else { strings::AGENT_CLAUDE } }
+pub fn agent_name(brain: &str) -> &'static str { match brain { "codex" => strings::AGENT_CODEX, "local" => strings::AGENT_LOCAL, _ => strings::AGENT_CLAUDE } }
+
+/// Brains that run through the Codex CLI: ChatGPT, and Local (Codex's --oss mode with Ollama).
+fn codexish(brain: &str) -> bool { brain == "codex" || brain == "local" }
+
+/// Ollama is running on this PC and has the Local agent's model. Ok(()) or the message to show.
+fn ollama_ready() -> Result<(), String> {
+    let model = config::get().local_model;
+    let url = "http://127.0.0.1:11434/api/tags";
+    let tags: Value = crate::update::agent(url).get(url).call().map_err(|_| strings::local_no_ollama(&model))?
+        .into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or_else(|| strings::local_no_ollama(&model))?;
+    let base = |n: &str| n.trim_end_matches(":latest").to_string();
+    let has = tags["models"].as_array().into_iter().flatten().filter_map(|m| m["name"].as_str()).any(|n| base(n) == base(&model));
+    if has { Ok(()) } else { Err(strings::local_no_model(&model)) }
+}
 
 /// App copy for a brain. The prompt file's messages are written for Claude; for ChatGPT the
 /// name and the sign-in command are swapped.
 fn brain_msg(p: &prompts::Prompts, brain: &str, label: &str) -> String {
+    if brain == "local" {
+        return match label { "Not installed" => strings::LOCAL_NOT_INSTALLED.into(), _ => p.msg(label).replace(strings::AGENT_CLAUDE, strings::AGENT_LOCAL) };
+    }
     if brain != "codex" { return p.msg(label); }
     match label {
         "Not installed" => strings::CODEX_NOT_INSTALLED.into(),
@@ -148,8 +165,12 @@ pub async fn check_brain(brain: Option<String>) -> Value {
     tauri::async_runtime::spawn_blocking(move || {
         let p = prompts::load();
         let name = agent_name(&brain);
-        let found = if brain == "codex" { find_codex() } else { find_claude() };
+        let found = if codexish(&brain) { find_codex() } else { find_claude() };
         let Some(exe) = found else { return json!({ "state": "missing", "text": brain_msg(&p, &brain, "Not installed") }) };
+        // Local needs no sign-in: it's ready when Ollama has the model
+        if brain == "local" {
+            return match ollama_ready() { Ok(()) => json!({ "state": "ready", "text": strings::local_ready(&config::get().local_model), "prompts": p.source }), Err(e) => json!({ "state": "signed_out", "text": e }) };
+        }
         let logged_in = if brain == "codex" {
             // `codex login status`: exit 0 and "Logged in using ChatGPT" (or an API key) when signed in
             Command::new(&exe).args(["login", "status"]).creation_flags(NO_WINDOW).output().ok()
@@ -166,11 +187,11 @@ pub async fn check_brain(brain: Option<String>) -> Value {
 #[tauri::command]
 pub fn get_brain() -> String {
     let b = std::fs::read_to_string(config::home().join("brain.txt")).unwrap_or_default();
-    if b.trim() == "codex" { "codex".into() } else { "claude".into() }
+    match b.trim() { "codex" => "codex".into(), "local" => "local".into(), _ => "claude".into() }
 }
 #[tauri::command]
 pub fn set_brain(brain: String) -> Result<(), String> {
-    if !matches!(brain.as_str(), "claude" | "codex") { return Err(strings::UNKNOWN_BRAIN.into()); }
+    if !matches!(brain.as_str(), "claude" | "codex" | "local") { return Err(strings::UNKNOWN_BRAIN.into()); }
     std::fs::write(config::home().join("brain.txt"), &brain).map_err(|e| e.to_string())
 }
 
@@ -236,6 +257,7 @@ pub fn gate(tool: &str, args: &mut Map<String, Value>) -> Option<ActResult> {
     }
     if tool == "request_approval" { return Some(request_approval(args)); }
     if let Some(r) = crate::memory::tool(tool, args) { return Some(r); }
+    if let Some(r) = crate::knowledge::tool(tool, args) { return Some(r); }
     if let Some(msg) = admin_block(tool, args) { return Some(ActResult::fail(msg)); }
     if let Some(msg) = fence_block(tool, args) { return Some(ActResult::fail(msg)); }
     if tool == "screenshot" {
@@ -362,7 +384,7 @@ pub fn start(text: String) -> Result<String, String> {
     end_current(); // a finished run may still be waiting for a reply
     let p = prompts::load();
     let brain = get_brain();
-    let exe = if brain == "codex" { find_codex() } else { find_claude() }.ok_or_else(|| brain_msg(&p, &brain, "Not installed"))?;
+    let exe = if codexish(&brain) { find_codex() } else { find_claude() }.ok_or_else(|| brain_msg(&p, &brain, "Not installed"))?;
     let agent = agent_name(&brain).to_string();
     let id = util::now_iso().replace([':', '-'], "").replace('T', "-");
     let dir = home_runs().join(&id);
@@ -391,7 +413,7 @@ fn spawn_brain(brain: &str, exe: &PathBuf, dir: &PathBuf, task: &str) -> Result<
     let p = prompts::load();
     std::fs::write(dir.join("system.md"), prompts::system_for(&p, agent_name(brain))).map_err(|e| e.to_string())?;
     let (port, token) = crate::MCP.get().cloned().ok_or(strings::SERVER_DOWN)?;
-    let mut child = if brain == "codex" { codex_cmd(exe, dir, None).spawn().map_err(strings::codex_start_failed)? } else {
+    let mut child = if codexish(brain) { codex_cmd(exe, dir, None, brain == "local").spawn().map_err(strings::codex_start_failed)? } else {
     let mcp = write_mcp_config(port, &token).map_err(|e| e.to_string())?;
     Command::new(exe)
         .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
@@ -406,7 +428,7 @@ fn spawn_brain(brain: &str, exe: &PathBuf, dir: &PathBuf, task: &str) -> Result<
         .spawn().map_err(strings::claude_start_failed)?
     };
     let mut stdin = child.stdin.take();
-    if brain == "codex" {
+    if codexish(brain) {
         if let Some(mut s) = stdin.take() { let _ = s.write_all(task.as_bytes()); }
     } else if let Some(s) = stdin.as_mut() { let _ = writeln!(s, "{}", user_line(task)); let _ = s.flush(); }
     Ok((child, stdin))
@@ -430,7 +452,7 @@ fn read_output(mut child: std::process::Child, dir: PathBuf, id: String, brain: 
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
             append(&dir, "events.jsonl", &line);
-            if let Ok(v) = serde_json::from_str::<Value>(&line) { if brain == "codex" { on_codex(&dir, &v) } else { on_stream(&dir, &v) } }
+            if let Ok(v) = serde_json::from_str::<Value>(&line) { if codexish(&brain) { on_codex(&dir, &v) } else { on_stream(&dir, &v) } }
         }
         let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(-1);
         finish(&id, pid, code);
@@ -440,7 +462,7 @@ fn read_output(mut child: std::process::Child, dir: PathBuf, id: String, brain: 
 /// `codex exec` with only Nebula's MCP server: Codex's own shell, computer-use, browser, web
 /// search, plugins and user config are off, so every action goes through Nebula's gate.
 /// The prompt comes on stdin. `resume` = Codex thread id of a follow-up.
-fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>) -> Command {
+fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>, local: bool) -> Command {
     let (port, token) = crate::MCP.get().cloned().unwrap_or_default();
     let work = config::home().join("work");
     let mut c = Command::new(exe);
@@ -451,6 +473,8 @@ fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>) -> Command {
         .arg("-c").arg(format!("model_instructions_file={}", dir.join("system.md").display()))
         .arg("-c").arg(format!("mcp_servers.reach.url=http://127.0.0.1:{port}/mcp"))
         .args(["-c", "mcp_servers.reach.bearer_token_env_var=REACH_MCP_TOKEN", "-c", "mcp_servers.reach.tool_timeout_sec=600", "-c", "mcp_servers.reach.required=true"]);
+    // Local: Codex's open-source mode, on the model in Ollama on this PC (no account)
+    if local { c.arg("--oss").arg("-m").arg(config::get().local_model); }
     for f in ["shell_tool", "unified_exec", "computer_use", "browser_use", "browser_use_external", "in_app_browser", "apps", "plugins",
               "image_generation", "multi_agent", "goals", "memories", "skill_mcp_dependency_install", "tool_suggest"] {
         c.args(["--disable", f]);
@@ -593,7 +617,7 @@ fn finish(id: &str, pid: u32, code: i32) {
         let tail: String = tail.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n");
         ui(&dir, json!({ "type": "status", "level": "error", "text": strings::brain_crashed(&brain_msg(&prompts::load(), &brain, "Brain crashed"), code, &tail).trim() }), None);
         set_state("failed");
-    } else if state == "waiting" && brain != "codex" {
+    } else if state == "waiting" && !codexish(&brain) {
         set_state("done"); // Claude's process ended; a Codex run stays open for a follow-up (resume)
     }
 }
@@ -806,7 +830,7 @@ pub fn send_message(text: String) -> Result<(), String> {
     let now = get_brain();
     if now != r.brain {
         // the model was switched for this message: end the old brain, start the new one with the thread so far
-        let exe = if now == "codex" { find_codex() } else { find_claude() }.ok_or_else(|| brain_msg(&prompts::load(), &now, "Not installed"))?;
+        let exe = if codexish(&now) { find_codex() } else { find_claude() }.ok_or_else(|| brain_msg(&prompts::load(), &now, "Not installed"))?;
         let thread = std::fs::read_to_string(r.dir.join("ui.jsonl")).unwrap_or_default().lines()
             .filter_map(|l| serde_json::from_str::<Value>(l).ok())
             .filter_map(|v| match v["type"].as_str() {
@@ -826,12 +850,12 @@ pub fn send_message(text: String) -> Result<(), String> {
         // the window already shows this line (added on the switch); the log keeps it for the replay
         append(&r.dir, "ui.jsonl", &json!({ "type": "status", "level": "info", "text": strings::switched(&r.agent) }).to_string());
         codex = Some((child, r.id.clone(), now));
-    } else if r.brain == "codex" {
-        let exe = find_codex().ok_or_else(|| brain_msg(&prompts::load(), "codex", "Not installed"))?;
-        let mut child = codex_cmd(&exe, &r.dir, r.thread.as_deref()).spawn().map_err(strings::codex_start_failed)?;
+    } else if codexish(&r.brain) {
+        let exe = find_codex().ok_or_else(|| brain_msg(&prompts::load(), &r.brain, "Not installed"))?;
+        let mut child = codex_cmd(&exe, &r.dir, r.thread.as_deref(), r.brain == "local").spawn().map_err(strings::codex_start_failed)?;
         if let Some(mut s) = child.stdin.take() { let _ = s.write_all(text.trim().as_bytes()); }
         r.pid = child.id();
-        codex = Some((child, r.id.clone(), "codex".to_string()));
+        codex = Some((child, r.id.clone(), r.brain.clone()));
     } else {
         let s = r.stdin.as_mut().unwrap();
         writeln!(s, "{}", user_line(text.trim())).and_then(|_| s.flush()).map_err(|e| e.to_string())?;

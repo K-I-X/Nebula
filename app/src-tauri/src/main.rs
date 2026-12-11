@@ -4,9 +4,12 @@
 
 mod brain;
 mod desk;
+mod knowledge;
 mod memory;
 mod phone;
 mod queue;
+mod routines;
+mod wake;
 mod prompts;
 mod settings;
 mod strings;
@@ -31,14 +34,7 @@ fn hotkey(vk: u32, down: bool) -> bool {
     if !(held(VK_CONTROL.0 as i32) && held(VK_MENU.0 as i32)) { return false; }
     if vk == VK_SPACE.0 as u32 {
         if !config::get().jarvis { return false; }
-        std::thread::spawn(|| {
-            use tauri::Manager;
-            let Some(a) = APP.get() else { return };
-            // the HUD, when it's open, is where Jarvis listens; otherwise the main window's task box
-            if let Some(h) = a.get_webview_window("hud") { let _ = h.show(); let _ = h.set_focus(); let _ = a.emit_to("hud", "hud-listen", ()); return; }
-            if let Some(w) = a.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
-            let _ = a.emit("jarvis-listen", ());
-        });
+        std::thread::spawn(jarvis_listen);
         return true;
     }
     reach_core::stop(); // instant; the rest runs off the hook thread
@@ -47,6 +43,16 @@ fn hotkey(vk: u32, down: bool) -> bool {
         if let Some(a) = APP.get() { let _ = a.emit("hotkey-stop", ()); }
     });
     true
+}
+
+/// Ctrl+Alt+Space or the wake word: start listening. The HUD, when it's open, is where Jarvis
+/// listens; otherwise the main window's task box.
+pub fn jarvis_listen() {
+    use tauri::Manager;
+    let Some(a) = APP.get() else { return };
+    if let Some(h) = a.get_webview_window("hud") { let _ = h.show(); let _ = h.set_focus(); let _ = a.emit_to("hud", "hud-listen", ()); return; }
+    if let Some(w) = a.get_webview_window("main") { let _ = w.unminimize(); let _ = w.show(); let _ = w.set_focus(); }
+    let _ = a.emit("jarvis-listen", ());
 }
 
 /// The HUD: a small always-on-top window at the top right of the main screen (the same page, label "hud").
@@ -100,7 +106,7 @@ fn main() {
     let _ = reach_core::guard::HOOK.set(brain::guard);
     let token = reach_core::util::random_hex(32);
     let port = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())
-        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool()], memory::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
+        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool()], memory::tools(), knowledge::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
         .unwrap_or_else(|e| { config::log(&format!("app server: {e}")); 0 });
     let _ = brain::write_mcp_config(port, &token);
     let _ = MCP.set((port, token));
@@ -122,6 +128,8 @@ fn main() {
             }
             update::start();
             phone::init();
+            wake::init();
+            routines::start_scheduler();
             if config::get().hud { if let Err(e) = open_hud(app.handle()) { config::log(&format!("hud: {e}")); } }
             Ok(())
         })
@@ -134,6 +142,9 @@ fn main() {
             memory::get_memory, memory::add_memory, memory::delete_memory,
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,
+            routines::get_routines, routines::save_routine, routines::delete_routine,
+            knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
+            wake::wake_state, wake::set_wake,
             update::update_state, update::update_check, update::update_install, update::update_cancel, update::update_run, update::update_skip, update::update_later, update::update_open
         ])
         .run(tauri::generate_context!())

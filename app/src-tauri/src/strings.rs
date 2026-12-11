@@ -37,6 +37,20 @@ pub const MEMORY_SAVED: &str = "Saved to memory.";
 pub const MEMORY_KNOWN: &str = "That was already in memory.";
 pub fn memory_forgot(n: usize) -> String { if n == 0 { "Nothing in memory matched that.".into() } else { format!("Forgot {n} fact{}.", if n == 1 { "" } else { "s" }) } }
 
+pub const AGENT_LOCAL: &str = "Local";
+pub const LOCAL_NOT_INSTALLED: &str = "Local runs through the Codex CLI. Install it with `npm install -g @openai/codex` (no sign-in needed for Local), then press Retry.";
+pub fn local_no_ollama(model: &str) -> String { format!("Local needs Ollama running on this PC. Install it from ollama.com, run `ollama pull {model}`, then press Retry.") }
+pub fn local_no_model(model: &str) -> String { format!("Ollama is running but doesn't have {model} yet. Run `ollama pull {model}`, then press Retry.") }
+pub fn local_ready(model: &str) -> String { format!("Ready: {model} in Ollama on this PC. Free, no account.") }
+pub const ROUTINE_NEEDS_NAME: &str = "A routine needs a name and a task.";
+pub const ROUTINE_BAD_TIME: &str = "Use a 24-hour time like 07:30, or leave the time empty.";
+pub const KNOWLEDGE_NONE: &str = "The user hasn't added any folders to search yet (Nebula's Settings > Knowledge). Tell them, if the task needs their documents.";
+pub const KNOWLEDGE_NO_MATCH: &str = "Nothing in the user's folders matched those words. Try other keywords, or fewer.";
+pub const KNOWLEDGE_NOT_ALLOWED: &str = "That file isn't in the user's knowledge folders, so I can't read it. Use a path from search_knowledge.";
+pub const KNOWLEDGE_NOT_FOLDER: &str = "That isn't a folder on this PC.";
+pub const WAKE_NO_RECOGNIZER: &str = "Windows has no English speech recognizer installed. Add the English speech pack in Windows Settings > Time & language > Speech.";
+pub const WAKE_STOPPED: &str = "The wake word listener stopped. Check that a microphone is connected, then switch it off and on.";
+
 pub const SERVER_DOWN: &str = "Nebula server isn't running.";
 pub fn codex_start_failed(e: impl std::fmt::Display) -> String { format!("Couldn't start Codex: {e}") }
 pub fn claude_start_failed(e: impl std::fmt::Display) -> String { format!("Couldn't start Claude: {e}") }
