@@ -60,10 +60,10 @@ When a new version is published on GitHub, Nebula shows a card with Install, Rem
 On by default; switch it off in Settings > Jarvis.
 
 - **Talk to it.** Press **Ctrl+Alt+Space** anywhere (or the mic button in the task box). Nebula comes to the front and starts Windows voice typing, so you can just say the task, then press Enter.
-- **It talks back.** When a task finishes or needs your reply, Nebula reads its answer aloud. When it needs your approval, it says what for.
+- **It talks back, in its own voice.** When a task finishes or needs your reply, Nebula reads its answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC, not Windows' voices). When it needs your approval, it says what for.
 - **A butler's manners.** The agent addresses you as "sir", keeps its replies short and spoken-friendly, and the home screen greets you by the time of day.
 
-Voice typing and the voice are Windows' own: nothing extra is installed and Nebula itself never records or sends audio. Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings; the spoken replies use the voices installed on your PC. For a British accent, add an English (United Kingdom) voice in Windows Settings > Time & language > Speech; Nebula picks it automatically.
+The voice downloads once, the first time Nebula speaks (about 80 MB from Piper's GitHub releases, checked against a fixed SHA-256 before it's used), into `%LOCALAPPDATA%\Nebula\voice`; after that it speaks offline. Settings > Jarvis > **Hear it** plays a sample. Listening uses Windows voice typing (Win+H): Nebula itself never records or sends audio, but Windows voice typing may use Microsoft's online speech recognition, depending on your Windows privacy settings.
 
 ## Install
 

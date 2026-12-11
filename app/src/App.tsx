@@ -127,9 +127,10 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
         setView((v) => reduce(v, e));
         // Jarvis mode: say the reply when the turn ends, ask aloud for approvals, own up to failures
         if (e.type === "text") lastText.current = String(e.text ?? "");
-        if (jarvisRef.current && e.type === "approval") say(S.jarvis.approval(String(e.action ?? "")));
-        if (jarvisRef.current && e.type === "state" && (e.state === "waiting" || e.state === "done") && lastText.current) { say(lastText.current); lastText.current = ""; }
-        if (jarvisRef.current && e.type === "state" && e.state === "failed") say(S.jarvis.failed);
+        const speak = (t: string) => say(t).catch(() => {}); // a voice problem never gets in the way of the task
+        if (jarvisRef.current && e.type === "approval") speak(S.jarvis.approval(String(e.action ?? "")));
+        if (jarvisRef.current && e.type === "state" && (e.state === "waiting" || e.state === "done") && lastText.current) { speak(lastText.current); lastText.current = ""; }
+        if (jarvisRef.current && e.type === "state" && e.state === "failed") speak(S.jarvis.failed);
       }
       if (e.type === "start" || e.type === "state" || e.type === "step") refreshRuns();
     });

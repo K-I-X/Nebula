@@ -95,7 +95,7 @@ fn page_ok(url: &str) -> bool {
 fn loopback(url: &str) -> bool { url.starts_with("http://127.0.0.1:") || url.starts_with("http://localhost:") }
 
 /// HTTPS only (redirects included), except to the tests' loopback server.
-fn agent(url: &str) -> ureq::Agent {
+pub(crate) fn agent(url: &str) -> ureq::Agent {
     let mut b = ureq::AgentBuilder::new().timeout_connect(Duration::from_secs(10)).timeout_read(Duration::from_secs(30))
         .user_agent("Nebula-update-check").https_only(!loopback(url));
     if let Ok(tls) = native_tls::TlsConnector::new() { b = b.tls_connector(Arc::new(tls)); }

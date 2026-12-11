@@ -8,6 +8,7 @@ mod prompts;
 mod settings;
 mod strings;
 mod update;
+mod voice;
 
 use reach_core::{config, server, Engine};
 use std::path::PathBuf;
@@ -91,7 +92,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             brain::check_brain, brain::start_task, brain::send_message, brain::stop_task, brain::take_over, brain::resume, brain::get_speed, brain::set_speed, brain::list_runs, brain::load_run, brain::rename_run, brain::delete_run, brain::open_run_folder, brain::answer_approval, brain::get_brain, brain::set_brain,
             desk::app_icon, desk::list_screens, desk::screen_thumb,
-            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::dictate,
+            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::dictate, voice::speak, voice::hush, voice::voice_state,
             update::update_state, update::update_check, update::update_install, update::update_cancel, update::update_run, update::update_skip, update::update_later, update::update_open
         ])
         .run(tauri::generate_context!())

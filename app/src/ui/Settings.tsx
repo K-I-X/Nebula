@@ -26,6 +26,13 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onJarvi
 }) {
   const [s, setS] = useState<Conf | null>(null);
   const [failed, setFailed] = useState("");
+  const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
+  useEffect(() => { invoke<"ready" | "missing">("voice_state").then(setVoice).catch(() => {}); }, []);
+  const hear = () => {
+    const was = voice;
+    setVoice("loading");
+    say(S.jarvis.sample).then(() => setVoice("ready")).catch((e) => { setVoice(was); onError(String(e)); });
+  };
   const load = () => { setFailed(""); invoke<Conf>("get_settings").then(setS).catch((e) => setFailed(String(e))); };
   useEffect(load, []);
   const set = (key: keyof Conf, value: unknown) => {
@@ -55,8 +62,9 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onJarvi
                 <Switch label={T.jarvis} on={s.jarvis} onChange={(v) => { set("jarvis", v); onJarvis(v); }} />
               </Row>
               <Row title={T.talk} hint={T.talkHint}><kbd>{S.jarvis.talkKeys}</kbd></Row>
-              <Row title={T.voice} hint={T.voiceHint}>
-                <Button size="sm" icon={Volume2} disabled={!s.jarvis} onClick={() => say(S.jarvis.sample)}>{T.hearIt}</Button>
+              <Row title={T.voice} hint={voice === "missing" ? T.voiceDownload : voice === "loading" ? T.voiceLoading : T.voiceHint}>
+                <Button size="sm" icon={voice === "loading" ? LoaderCircle : Volume2} className={voice === "loading" ? "checking" : ""}
+                  disabled={!s.jarvis || voice === "loading"} onClick={hear}>{T.hearIt}</Button>
               </Row>
             </section>
             <section className="set-group" aria-labelledby="g1"><h2 id="g1">{T.groupAgent}</h2>

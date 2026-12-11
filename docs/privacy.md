@@ -12,6 +12,10 @@ Downloading an update happens only when you press **Install**, and only from tha
 
 To turn it off, clear **Settings > Updates > Check for updates automatically**. **Check now** still works when you press it. The `reach` command-line tool never checks.
 
+## The Jarvis voice
+
+With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine and the "Alan" voice from Piper's GitHub releases (two HTTPS requests to `github.com/rhasspy/piper`, about 80 MB). The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening (Ctrl+Alt+Space or the mic) is Windows voice typing; Nebula doesn't record audio.
+
 ## Sent to the AI company
 
 | What | When | Notes |

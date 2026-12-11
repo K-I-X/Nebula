@@ -1,21 +1,7 @@
-// Jarvis mode's voice: reads the agent's replies aloud with Windows' own speech voices (no network).
-// Prefers a British male voice when one is installed, then any British voice, then any English one.
+// Jarvis mode's voice: the app's own British voice (Piper "Alan", app/src-tauri/src/voice.rs), not
+// Windows' voices. The first reply downloads it once; after that it speaks offline.
+import { invoke } from "@tauri-apps/api/core";
 import { S } from "./strings";
-
-const synth: SpeechSynthesis | undefined = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-let voice: SpeechSynthesisVoice | null = null;
-
-export function pickVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  const gb = voices.filter((v) => /en[-_]GB/i.test(v.lang));
-  return gb.find((v) => /ryan|george|thomas|oliver|alfie|elliot|male/i.test(v.name))
-    ?? gb[0] ?? voices.find((v) => /^en/i.test(v.lang)) ?? voices[0] ?? null;
-}
-
-if (synth) {
-  const load = () => { voice = pickVoice(synth.getVoices()); };
-  load();
-  synth.addEventListener?.("voiceschanged", load);
-}
 
 /** What the agent wrote, as something worth hearing: no code, tables, markdown marks or long links. */
 export function plain(text: string): string {
@@ -29,19 +15,13 @@ export function plain(text: string): string {
     .slice(0, 600);
 }
 
-/** Speak `text`, cutting off whatever was being said. */
-export function say(text: string) {
+/** Speak `text`, cutting off whatever was being said. Resolves when playback starts. */
+export function say(text: string): Promise<void> {
   const t = plain(text);
-  if (!synth || !t) return;
-  synth.cancel();
-  const u = new SpeechSynthesisUtterance(t);
-  if (voice) { u.voice = voice; u.lang = voice.lang; }
-  u.rate = 1.02;
-  u.pitch = 0.92;
-  synth.speak(u);
+  return t ? invoke<void>("speak", { text: t }) : Promise.resolve();
 }
 
-export const hush = () => synth?.cancel();
+export const hush = () => { invoke("hush").catch(() => {}); };
 
 /** "Good evening, sir." for the home screen, by the hour. */
 export const greeting = (hour = new Date().getHours()) =>
