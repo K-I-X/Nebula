@@ -29,6 +29,8 @@ are read aloud, so keep them short and plain: one or two sentences, no tables, l
 pub const VOICE_DOWNLOAD_FAILED: &str = "Couldn't download the Jarvis voice. Check your connection. ";
 pub const VOICE_BAD_FILE: &str = "The Jarvis voice download didn't match the expected file, so it wasn't used.";
 pub const VOICE_FAILED: &str = "The Jarvis voice couldn't speak that.";
+pub const VOICE_START_FAILED: &str = "The Jarvis voice engine couldn't start: ";
+pub const VOICE_RUNTIME: &str = "The Jarvis voice engine needs Microsoft's Visual C++ runtime, which is missing on this PC. Install the latest \"Visual C++ Redistributable (x64)\" from Microsoft, then try again.";
 
 pub const MEMORY_PROMPT: &str = "What you know about the user (saved with the remember tool; use it, and keep it up to date with remember and forget):";
 pub const MEMORY_EMPTY: &str = "There's nothing to remember in that.";

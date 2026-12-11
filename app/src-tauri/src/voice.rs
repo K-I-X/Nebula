@@ -69,6 +69,27 @@ fn fetch((url, sha, _): (&str, &str, &str), to: &Path) -> Result<(), String> {
     }
 }
 
+/// Microsoft's C++ runtime, carried in the app (see build.rs), for piper.exe's folder. Without it
+/// Piper can't start on a PC that never installed the Visual C++ Redistributable.
+#[cfg(vcrt)]
+const VCRT: [(&str, &[u8]); 3] = [
+    ("msvcp140.dll", include_bytes!(concat!(env!("OUT_DIR"), "/msvcp140.dll"))),
+    ("vcruntime140.dll", include_bytes!(concat!(env!("OUT_DIR"), "/vcruntime140.dll"))),
+    ("vcruntime140_1.dll", include_bytes!(concat!(env!("OUT_DIR"), "/vcruntime140_1.dll"))),
+];
+#[cfg(not(vcrt))]
+const VCRT: [(&str, &[u8]); 0] = [];
+
+/// Put the runtime DLLs next to piper.exe (also for voices downloaded by an earlier build).
+fn runtime() -> Result<(), String> {
+    let d = dir().join("piper");
+    for (name, bytes) in VCRT {
+        let p = d.join(name);
+        if std::fs::metadata(&p).map(|m| m.len()).ok() != Some(bytes.len() as u64) { std::fs::write(&p, bytes).map_err(|e| e.to_string())?; }
+    }
+    Ok(())
+}
+
 fn run(cmd: &mut Command) -> Result<(), String> {
     let out = cmd.creation_flags(NO_WINDOW).output().map_err(|e| e.to_string())?;
     if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
@@ -90,14 +111,28 @@ fn install() -> Result<(), String> {
     if ready() { Ok(()) } else { Err(strings::VOICE_BAD_FILE.into()) }
 }
 
-/// Text to a WAV with Piper.
+/// Text to a WAV with Piper. Paths are relative to the voice folder, so a user name with letters
+/// outside the system code page can't break Piper's file opening.
 fn synth(text: &str) -> Result<Vec<u8>, String> {
     let wav = dir().join("say.wav");
-    let mut child = Command::new(exe()).current_dir(dir().join("piper")).creation_flags(NO_WINDOW)
-        .arg("--model").arg(model()).arg("--output_file").arg(&wav)
-        .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
-    child.stdin.take().ok_or("no stdin")?.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
-    if !child.wait().map_err(|e| e.to_string())?.success() { return Err(strings::VOICE_FAILED.into()); }
+    let _ = std::fs::remove_file(&wav);
+    let mut child = Command::new(exe()).current_dir(dir()).creation_flags(NO_WINDOW)
+        .args(["--model", MODEL, "--espeak_data", r"piper\espeak-ng-data", "--output_file", "say.wav"])
+        .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{}{e}", strings::VOICE_START_FAILED))?;
+    let mut input = child.stdin.take().ok_or("no stdin")?;
+    input.write_all(format!("{text}\n").as_bytes()).map_err(|e| e.to_string())?;
+    drop(input);
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !out.status.success() || !wav.is_file() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        config::log(&format!("piper exit {:?}: {}", out.status.code(), err.lines().rev().take(3).collect::<Vec<_>>().join(" | ")));
+        // 0xC0000135: a DLL it needs is missing; 0xC000007B: a DLL of the wrong kind
+        return Err(match out.status.code().map(|c| c as u32) {
+            Some(0xC000_0135) | Some(0xC000_007B) => strings::VOICE_RUNTIME.into(),
+            Some(c) => format!("{} (Piper exit code {c:#x})", strings::VOICE_FAILED),
+            None => strings::VOICE_FAILED.into(),
+        });
+    }
     std::fs::read(&wav).map_err(|e| e.to_string())
 }
 
@@ -124,6 +159,7 @@ pub async fn speak(text: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
         if !ready() { install().map_err(|e| { config::log(&format!("voice install: {e}")); e })?; }
+        runtime().map_err(|e| { config::log(&format!("voice runtime: {e}")); e })?;
         let wav = synth(&text).map_err(|e| { config::log(&format!("voice: {e}")); e })?;
         play(wav);
         Ok(())

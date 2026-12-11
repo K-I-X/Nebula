@@ -49,6 +49,8 @@ jobs:
 
       - name: Build the installer (also builds the frontend and the app exe)
         working-directory: app
+        env:
+          NEBULA_REQUIRE_VCRT: "1"  # the voice engine's C++ runtime must be inside the app (see app/src-tauri/build.rs)
         run: npx tauri build --bundles nsis
 
       - name: Build the nebula CLI
