@@ -50,19 +50,22 @@ fn ready() -> bool { exe().is_file() && model().is_file() && dir().join(format!(
 
 /// Download `url` to `to`, hashing as it goes. It lands in `to.part` and only becomes `to` when the
 /// hash matches, so an interrupted or wrong download is never taken for the real file.
-fn fetch((url, sha, _): (&str, &str, &str), to: &Path) -> Result<(), String> {
+pub(crate) fn fetch((url, sha, _): (&str, &str, &str), to: &Path) -> Result<(), String> { fetch_as((url, sha, ""), to, (strings::VOICE_DOWNLOAD_FAILED, strings::VOICE_BAD_FILE)) }
+
+/// `fetch`, with the messages for a failed download and a wrong file.
+pub(crate) fn fetch_as((url, sha, _): (&str, &str, &str), to: &Path, (failed, bad): (&str, &str)) -> Result<(), String> {
     let part = PathBuf::from(format!("{}.part", to.display()));
     let got = (|| {
-        let r = crate::update::agent(url).get(url).call().map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
+        let r = crate::update::agent(url).get(url).call().map_err(|e| format!("{failed}{e}"))?;
         let (mut body, mut f, mut h) = (r.into_reader(), std::fs::File::create(&part).map_err(|e| e.to_string())?, Sha256::new());
         let mut buf = vec![0u8; 64 * 1024];
         loop {
-            let n = body.read(&mut buf).map_err(|e| format!("{}{e}", strings::VOICE_DOWNLOAD_FAILED))?;
+            let n = body.read(&mut buf).map_err(|e| format!("{failed}{e}"))?;
             if n == 0 { break; }
             h.update(&buf[..n]);
             f.write_all(&buf[..n]).map_err(|e| e.to_string())?;
         }
-        if format!("{:x}", h.finalize()) != sha { return Err(strings::VOICE_BAD_FILE.to_string()); }
+        if format!("{:x}", h.finalize()) != sha { return Err(bad.to_string()); }
         Ok(())
     })();
     match got {
@@ -195,6 +198,7 @@ fn ring_wav() -> Vec<u8> {
 pub async fn speak(text: String) -> Result<(), String> {
     let text = text.replace(['\r', '\n'], " ").trim().chars().take(600).collect::<String>();
     if text.is_empty() { return Ok(()); }
+    if crate::tel::say(&text) { return Ok(()); } // on an iPhone call, Nebula talks down the phone instead
     tauri::async_runtime::spawn_blocking(move || {
         let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
         if !ready() { install().map_err(|e| { config::log(&format!("voice install: {e}")); e })?; }

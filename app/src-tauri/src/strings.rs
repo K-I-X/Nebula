@@ -132,3 +132,21 @@ pub fn update_download_failed(e: impl std::fmt::Display) -> String { format!("Th
 pub const UPDATE_TASK_RUNNING: &str = "A task is running. Install the update when it's done.";
 pub const UPDATE_NOT_READY: &str = "The download isn't ready. Press Install again.";
 pub fn update_run_failed(e: impl std::fmt::Display) -> String { format!("Couldn't start the installer ({e}). Your current version still works.") }
+
+// ---------- iPhone calls (tel.rs) ----------
+
+/// What Nebula says down the phone (Twilio's British voice reads these).
+pub const TEL_PIN: &str = "Nebula here. Your PIN, please.";
+pub const TEL_PIN_AGAIN: &str = "That isn't right. Try again.";
+pub const TEL_NO_PIN: &str = "Nebula won't take calls until you set a PIN in its settings. Goodbye.";
+pub const TEL_HELLO: &str = "Nebula here, sir. What can I do for you?";
+pub const TEL_BYE: &str = "Goodbye, sir.";
+pub const TEL_TEST: &str = "This is Nebula. Calls to your phone are working, sir. Say hang up when you're done.";
+/// Errors and status shown in Settings.
+pub const TEL_NOT_SET_UP: &str = "Fill in the Twilio Account SID, auth token, Twilio number and your phone number first.";
+pub const TEL_NOT_READY: &str = "The phone line isn't connected yet. Wait a few seconds and try again.";
+pub const TEL_DOWNLOAD_FAILED: &str = "Couldn't download Cloudflare's tunnel (cloudflared). Check your connection. ";
+pub const TEL_BAD_FILE: &str = "The cloudflared download didn't match the expected file, so it wasn't used.";
+pub const TEL_TUNNEL_STOPPED: &str = "The tunnel to Twilio stopped. Switch iPhone calls off and on to reconnect.";
+pub fn tel_twilio(e: &str) -> String { format!("Twilio said: {e}") }
+pub const TEL_NUMBER_NOT_FOUND: &str = "That Twilio number isn't in this Twilio account.";

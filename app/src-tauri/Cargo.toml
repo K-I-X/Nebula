@@ -20,6 +20,9 @@ serde.workspace = true
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
 native-tls = "0.2"
 sha2 = "0.10"
+# Twilio's request signatures (iPhone calls)
+hmac = "0.12"
+sha1 = "0.10"
 semver = "1"
 # the phone dashboard's local web server (the same versions reach-core already uses)
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }

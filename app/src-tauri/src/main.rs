@@ -14,6 +14,7 @@ mod wake;
 mod prompts;
 mod settings;
 mod strings;
+mod tel;
 mod update;
 mod voice;
 
@@ -138,6 +139,7 @@ fn main() {
             routines::start_scheduler();
             if config::get().hud { if let Err(e) = open_hud(app.handle()) { config::log(&format!("hud: {e}")); } }
             if config::get().dot { if let Err(e) = dot::open(app.handle()) { config::log(&format!("dot: {e}")); } }
+            tel::init();
             Ok(())
         })
         // closing the main window quits Nebula, HUD included
@@ -149,7 +151,7 @@ fn main() {
             memory::get_memory, memory::add_memory, memory::delete_memory,
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,
-            dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline,
+            dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline, tel::tel_state, tel::tel_test,
             routines::get_routines, routines::save_routine, routines::delete_routine,
             knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
             wake::wake_state, wake::set_wake,

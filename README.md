@@ -88,6 +88,17 @@ A glowing orb that floats on top of every window (bottom right; drag it anywhere
 
 Nebula calls you too. When a task finishes, needs your OK or fails, or a timer, reminder or alarm goes off while you're away from Nebula's window, the Dot rings with Answer and Decline. Answer and Nebula tells you, for example reading the reply or asking "Say yes or no" for an approval, then keeps listening. An unanswered call becomes a missed call (a red badge) after 30 seconds. Switch the Dot or its calls off in Jarvis > Voice.
 
+### iPhone calls
+
+Nebula can ring your real phone, and you can ring it, through your own [Twilio](https://www.twilio.com) account (Twilio charges for the number and the minutes; a free trial can call your own verified number, after a short trial message).
+
+1. In Twilio, get a phone number with voice. Your Account SID and auth token are on the Console home page.
+2. In Nebula, open Settings > iPhone calls. Fill in the SID, token, Twilio number, your phone number and a 4–8 digit PIN, then switch on **Call my phone**. Nebula downloads Cloudflare's tunnel once and connects; the row says "Connected" when your phone can ring. Press **Test call** to hear it.
+3. Now, where the Jarvis Dot would ring, your phone rings instead. Pick up and Nebula tells you why it called (a finished task, an approval to answer with "yes" or "no", a failure or a timer), then listens: talk to it like the microphone, and say "hang up" when you're done.
+4. To call Nebula, dial your Twilio number from your phone, type the PIN and talk.
+
+Calls work only while the PC is on with Nebula running. Nebula points your Twilio number's incoming calls at itself each time it connects, replacing what was set there. Your speech is turned into text by Twilio, and Nebula's answers are read by Twilio's British voice. [docs/privacy.md](docs/privacy.md) has the details.
+
 ### The HUD
 
 | Panel | What it shows |

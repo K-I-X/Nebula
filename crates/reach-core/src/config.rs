@@ -65,6 +65,16 @@ pub struct Config {
     pub dot: bool,
     /// Nebula may ring you through the Dot when a task ends, needs you or a timer goes off
     pub dot_calls: bool,
+    /// iPhone calls through Twilio (app only): Nebula rings your phone, and you can ring it
+    pub tel: bool,
+    /// Twilio Account SID, auth token and Twilio number (+E.164); kept in this file on this PC only
+    pub tel_sid: String,
+    pub tel_token: String,
+    pub tel_from: String,
+    /// Your phone number (+E.164): the number Nebula calls, and the only one it answers
+    pub tel_to: String,
+    /// Keypad PIN asked of every call into Nebula (4-8 digits); calling in is refused without one
+    pub tel_pin: String,
     #[serde(skip)]
     pub token: String,
 }
@@ -95,6 +105,12 @@ impl Default for Config {
             local_model: "gpt-oss:20b".into(),
             dot: true,
             dot_calls: true,
+            tel: false,
+            tel_sid: String::new(),
+            tel_token: String::new(),
+            tel_from: String::new(),
+            tel_to: String::new(),
+            tel_pin: String::new(),
             token: String::new(),
         }
     }

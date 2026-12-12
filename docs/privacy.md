@@ -20,6 +20,16 @@ With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech 
 
 Off until you switch it on in Jarvis > Phone. Then Nebula listens on port 7431 on your PC's network and answers only addresses on private networks (home and office ranges). A phone gets in with the 6-digit code shown in Settings (new each time you switch it on) and then sees the open task's messages, the queue and any approval waiting. The page and its traffic are plain HTTP on your local network.
 
+## iPhone calls (Twilio)
+
+Off until you switch on Settings > iPhone calls and give it your own Twilio account. Then:
+
+- **Cloudflare.** Nebula downloads Cloudflare's tunnel program once from its GitHub release (`github.com/cloudflare/cloudflared`, about 55 MB, checked against a fixed SHA-256 hash, kept in `cloudflared` in Nebula's folder). It runs a free "quick tunnel" that gives a random public `trycloudflare.com` address to a small web server on your PC. That server answers only requests that carry a valid Twilio signature made with your auth token; anything else gets "forbidden". The call's TwiML (what Nebula says, and what you said) passes through Cloudflare.
+- **Twilio** gets your Account SID and auth token (to sign in), your Twilio number and your phone number. When Nebula calls you it tells Twilio why: the reply, approval or timer it would have read aloud, which Twilio speaks with its own voice. On a call, Twilio hears your voice and turns it into text (its speech recognition), and that text runs on your PC as a command. Nebula also points your Twilio number's incoming-call address at its tunnel. Twilio bills your account for numbers and minutes.
+- **Kept on your PC:** the auth token and the PIN are stored in Nebula's `config.json` and never shown again in the app. Calls into Nebula are accepted only from your phone number and only after the keypad PIN (three wrong tries hang up).
+
+Switching iPhone calls off stops the tunnel.
+
 ## The microphone
 
 Muted until you unmute it. Then Windows' built-in speech recognizer (System.Speech, offline) listens to the microphone and turns each sentence into text, which Nebula runs as a command (it goes to the agent like a typed task). Nebula doesn't record or keep audio, and no audio is sent anywhere. Mute closes the microphone.

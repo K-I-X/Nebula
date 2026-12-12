@@ -165,8 +165,9 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     invoke<MicState>("wake_state").then(setMic).catch(() => {});
     const un7 = listen<MicState>("wake", ({ payload }) => setMic(payload));
     const un8 = listen<string>("heard", ({ payload }) => heardRef.current(payload));
-    invoke<{ on: boolean }>("call_state").then((c) => { onCall.current = c.on; }).catch(() => {});
-    const un10 = listen<{ on: boolean }>("call", ({ payload }) => { onCall.current = payload.on; });
+    // a Dot call or an iPhone call: either way Nebula answers out loud
+    invoke<{ on: boolean; phone?: boolean }>("call_state").then((c) => { onCall.current = c.on || !!c.phone; }).catch(() => {});
+    const un10 = listen<{ on: boolean; phone?: boolean }>("call", ({ payload }) => { onCall.current = payload.on || !!payload.phone; });
     // the window can leave full screen without our button (Windows+Down, a display change)
     const win = getCurrentWindow();
     const un9 = win.onResized(() => { win.isFullscreen().then(setFull).catch(() => {}); });
@@ -246,12 +247,13 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     try {
       if (view.state === "waiting") await invoke("send_message", { text });
       else if ((await invoke<string>("queue_task", { text })) === "queued") flash(S.queue.added);
+      else if (onCall.current) say(S.dot.onIt).catch(() => {}); // on a call, silence would sound like nobody heard
     } catch (e) { flash(String(e)); }
   }
   /** Timers, reminders, media keys, the status report, locking: Nebula does these itself, not the agent. True if it did. */
   async function local(text: string) {
     try {
-      const m = await runLocal(text, { voice: jarvisRef.current, queue: queue.length });
+      const m = await runLocal(text, { voice: jarvisRef.current || onCall.current, queue: queue.length });
       if (m === null) return false;
       if (m) flash(m);
     } catch (e) { flash(String(e)); }

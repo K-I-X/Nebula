@@ -1,7 +1,8 @@
 // Settings: one column of grouped rows, each a label, a one-line explanation and a control.
 import { useEffect, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { CircleAlert, FolderOpen, LoaderCircle, Orbit, RefreshCw } from "lucide-react";
+import { CircleAlert, FolderOpen, LoaderCircle, Orbit, Phone, RefreshCw } from "lucide-react";
+import { listen } from "@tauri-apps/api/event";
 import { Button, Menu, Switch } from "./primitives";
 import { SPEEDS, agentItems, type Agent } from "./options";
 import type { Brain } from "../model";
@@ -10,7 +11,9 @@ import { S } from "../strings";
 import { applySkin } from "../skin";
 
 const T = S.settings;
-type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean; localModel: string };
+type Tel = { on: boolean; status: string; error: string; call: boolean };
+type TelKey = "telSid" | "telToken" | "telFrom" | "telTo" | "telPin";
+type Conf = { tel: boolean; telSid: string; telFrom: string; telTo: string; telTokenSet: boolean; telPinSet: boolean; speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean; localModel: string };
 
 function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -27,6 +30,22 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
   const [s, setS] = useState<Conf | null>(null);
   const [failed, setFailed] = useState("");
   const [model, setModel] = useState("");
+  const [tel, setTel] = useState<Tel | null>(null);
+  const [draft, setDraft] = useState<Partial<Record<TelKey, string>>>({});
+  useEffect(() => {
+    invoke<Tel>("tel_state").then(setTel).catch(() => {});
+    const un = listen<Tel>("tel", ({ payload }) => setTel(payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+  /** A Twilio detail: checked by the app (a bad one is refused), then shown as saved. */
+  const saveTel = (k: TelKey) => {
+    const v = draft[k]?.trim();
+    if (v === undefined || !s) return;
+    invoke("set_setting", { key: k, value: v }).then(() => {
+      setDraft(({ [k]: _, ...rest }) => rest);
+      setS({ ...s, ...(k === "telToken" ? { telTokenSet: !!v } : k === "telPin" ? { telPinSet: !!v } : { [k]: v }) });
+    }).catch((e) => onError(String(e)));
+  };
   const load = () => { setFailed(""); invoke<Conf>("get_settings").then(setS).catch((e) => setFailed(String(e))); };
   useEffect(load, []);
   const set = (key: keyof Conf, value: unknown) => {
@@ -55,6 +74,22 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
             <section className="set-group" aria-labelledby="gj"><h2 id="gj">{T.groupJarvis}</h2>
               <Row title={T.groupJarvis} hint={T.jarvisMoved}>
                 <Button size="sm" icon={Orbit} onClick={onOpenJarvis}>{T.openJarvis}</Button>
+              </Row>
+            </section>
+            <section className="set-group" aria-labelledby="gt"><h2 id="gt">{T.groupTel}</h2>
+              <Row title={T.tel} hint={tel?.on ? (tel.error || (tel.call ? T.telOnCall : T.telStatus[tel.status] ?? tel.status)) : T.telHint}>
+                <Switch label={T.tel} on={s.tel} onChange={(v) => set("tel", v)} />
+              </Row>
+              {(["telSid", "telToken", "telFrom", "telTo", "telPin"] as const).map((k) => (
+                <Row key={k} title={T[k]} hint={T[`${k}Hint`]}>
+                  <div className="mem-add"><input type={k === "telToken" || k === "telPin" ? "password" : k === "telSid" ? "text" : "tel"} value={draft[k] ?? (k === "telToken" || k === "telPin" ? "" : s[k])}
+                    placeholder={(k === "telToken" && s.telTokenSet) || (k === "telPin" && s.telPinSet) ? T.telSaved : ""} autoComplete="off" spellCheck={false}
+                    onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") saveTel(k); }} aria-label={T[k]} />
+                    <Button size="sm" disabled={draft[k] === undefined} onClick={() => saveTel(k)}>{T.telSave}</Button></div>
+                </Row>
+              ))}
+              <Row title={T.telTest} hint={T.telTestHint}>
+                <Button size="sm" icon={Phone} disabled={!s.tel || tel?.status !== "ready"} onClick={() => invoke("tel_test").catch((e) => onError(String(e)))}>{T.telTest}</Button>
               </Row>
             </section>
             <section className="set-group" aria-labelledby="g1"><h2 id="g1">{T.groupAgent}</h2>

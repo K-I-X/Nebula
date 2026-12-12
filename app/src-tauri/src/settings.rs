@@ -11,6 +11,8 @@ pub fn get_settings() -> Value {
         "agentCursor": c.agent_cursor, "cursorRipple": c.cursor_ripple, "maxDim": c.max_dim, "theme": c.theme,
         "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis, "hud": c.hud, "localModel": c.local_model,
         "dot": c.dot, "dotCalls": c.dot_calls,
+        // the auth token and PIN never go back to the window, only whether they're set
+        "tel": c.tel, "telSid": c.tel_sid, "telFrom": c.tel_from, "telTo": c.tel_to, "telTokenSet": !c.tel_token.is_empty(), "telPinSet": !c.tel_pin.is_empty(),
         "home": config::path("").display().to_string(), "version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -26,6 +28,19 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
         "updateAuto" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.update_auto = v) }
         "jarvis" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.jarvis = v) }
         "dotCalls" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.dot_calls = v) }
+        "tel" => {
+            let v = value.as_bool().ok_or_else(bad)?;
+            config::update(|c| c.tel = v);
+            if v { crate::tel::start() } else { crate::tel::stop() }
+        }
+        "telSid" | "telToken" | "telFrom" | "telTo" | "telPin" => {
+            let v = value.as_str().map(str::trim).ok_or_else(bad)?.to_string();
+            let ok = match key.as_str() { "telSid" => crate::tel::valid_sid(&v), "telToken" => crate::tel::valid_token(&v), "telPin" => crate::tel::valid_pin(&v), _ => crate::tel::valid_number(&v) };
+            if !ok { return Err(bad()); }
+            config::update(|c| match key.as_str() { "telSid" => c.tel_sid = v, "telToken" => c.tel_token = v, "telFrom" => c.tel_from = v, "telTo" => c.tel_to = v, _ => c.tel_pin = v });
+            // new details take effect at once if the line is on
+            if config::get().tel && key != "telPin" { crate::tel::start(); }
+        }
         "localModel" => {
             // an Ollama model name: letters, digits and . _ - : / only (it's passed to Codex on the command line)
             let v = value.as_str().map(str::trim).filter(|v| !v.is_empty() && v.len() <= 80 && v.chars().all(|c| c.is_ascii_alphanumeric() || "._-:/".contains(c))).ok_or_else(bad)?.to_string();

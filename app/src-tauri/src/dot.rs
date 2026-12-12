@@ -25,9 +25,16 @@ fn lock() -> std::sync::MutexGuard<'static, Call> { CALL.lock().unwrap_or_else(|
 
 pub fn state() -> Value {
     let c = lock();
-    json!({ "on": c.on, "since": c.since, "ringing": c.ring.as_ref().map(|r| r.text.clone()), "missed": c.missed })
+    let missed = c.missed.clone();
+    let v = json!({ "on": c.on, "since": c.since, "ringing": c.ring.as_ref().map(|r| r.text.clone()), "missed": missed });
+    drop(c);
+    let mut v = v;
+    v["phone"] = crate::tel::active().into();
+    v
 }
-fn emit() { if let Some(a) = crate::APP.get() { let _ = a.emit("call", state()); } }
+/// An unanswered phone call shows on the Dot like an unanswered ring.
+pub fn missed(why: String) { if !why.is_empty() { lock().missed = Some(why); emit(); } }
+pub fn emit() { if let Some(a) = crate::APP.get() { let _ = a.emit("call", state()); } }
 fn speak(text: String) { if !text.is_empty() { tauri::async_runtime::spawn(async move { let _ = crate::voice::speak(text).await; }); } }
 
 /// Bottom right of the main screen, above the taskbar.
@@ -119,8 +126,10 @@ pub fn call_end() { end() }
 #[tauri::command]
 pub fn call_ring(app: tauri::AppHandle, text: String, say: String) -> Result<bool, String> {
     let c = config::get();
-    if !c.dot || !c.dot_calls { return Ok(false); }
-    if lock().on { speak(say); return Ok(true); }
+    if !c.dot_calls { return Ok(false); }
+    if lock().on || crate::tel::active() { speak(say); return Ok(true); } // already talking: just say it
+    if c.tel && crate::tel::ring(text.clone(), say.clone()) { return Ok(true); } // ring the iPhone instead
+    if !c.dot { return Ok(false); }
     open(&app)?;
     let id = SEQ.fetch_add(1, Ordering::Relaxed) + 1;
     { let mut c = lock(); c.ring = Some(Ring { id, text, say }); c.missed = None; }
