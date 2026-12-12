@@ -43,7 +43,7 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
             config::update(|c| c.max_dim = v)
         }
         "theme" => {
-            let v = value.as_str().filter(|v| ["system", "light", "dark"].contains(v)).ok_or_else(bad)?.to_string();
+            let v = value.as_str().filter(|v| ["system", "light", "dark", "space"].contains(v)).ok_or_else(bad)?.to_string();
             config::update(|c| c.theme = v);
             apply_theme(&window);
         }
@@ -55,7 +55,7 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
 /// Light or dark for this window only, from the Theme setting ("system" follows Windows).
 /// The page follows through prefers-color-scheme, and the title bar through set_titlebar.
 pub fn apply_theme(window: &tauri::WebviewWindow) {
-    let t = match config::get().theme.as_str() { "light" => Some(tauri::Theme::Light), "dark" => Some(tauri::Theme::Dark), _ => None };
+    let t = match config::get().theme.as_str() { "light" => Some(tauri::Theme::Light), "dark" | "space" => Some(tauri::Theme::Dark), _ => None };
     let _ = window.set_theme(t);
 }
 

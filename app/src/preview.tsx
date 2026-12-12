@@ -68,7 +68,7 @@ mockIPC((cmd, args) => {
   if (cmd === "wake_state") return { on: s !== "jarvis-muted", listening: s !== "jarvis-muted", error: "" };
   if (cmd === "system_stats") return { cpu: 18 + Math.round(Math.random() * 40), mem: { pct: 60, used: 9.6, total: 16 }, disk: { pct: 54, free: 209, total: 456 }, up: 16380, procs: 214 + Math.round(Math.random() * 6), net: { down: Math.round(Math.random() * 2.4e6), up: Math.round(Math.random() * 9e4) }, bat: s === "jarvis-muted" ? null : { pct: 87, charging: s !== "jarvis", left: 9000 } };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
-  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
+  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: new URLSearchParams(location.search).get("theme") ?? "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
   return null;
 }, { shouldMockEvents: true });
 

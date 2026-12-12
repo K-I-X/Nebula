@@ -64,7 +64,7 @@ You type a task. The agent (Claude Code or Codex, signed in with your own accoun
   </tr>
 </table>
 
-Nebula opens in its dark space theme: a nebula glow behind every screen, a starfield and glowing core on the home screen, a glassy task box, and the sidebar and content floating as glass panels. Settings > Theme switches to light, or to follow your Windows setting.
+Nebula opens in its **Jarvis** theme: every screen is dressed like the Jarvis HUD. The home screen has an arc-reactor core over a targeting grid, a deep blue backdrop with a hex lattice, cut-corner panels with glowing rims, angular buttons, and Orbitron and Rajdhani lettering; tasks, messages, approvals and Settings all follow. Settings > Theme also has **Space** (the earlier violet starfield look), **Light**, and **System** (Jarvis when Windows is dark, Light otherwise).
 
 While it works, the agent's own pointer moves on your screen, separate from your mouse, with a small tag on its tail that says what it's doing. When it needs your OK, the tag opens into Approve, Edit and Deny.
 

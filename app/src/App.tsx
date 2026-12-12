@@ -22,6 +22,7 @@ import { hush, say } from "./jarvis";
 import { onTimerDone } from "./timers";
 import { runLocal } from "./local";
 import { sfx } from "./ui/sfx";
+import { applySkin } from "./skin";
 import markDark from "./assets/brand/nebula-mark-dark.svg";
 
 export { describe, reduce } from "./model";
@@ -57,7 +58,8 @@ function useTitlebar() {
     };
     paint();
     mq.addEventListener("change", paint);
-    return () => mq.removeEventListener("change", paint);
+    addEventListener("skin", paint);
+    return () => { mq.removeEventListener("change", paint); removeEventListener("skin", paint); };
   }, []);
 }
 
@@ -134,7 +136,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     check();
     refreshRuns();
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
-    invoke<{ jarvis?: boolean }>("get_settings").then((c) => setJarvis(!!c.jarvis)).catch(() => {});
+    invoke<{ jarvis?: boolean; theme?: string }>("get_settings").then((c) => { setJarvis(!!c.jarvis); applySkin(c.theme ?? "dark"); }).catch(() => {});
     invoke<string[]>("get_queue").then(setQueue).catch(() => {});
     onTimerDone((t) => { sfx.alarm(); flash(S.local.done(t.kind, t.label)); if (jarvisRef.current) say(S.local.doneSay(t.kind, t.label)).catch(() => {}); });
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {

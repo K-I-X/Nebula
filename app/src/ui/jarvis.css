@@ -524,7 +524,7 @@
 .jv.std .jv-convo > .jv-hint { display: none; }
 
 /* ---- the sidebar on the Jarvis screen: a HUD column in the same colour ---- */
-.app.jv-on > .side {
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .side {
   --accent: #3fa9ff; --accent-text: #a6dcff; --accent-hover: #6cc0ff; --on-accent: #01101f; --text: #d6edff; --text-2: #86b6de; --text-3: #5f8fb8; --panel-line: rgba(63, 169, 255, 0.24);
   --grad: linear-gradient(135deg, #3fa9ff, #1b6fc9); --glow: rgba(63, 169, 255, 0.55); --surface: #04142b; --select: rgba(63, 169, 255, 0.18);
   --display: "Orbitron Variable", sans-serif; font-family: "Rajdhani", var(--font);
@@ -539,51 +539,51 @@
 .app.jv-on:not([data-hue="blue"]) > .side { filter: hue-rotate(var(--hue)); }
 .app.jv-on:not([data-hue="blue"]) > .side :is(.side-run-ico.asking, .side-run-ico.failed, .dot.ask, .dot.bad, .side-run-line.bad, .side-run-line.ask, .side-filter.failed.on) { filter: hue-rotate(calc(var(--hue) * -1)); }
 /* corner brackets and a scan line down the column */
-.app.jv-on > .side::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .side::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
   background: linear-gradient(var(--accent), var(--accent)) top left / 22px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) top left / 2px 22px no-repeat,
     linear-gradient(var(--accent), var(--accent)) bottom right / 22px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) bottom right / 2px 22px no-repeat;
   filter: drop-shadow(0 0 4px var(--accent)); }
-.app.jv-on > .side::after { left: 0; right: 0; top: 0; height: 80px; opacity: 1; background: linear-gradient(180deg, transparent, rgba(63, 169, 255, 0.06) 80%, rgba(160, 220, 255, 0.18)); animation: side-scan 7s linear infinite; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .side::after { left: 0; right: 0; top: 0; height: 80px; opacity: 1; background: linear-gradient(180deg, transparent, rgba(63, 169, 255, 0.06) 80%, rgba(160, 220, 255, 0.18)); animation: side-scan 7s linear infinite; }
 @keyframes side-scan { from { transform: translateY(-90px); } to { transform: translateY(110vh); } }
-.app.jv-on .side-brand { font: 800 15px/1 var(--display); letter-spacing: 0.32em; color: #e9f6ff; text-shadow: 0 0 12px var(--glow); }
-.app.jv-on .side-brand .mark { filter: drop-shadow(0 0 8px var(--accent)) hue-rotate(-70deg) saturate(1.3); }
-.app.jv-on .side-item.new { border-radius: 0; height: 40px; color: var(--accent-text); background: rgba(63, 169, 255, 0.1); border: 1px solid var(--accent);
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-brand { font: 800 15px/1 var(--display); letter-spacing: 0.32em; color: #e9f6ff; text-shadow: 0 0 12px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-brand .mark { filter: drop-shadow(0 0 8px var(--accent)) hue-rotate(-70deg) saturate(1.3); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-item.new { border-radius: 0; height: 40px; color: var(--accent-text); background: rgba(63, 169, 255, 0.1); border: 1px solid var(--accent);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); box-shadow: inset 0 0 18px rgba(63, 169, 255, 0.25);
   font: 700 12px/1 var(--display); letter-spacing: 0.2em; text-transform: uppercase; }
-.app.jv-on .side-item.new:hover { background: rgba(63, 169, 255, 0.24); color: #fff; box-shadow: inset 0 0 24px rgba(63, 169, 255, 0.45), 0 0 18px var(--glow); }
-.app.jv-on .side-item.new kbd { font-family: var(--mono); letter-spacing: 0; color: var(--text-3); background: none; border-color: var(--panel-line); }
-.app.jv-on .side-find { border-radius: 0; background: rgba(2, 14, 32, 0.9); border-color: var(--panel-line); }
-.app.jv-on .side-find:focus-within { border-color: var(--accent); box-shadow: 0 0 14px var(--glow); }
-.app.jv-on .side-find input { font: 600 15px/1 var(--jfont, "Rajdhani"); color: var(--text); }
-.app.jv-on .side-h { font: 600 11px/1 var(--display); letter-spacing: 0.24em; color: var(--accent-text); text-shadow: 0 0 8px var(--glow); }
-.app.jv-on .side-h::after { background: linear-gradient(90deg, var(--accent), transparent); box-shadow: 0 0 6px var(--accent); }
-.app.jv-on .side-count { border-radius: 0; font-family: var(--display); color: #01101f; background: var(--accent); box-shadow: 0 0 10px var(--glow); }
-.app.jv-on .side-filter { border-radius: 0; font: 700 11px/1 "Rajdhani", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
-.app.jv-on .side-filter.on { color: #01101f; box-shadow: 0 0 12px var(--glow); }
-.app.jv-on .side-group { font-family: var(--display); font-size: 9px; letter-spacing: 0.3em; color: var(--text-3); }
-.app.jv-on .side-group::before { content: "// "; color: var(--accent); }
-.app.jv-on .side-run { border-radius: 0; border: 1px solid transparent; border-left: 2px solid rgba(63, 169, 255, 0.25); background: rgba(63, 169, 255, 0.03); }
-.app.jv-on .side-run:hover { background: linear-gradient(90deg, rgba(63, 169, 255, 0.16), rgba(63, 169, 255, 0.02)); border-color: var(--panel-line); border-left-color: var(--accent); }
-.app.jv-on .side-run.sel { background: linear-gradient(90deg, rgba(63, 169, 255, 0.3), rgba(63, 169, 255, 0.04)); border-color: rgba(63, 169, 255, 0.5); border-left: 3px solid #fff;
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-item.new:hover { background: rgba(63, 169, 255, 0.24); color: #fff; box-shadow: inset 0 0 24px rgba(63, 169, 255, 0.45), 0 0 18px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-item.new kbd { font-family: var(--mono); letter-spacing: 0; color: var(--text-3); background: none; border-color: var(--panel-line); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-find { border-radius: 0; background: rgba(2, 14, 32, 0.9); border-color: var(--panel-line); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-find:focus-within { border-color: var(--accent); box-shadow: 0 0 14px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-find input { font: 600 15px/1 var(--jfont, "Rajdhani"); color: var(--text); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-h { font: 600 11px/1 var(--display); letter-spacing: 0.24em; color: var(--accent-text); text-shadow: 0 0 8px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-h::after { background: linear-gradient(90deg, var(--accent), transparent); box-shadow: 0 0 6px var(--accent); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-count { border-radius: 0; font-family: var(--display); color: #01101f; background: var(--accent); box-shadow: 0 0 10px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-filter { border-radius: 0; font: 700 11px/1 "Rajdhani", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-filter.on { color: #01101f; box-shadow: 0 0 12px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-group { font-family: var(--display); font-size: 9px; letter-spacing: 0.3em; color: var(--text-3); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-group::before { content: "// "; color: var(--accent); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run { border-radius: 0; border: 1px solid transparent; border-left: 2px solid rgba(63, 169, 255, 0.25); background: rgba(63, 169, 255, 0.03); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run:hover { background: linear-gradient(90deg, rgba(63, 169, 255, 0.16), rgba(63, 169, 255, 0.02)); border-color: var(--panel-line); border-left-color: var(--accent); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run.sel { background: linear-gradient(90deg, rgba(63, 169, 255, 0.3), rgba(63, 169, 255, 0.04)); border-color: rgba(63, 169, 255, 0.5); border-left: 3px solid #fff;
   box-shadow: inset 14px 0 24px -16px var(--accent), 0 0 18px -8px var(--glow); }
-.app.jv-on .side-run.sel::before { display: none; }
-.app.jv-on .side-run-title { font: 600 15px/1.2 "Rajdhani", sans-serif; letter-spacing: 0.02em; color: var(--text); }
-.app.jv-on .side-run-line { font: 500 12px/1.2 "Rajdhani", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
-.app.jv-on .side-run-ico { border-radius: 0; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
-.app.jv-on .side-run-ico.done { color: var(--accent-text); background: rgba(63, 169, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(63, 169, 255, 0.4); }
-.app.jv-on .side-run-ico.running, .app.jv-on .side-run-ico.waiting { color: #01101f; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
-.app.jv-on .side-run-ico.stopped { color: var(--text-3); background: rgba(63, 169, 255, 0.06); box-shadow: inset 0 0 0 1px var(--panel-line); }
-.app.jv-on .side-thumb { border-radius: 0; box-shadow: 0 0 0 1px var(--accent), 0 0 12px -2px var(--glow); }
-.app.jv-on .side-foot { border-top: 1px solid var(--panel-line); }
-.app.jv-on .side-item { border-radius: 0; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.06em; }
-.app.jv-on .side-item:hover { background: rgba(63, 169, 255, 0.12); }
-.app.jv-on .side-jarvis { border-color: var(--accent); background: linear-gradient(120deg, rgba(63, 169, 255, 0.28), rgba(63, 169, 255, 0.06)); box-shadow: inset 0 0 20px rgba(63, 169, 255, 0.3), 0 0 22px -6px var(--glow);
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run.sel::before { display: none; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-title { font: 600 15px/1.2 "Rajdhani", sans-serif; letter-spacing: 0.02em; color: var(--text); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-line { font: 500 12px/1.2 "Rajdhani", sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-ico { border-radius: 0; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-ico.done { color: var(--accent-text); background: rgba(63, 169, 255, 0.14); box-shadow: inset 0 0 0 1px rgba(63, 169, 255, 0.4); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-ico.running, :is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-ico.waiting { color: #01101f; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-run-ico.stopped { color: var(--text-3); background: rgba(63, 169, 255, 0.06); box-shadow: inset 0 0 0 1px var(--panel-line); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-thumb { border-radius: 0; box-shadow: 0 0 0 1px var(--accent), 0 0 12px -2px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-foot { border-top: 1px solid var(--panel-line); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-item { border-radius: 0; font-family: "Rajdhani", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.06em; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-item:hover { background: rgba(63, 169, 255, 0.12); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-jarvis { border-color: var(--accent); background: linear-gradient(120deg, rgba(63, 169, 255, 0.28), rgba(63, 169, 255, 0.06)); box-shadow: inset 0 0 20px rgba(63, 169, 255, 0.3), 0 0 22px -6px var(--glow);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.app.jv-on .side-jarvis-tx b { font-family: var(--display); color: #fff; text-shadow: 0 0 10px var(--glow); }
-.app.jv-on .side .icon-btn { color: var(--text-2); border-radius: 0; }
-.app.jv-on .side .icon-btn:hover { color: #fff; background: rgba(63, 169, 255, 0.14); }
-.app.jv-on .side-scroll { scrollbar-color: rgba(63, 169, 255, 0.4) transparent; }
-@media (prefers-reduced-motion: reduce) { .app.jv-on > .side::after { animation: none; display: none; } }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-jarvis-tx b { font-family: var(--display); color: #fff; text-shadow: 0 0 10px var(--glow); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side .icon-btn { color: var(--text-2); border-radius: 0; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side .icon-btn:hover { color: #fff; background: rgba(63, 169, 255, 0.14); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-scroll { scrollbar-color: rgba(63, 169, 255, 0.4) transparent; }
+@media (prefers-reduced-motion: reduce) { :is(.app.jv-on, [data-skin="jarvis"] .app) > .side::after { animation: none; display: none; } }
 
 /* ---- more HUD: glitching wordmark, panels that materialise, signal bars, a reactor glow ---- */
 .jv-word::before, .jv-word::after { content: attr(data-text); position: absolute; left: 0.42em; top: 0; width: 100%; -webkit-text-fill-color: currentColor; pointer-events: none; opacity: 0; }
@@ -605,13 +605,13 @@
 .jv-core.thinking::before { animation-duration: 1.2s; } .jv-core.speaking::before { animation-duration: 0.5s; }
 @keyframes jv-breathe { 50% { transform: scale(1.12); opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) { .jv-word::before, .jv-word::after { display: none; } }
-.app.jv-on .side-filters { gap: 3px; flex-wrap: nowrap; }
-.app.jv-on .side-filter { padding: 0 6px; letter-spacing: 0.04em; gap: 4px; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-filters { gap: 3px; flex-wrap: nowrap; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) .side-filter { padding: 0 6px; letter-spacing: 0.04em; gap: 4px; }
 
 /* ---- no highlighting text anywhere on the Jarvis screen, its sidebar or the HUD window (typing still works) ---- */
-.app > .jv, .app.jv-on > .side, .hud { -webkit-user-select: none; user-select: none; }
-.app > .jv img, .app > .jv svg, .app > .jv canvas, .app.jv-on > .side img { -webkit-user-drag: none; }
-.app > .jv :is(input, textarea), .app.jv-on > .side input, .hud :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+.app > .jv, :is(.app.jv-on, [data-skin="jarvis"] .app) > .side, .hud { -webkit-user-select: none; user-select: none; }
+.app > .jv img, .app > .jv svg, .app > .jv canvas, :is(.app.jv-on, [data-skin="jarvis"] .app) > .side img { -webkit-user-drag: none; }
+.app > .jv :is(input, textarea), :is(.app.jv-on, [data-skin="jarvis"] .app) > .side input, .hud :is(input, textarea) { -webkit-user-select: text; user-select: text; }
 .app > .jv .jv-phone b { -webkit-user-select: none; user-select: none; }
 
 /* ---- the core in 3D: it tilts toward the pointer, the reactor floating in front of its frame ---- */
@@ -709,3 +709,151 @@
 .jv-hudframe .r { right: 0; transform: translateY(-50%); }
 .jv-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .jv.tight .jv-hudframe span { display: none; }
+
+/* =====================================================================
+   The Jarvis skin: theme "dark" dresses every screen in the HUD's blue.
+   Everything below is scoped to :root[data-skin="jarvis"] (set by skin.ts).
+   ===================================================================== */
+:root[data-skin="jarvis"] {
+  --bg: #020b1a; --side: #010613; --surface: #061a33; --raised: #0a2242;
+  --hover: rgba(63, 169, 255, 0.08); --press: rgba(63, 169, 255, 0.14); --sel: rgba(63, 169, 255, 0.22);
+  --line: rgba(63, 169, 255, 0.16); --line-strong: rgba(63, 169, 255, 0.32);
+  --text: #d6edff; --text-2: #8fbde3; --text-3: #6795bd;
+  --accent: #3fa9ff; --accent-hover: #6cc0ff; --accent-text: #a6dcff; --accent-ring: rgba(63, 169, 255, 0.55); --on-accent: #01101f;
+  --send: #3fa9ff; --on-send: #01101f; --send-off: #0b2a4a; --on-send-off: #4f7ca6;
+  --danger: #ff6b6b; --danger-bg: #d13438; --danger-hover: #e04549; --danger-soft: rgba(255, 107, 107, 0.12);
+  --warn: #ffb547; --warn-soft: rgba(255, 181, 71, 0.1); --amber: #ffb547; --ok: #3ce0a0;
+  --focus: #a6dcff; --select: rgba(63, 169, 255, 0.3);
+  --shadow-card: none;
+  --shadow-composer: 0 0 0 1px rgba(63, 169, 255, 0.3), 0 0 30px -8px rgba(63, 169, 255, 0.45);
+  --shadow-pop: 0 0 0 1px rgba(63, 169, 255, 0.45), 0 0 26px -6px rgba(63, 169, 255, 0.5), 0 16px 40px rgba(0, 0, 0, 0.6);
+  --shadow-shot: 0 0 0 1px rgba(63, 169, 255, 0.35);
+  --scroll: rgba(63, 169, 255, 0.22); --scroll-hover: rgba(63, 169, 255, 0.45);
+  --titlebar: #010613; --shot-bg: #010815;
+  --glow: rgba(63, 169, 255, 0.5); --glow-2: rgba(0, 229, 255, 0.25);
+  --nebula-a: rgba(63, 169, 255, 0.16); --nebula-b: rgba(0, 229, 255, 0.07); --nebula-c: rgba(63, 169, 255, 0.06); --stars: 0;
+  --grad: linear-gradient(135deg, #3fa9ff 0%, #1b6fc9 100%);
+  --panel: rgba(2, 12, 28, 0.8); --panel-line: rgba(63, 169, 255, 0.26);
+  --display: "Orbitron Variable", "Space Grotesk Variable", sans-serif; --ui: "Rajdhani", var(--font);
+  --r-xs: 2px; --r-sm: 2px; --r-md: 3px; --r-lg: 4px; --r-xl: 4px;
+  --cut-s: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  --cut-l: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+  color-scheme: dark;
+}
+[data-skin="jarvis"] .mark .on-light { display: none; } [data-skin="jarvis"] .mark .on-dark { display: block; }
+[data-skin="jarvis"] ::selection { background: rgba(63, 169, 255, 0.35); color: #fff; }
+
+/* the backdrop: a deep blue room with a faint hex lattice */
+[data-skin="jarvis"] .app {
+  background:
+    radial-gradient(1000px 560px at 85% -15%, rgba(63, 169, 255, 0.16), transparent 62%),
+    radial-gradient(760px 480px at -10% 110%, rgba(0, 229, 255, 0.08), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0L28 8v16L14 32 0 24V8zM14 32v16' fill='none' stroke='%233fa9ff' stroke-opacity='0.05'/%3E%3C/svg%3E"),
+    #010613;
+}
+
+/* the main panel: a cut-corner HUD pane with a glowing rim */
+[data-skin="jarvis"] .app > main:not(.jv) {
+  border-radius: 0; border-color: rgba(63, 169, 255, 0.35); clip-path: var(--cut-l);
+  background: linear-gradient(180deg, rgba(8, 34, 68, 0.55), rgba(1, 8, 20, 0.92) 40%);
+  box-shadow: inset 0 0 60px rgba(63, 169, 255, 0.07), inset 0 1px 0 rgba(166, 220, 255, 0.25);
+}
+[data-skin="jarvis"] :is(h1, h2, h3, .greeting, .run-title h2, .page h1, .live-head h2, .set-group h2) { font-family: var(--display); }
+
+/* controls: angular, HUD lettering */
+[data-skin="jarvis"] :is(.btn, .pill, .idea, .seg, .menu-item, .side-item, .live-pill, .steps-head, .state) { font-family: var(--ui); font-weight: 600; letter-spacing: 0.04em; }
+[data-skin="jarvis"] :is(.btn, .pill, .idea, .live-pill) { border-radius: 0; clip-path: var(--cut-s); font-size: 15px; }
+[data-skin="jarvis"] .btn.primary { color: var(--on-accent); background: var(--accent); box-shadow: 0 0 16px -2px var(--glow); }
+[data-skin="jarvis"] .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+[data-skin="jarvis"] :is(.btn, .pill):not(.primary):not(.danger) { border-color: rgba(63, 169, 255, 0.35); background: rgba(63, 169, 255, 0.06); }
+[data-skin="jarvis"] :is(.btn, .pill):not(.primary):not(.danger):hover:not(:disabled) { background: rgba(63, 169, 255, 0.16); border-color: var(--accent); color: #fff; }
+[data-skin="jarvis"] .icon-btn { border-radius: 2px; }
+[data-skin="jarvis"] .icon-btn:hover:not(:disabled) { color: #fff; background: rgba(63, 169, 255, 0.14); }
+[data-skin="jarvis"] kbd { border-radius: 2px; border-color: rgba(63, 169, 255, 0.35); font-family: var(--mono); color: var(--accent-text); }
+[data-skin="jarvis"] .switch { border-radius: 3px; }
+[data-skin="jarvis"] .switch::after, [data-skin="jarvis"] .switch > * { border-radius: 2px; }
+[data-skin="jarvis"] .switch.on { background: var(--accent); box-shadow: 0 0 14px -2px var(--glow); }
+[data-skin="jarvis"] .menu { border-radius: 0; clip-path: var(--cut-s); background: rgba(3, 16, 34, 0.96); border: 1px solid rgba(63, 169, 255, 0.45); }
+[data-skin="jarvis"] .menu-item { border-radius: 0; font-size: 15px; }
+[data-skin="jarvis"] .menu-item:hover, [data-skin="jarvis"] .menu-item:focus-visible { background: linear-gradient(90deg, rgba(63, 169, 255, 0.22), transparent); }
+[data-skin="jarvis"] .menu-label { font-family: var(--display); font-size: 9px; letter-spacing: 0.26em; color: var(--accent-text); }
+[data-skin="jarvis"] .toast { border-radius: 0; clip-path: var(--cut-s); background: rgba(3, 16, 34, 0.96); border: 1px solid var(--accent); box-shadow: 0 0 24px -4px var(--glow); font-family: var(--ui); font-size: 15px; letter-spacing: 0.03em; }
+[data-skin="jarvis"] :is(.notice, .confirm, .update, .queue-item, .md-table, .step-tile, .live-shot, .live-empty, .side-thumb, .crop, .win, .mem-item, .approval-shot) { border-radius: 0; }
+
+/* home: an arc-reactor core over a targeting grid */
+[data-skin="jarvis"] .home::before {
+  opacity: 1;
+  background-image: linear-gradient(rgba(63, 169, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(63, 169, 255, 0.07) 1px, transparent 1px);
+  background-size: 44px 44px; background-position: center;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 35%, #000 20%, transparent 80%);
+}
+[data-skin="jarvis"] .home::after {
+  opacity: 1; animation: skin-scan 9s linear infinite; background: linear-gradient(180deg, transparent, rgba(63, 169, 255, 0.05) 80%, rgba(166, 220, 255, 0.14) 97%, transparent) no-repeat;
+  background-size: 100% 120px; mask-image: none;
+}
+@keyframes skin-scan { from { background-position: 0 -120px; } to { background-position: 0 calc(100% + 120px); } }
+[data-skin="jarvis"] .orb {
+  background: radial-gradient(circle at 50% 50%, #bff0ff 0%, #3fa9ff 14%, #0b3d7a 34%, #04142b 62%, #010613 100%);
+  box-shadow: 0 0 0 1px rgba(63, 169, 255, 0.6), 0 0 0 9px rgba(63, 169, 255, 0.05), 0 0 0 10px rgba(63, 169, 255, 0.28), 0 0 50px rgba(63, 169, 255, 0.55), 0 0 110px rgba(0, 229, 255, 0.22);
+}
+[data-skin="jarvis"] .orb::before { inset: -20px; padding: 2px; background: conic-gradient(from 0deg, transparent 0 10%, #3fa9ff 18%, transparent 26% 46%, #a6dcff 54%, transparent 62% 80%, #3fa9ff 88%, transparent 96%); }
+[data-skin="jarvis"] .orb::after { inset: -32px; border: 1px dashed rgba(63, 169, 255, 0.4); }
+[data-skin="jarvis"] .orb img { filter: brightness(0) invert(1) drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px #3fa9ff); }
+[data-skin="jarvis"] .hero { gap: 40px; padding-top: 20px; }
+[data-skin="jarvis"] .greeting { font-size: 32px; font-weight: 700; letter-spacing: 0.03em; line-height: 1.2; color: #e9f6ff; text-shadow: 0 0 18px rgba(63, 169, 255, 0.45); }
+[data-skin="jarvis"] .greeting em { background-image: linear-gradient(90deg, #a6dcff, #3fa9ff 60%, #00e5ff); filter: drop-shadow(0 0 10px rgba(63, 169, 255, 0.6)); }
+[data-skin="jarvis"] .composer {
+  border-radius: 0; clip-path: var(--cut-s); border: 1px solid rgba(63, 169, 255, 0.4);
+  background: linear-gradient(180deg, rgba(8, 34, 68, 0.75), rgba(2, 12, 28, 0.92)); box-shadow: inset 0 0 30px rgba(63, 169, 255, 0.08);
+}
+[data-skin="jarvis"] .composer:focus-within { border-color: var(--accent); box-shadow: inset 0 0 36px rgba(63, 169, 255, 0.18); }
+[data-skin="jarvis"] .composer textarea { font-family: var(--ui); font-size: 17px; font-weight: 500; letter-spacing: 0.02em; }
+[data-skin="jarvis"] .send { border-radius: 0; clip-path: var(--cut-s); }
+[data-skin="jarvis"] .send:not(:disabled) { box-shadow: 0 0 16px var(--glow); }
+[data-skin="jarvis"] .idea { background: rgba(2, 14, 32, 0.7); border-color: rgba(63, 169, 255, 0.3); color: var(--text); }
+[data-skin="jarvis"] .idea:hover { background: rgba(63, 169, 255, 0.14); border-color: var(--accent); box-shadow: inset 0 0 16px rgba(63, 169, 255, 0.25); transform: none; }
+[data-skin="jarvis"] .idea svg { color: var(--accent); }
+[data-skin="jarvis"] .queue-item { background: linear-gradient(90deg, rgba(63, 169, 255, 0.12), rgba(63, 169, 255, 0.02)); border-left: 2px solid var(--accent); font-family: var(--ui); font-size: 16px; font-weight: 600; }
+[data-skin="jarvis"] .queue-head { font-family: var(--display); font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent-text); }
+[data-skin="jarvis"] .home-foot { font-family: var(--ui); font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+
+/* the task view */
+[data-skin="jarvis"] .run-head { border-bottom: 1px solid var(--panel-line); background: linear-gradient(180deg, rgba(63, 169, 255, 0.12), transparent); }
+[data-skin="jarvis"] .run-title h2 { font-size: 16px; font-weight: 700; letter-spacing: 0.06em; color: #e9f6ff; text-shadow: 0 0 12px rgba(63, 169, 255, 0.4); }
+[data-skin="jarvis"] .run-title .state { border-radius: 0; clip-path: var(--cut-s); text-transform: uppercase; font-size: 12px; letter-spacing: 0.14em; }
+[data-skin="jarvis"] .run .convo { background: radial-gradient(70% 45% at 50% 0%, rgba(63, 169, 255, 0.1), transparent 70%); }
+[data-skin="jarvis"] .avatar { border-radius: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+[data-skin="jarvis"] .avatar.neb { background: radial-gradient(circle, #a6dcff 0%, #3fa9ff 22%, #0b3d7a 55%, #04142b 100%); box-shadow: none; }
+[data-skin="jarvis"] .avatar.neb::after { display: none; }
+[data-skin="jarvis"] .avatar.neb img, [data-skin="jarvis"] .avatar.neb svg { filter: brightness(0) invert(1); }
+[data-skin="jarvis"] .avatar.you { background: rgba(63, 169, 255, 0.14); box-shadow: none; color: var(--accent-text); }
+[data-skin="jarvis"] .msg-card { border-radius: 0; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%); border-left: 2px solid var(--accent);
+  background: linear-gradient(100deg, rgba(63, 169, 255, 0.12), rgba(4, 20, 43, 0.6) 40%, rgba(2, 12, 28, 0.5)); }
+[data-skin="jarvis"] .msg-card::before { background: linear-gradient(90deg, var(--accent), transparent 70%); box-shadow: 0 0 8px var(--accent); }
+[data-skin="jarvis"] .msg-name { font-size: 10px; letter-spacing: 0.26em; color: var(--accent); text-shadow: 0 0 8px var(--glow); }
+[data-skin="jarvis"] .msg.user .bubble { border-radius: 0; clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); color: #01101f; font-weight: 600;
+  background: linear-gradient(135deg, #a6dcff, #3fa9ff); box-shadow: none; }
+[data-skin="jarvis"] .steps-head { border-radius: 0; clip-path: var(--cut-s); text-transform: uppercase; letter-spacing: 0.1em; font-size: 13px; }
+[data-skin="jarvis"] .steps.open { border-radius: 0; border-left: 2px solid rgba(63, 169, 255, 0.5); }
+[data-skin="jarvis"] .convo-end { font-family: var(--display); font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent-text); }
+[data-skin="jarvis"] .convo-end::before { background: linear-gradient(90deg, transparent, var(--accent)); }
+[data-skin="jarvis"] .convo-end::after { background: linear-gradient(270deg, transparent, var(--accent)); }
+[data-skin="jarvis"] .screen-panel { border-radius: 0; clip-path: var(--cut-l); border-color: rgba(63, 169, 255, 0.35);
+  background: linear-gradient(180deg, rgba(8, 34, 68, 0.5), rgba(1, 8, 20, 0.8)); box-shadow: inset 0 0 40px rgba(63, 169, 255, 0.08); }
+[data-skin="jarvis"] .live-head h2, [data-skin="jarvis"] .wins-h { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent-text); }
+[data-skin="jarvis"] .live-shot { box-shadow: 0 0 0 1px rgba(63, 169, 255, 0.5), 0 0 24px -6px var(--glow); }
+
+/* approval card: amber stays amber, framed like a HUD alert */
+[data-skin="jarvis"] :is(.approval.open, .update) { border-radius: 0; clip-path: var(--cut-s); border-color: rgba(63, 169, 255, 0.4); background: linear-gradient(180deg, rgba(8, 34, 68, 0.7), rgba(2, 12, 28, 0.94)); }
+[data-skin="jarvis"] .approval.open { border-color: rgba(255, 181, 71, 0.55); border-top: 2px solid var(--warn); }
+[data-skin="jarvis"] .approval-title, [data-skin="jarvis"] .approval-action { font-family: var(--ui); font-weight: 700; letter-spacing: 0.04em; }
+
+/* settings and the other pages */
+[data-skin="jarvis"] .page h1 { font-size: 24px; letter-spacing: 0.12em; text-transform: uppercase; color: #e9f6ff; text-shadow: 0 0 16px rgba(63, 169, 255, 0.45); }
+[data-skin="jarvis"] .set-group { border-radius: 0; clip-path: var(--cut-s); border: 1px solid var(--panel-line); border-left: 2px solid var(--accent);
+  background: linear-gradient(100deg, rgba(63, 169, 255, 0.09), rgba(2, 12, 28, 0.55) 45%); }
+[data-skin="jarvis"] .set-group h2 { font-size: 11px; letter-spacing: 0.26em; text-transform: uppercase; color: var(--accent); text-shadow: 0 0 8px var(--glow); }
+[data-skin="jarvis"] .set-group h2::before { content: "// "; opacity: 0.7; }
+[data-skin="jarvis"] .set-title { font-family: var(--ui); font-size: 16px; font-weight: 700; letter-spacing: 0.03em; }
+[data-skin="jarvis"] .set-version { font-family: var(--mono); color: var(--accent-text); }
+@media (prefers-reduced-motion: reduce) { [data-skin="jarvis"] .home::after { animation: none; } }

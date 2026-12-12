@@ -19,6 +19,7 @@
 - Jarvis screen: the core tilts in 3D toward the pointer with the reactor floating in front of its frame, electric arcs crackle between the sphere and the coils (more while it works or speaks), a ring of voice bars pulses round the reactor while it listens, works or speaks, pulses of light run along the data lines into the readouts, a new boot sequence powers up a ring with a 0–100% counter, and a faint film grain sits over the HUD.
 - Jarvis screen: corner brackets round the whole HUD with a session clock and a live FPS readout, giant halo rings turning behind everything and drifting colour clouds, a light running round each panel's border, a glass console under the dock, data spiralling into the core (a flood while it works), gauges that glide to each new value, Nebula's newest reply typing itself out, and the month and week at the start of the days strip.
 - Text on the Jarvis screen, its sidebar and the HUD window can't be highlighted or dragged; the typing boxes still work as normal.
+- The whole app now looks like the Jarvis HUD (the new default **Jarvis** theme): an arc-reactor core and targeting grid on the home screen, a blue hex-lattice backdrop, cut-corner panels with glowing rims, angular buttons, HUD lettering, and the HUD sidebar on every screen. The old violet look is the **Space** theme in Settings > Theme.
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 

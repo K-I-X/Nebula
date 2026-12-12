@@ -7,6 +7,7 @@ import { SPEEDS, agentItems, type Agent } from "./options";
 import type { Brain } from "../model";
 import { UpdateCard, fmtDate, type Update } from "./UpdateCard";
 import { S } from "../strings";
+import { applySkin } from "../skin";
 
 const T = S.settings;
 type Conf = { speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean; localModel: string };
@@ -32,7 +33,8 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
     if (!s) return;
     const before = s;
     setS({ ...s, [key]: value });
-    invoke("set_setting", { key, value }).catch((e) => { setS(before); onError(String(e)); });
+    if (key === "theme") applySkin(String(value));
+    invoke("set_setting", { key, value }).catch((e) => { setS(before); if (key === "theme") applySkin(before.theme); onError(String(e)); });
   };
   return (
     <main className="page settings" aria-labelledby="set-h">
@@ -46,7 +48,7 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
           <>
             <section className="set-group" aria-labelledby="g0"><h2 id="g0">{T.groupAppearance}</h2>
               <Row title={T.theme} hint={T.themeHint}>
-                <Menu label={T.theme} value={s.theme} up={false} items={(["system", "light", "dark"] as const).map((value) => ({ value, label: T.themes[value] }))} onPick={(v) => set("theme", v)} />
+                <Menu label={T.theme} value={s.theme} up={false} items={(["dark", "space", "light", "system"] as const).map((value) => ({ value, label: T.themes[value] }))} onPick={(v) => set("theme", v)} />
               </Row>
 
             </section>
