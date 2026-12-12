@@ -634,6 +634,8 @@ h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set
 .app > main.jv { border-radius: 20px; }
 .side { background: color-mix(in srgb, var(--panel) 70%, transparent); padding: 0 var(--s2) var(--s2); }
 .side.collapsed { overflow: visible; }
+/* the panel rule above clips every main; pages that scroll themselves must win */
+.app > main.page, .app > main.home { overflow-x: hidden; overflow-y: auto; }
 
 /* sidebar */
 .side-top { height: 56px; }
