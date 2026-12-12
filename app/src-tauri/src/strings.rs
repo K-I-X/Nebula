@@ -197,6 +197,20 @@ pub fn attach_empty(name: &str) -> String { format!("{name} has no text Nebula c
 pub fn attach_unreadable(name: &str) -> String { format!("Nebula can't read {name}. Attach pictures (PNG, JPG, GIF, WebP), text, Word (.docx) or PDF files.") }
 pub const ATTACH_PASTE_KIND: &str = "Only pictures (PNG or JPG) can be pasted. Attach other files with the paperclip.";
 
+// ---------- the Microsoft (Azure) voice ----------
+
+pub const AZURE_NO_KEY: &str = "The Microsoft voice needs your Azure Speech key and region. Make a free Speech resource at portal.azure.com, then paste its key and region in Jarvis > Voice.";
+pub const AZURE_BAD_KEY: &str = "That doesn't look like an Azure Speech key. Copy KEY 1 again from your Speech resource (Keys and Endpoint).";
+pub const AZURE_BAD_REGION: &str = "That doesn't look like an Azure region. Use the Location/Region name from Keys and Endpoint, such as uksouth or eastus.";
+pub fn azure_failed(code: u16, detail: &str) -> String {
+    match code {
+        401 | 403 => "Microsoft refused the Azure key. Check the key and that the region matches your Speech resource, in Jarvis > Voice.".into(),
+        429 => "The Azure free voice limit is used up for now. Try again later, or switch to Alan in Jarvis > Voice.".into(),
+        0 => format!("Couldn't reach Microsoft for the voice ({detail}). Check the internet connection and the region, or switch to Alan in Jarvis > Voice."),
+        _ => format!("The Microsoft voice failed ({code}): {detail}"),
+    }
+}
+
 // ---------- the Gemini voice ----------
 
 /// How Gemini is asked to say each line (Gemini's voices take a spoken style before the text).

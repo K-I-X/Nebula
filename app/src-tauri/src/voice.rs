@@ -118,8 +118,6 @@ fn synth(text: &str) -> Result<Vec<u8>, String> {
     let _ = std::fs::remove_file(&wav);
     let mut child = Command::new(exe()).current_dir(dir()).creation_flags(NO_WINDOW)
         .args(["--model", MODEL, "--espeak_data", r"piper\espeak-ng-data", "--output_file", "say.wav"])
-        // the Jarvis voice speaks a little slower, with longer pauses between sentences
-        .args(if config::get().voice_fx { &["--length_scale", "1.1", "--sentence_silence", "0.35"][..] } else { &[] })
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{}{e}", strings::VOICE_START_FAILED))?;
     let mut input = child.stdin.take().ok_or("no stdin")?;
     input.write_all(format!("{text}\n").as_bytes()).map_err(|e| e.to_string())?;
@@ -243,82 +241,39 @@ fn gemini(text: &str, key: &str, voice: &str) -> Result<Vec<u8>, String> {
     Err(strings::gemini_failed(404, &reach_core::util::clip(&last, 200)))
 }
 
-/// Nebula's own Jarvis voice: Piper's Alan, slowed a touch, through a small effects chain that gives it
-/// the sound of an AI system speaking through good speakers in a room. Rumble out (high-pass 110 Hz),
-/// clarity up (+4 dB at 3.2 kHz), hiss down (low-pass 7.5 kHz), a slowly moving 7 ms echo plus a
-/// 1.6 ms comb for a faint synthetic shimmer, a short room reverb, then gently compressed. Takes and
-/// returns a 16-bit mono WAV; anything else comes back unchanged.
-pub fn jarvis_fx(wav: &[u8]) -> Vec<u8> {
-    let u16_at = |i: usize| wav.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
-    let u32_at = |i: usize| wav.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
-    if wav.get(..4) != Some(b"RIFF") || wav.get(8..12) != Some(b"WAVE") { return wav.to_vec(); }
-    let (mut i, mut fmt, mut data) = (12, None, None);
-    while let (Some(id), Some(len)) = (wav.get(i..i + 4), u32_at(i + 4)) {
-        let body = i + 8;
-        if id == b"fmt " { fmt = Some((u16_at(body), u16_at(body + 2), u32_at(body + 4), u16_at(body + 14))); }
-        if id == b"data" { data = Some(&wav[body..(body + len as usize).min(wav.len())]); break; }
-        i = body + len as usize + (len as usize & 1);
-    }
-    let (Some((Some(1), Some(1), Some(rate), Some(16))), Some(data)) = (fmt, data) else { return wav.to_vec(); };
-    let sr = rate as f32;
-    let tail = (sr * 0.45) as usize;
-    let mut x: Vec<f32> = data.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
-    x.resize(x.len() + tail, 0.0);
+/// Microsoft's neural voices (the ones OpenUltron uses), through the user's own Azure Speech key.
+/// Ryan is British; Christopher gets OpenUltron's settings: a little slower and deeper.
+pub const AZURE_VOICES: [&str; 3] = ["en-GB-RyanNeural", "en-GB-ThomasNeural", "en-US-ChristopherNeural"];
 
-    // RBJ biquads: (b0, b1, b2, a1, a2), normalised
-    let biquad = |x: &mut [f32], (b0, b1, b2, a1, a2): (f32, f32, f32, f32, f32)| {
-        let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
-        for v in x.iter_mut() { let y = b0 * *v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = *v; y2 = y1; y1 = y; *v = y; }
-    };
-    let w = |f: f32| std::f32::consts::TAU * f / sr;
-    let pass = |f: f32, high: bool| {
-        let (c, al) = (w(f).cos(), w(f).sin() / (2.0 * std::f32::consts::FRAC_1_SQRT_2));
-        let a0 = 1.0 + al;
-        let (b0, b1) = if high { ((1.0 + c) / 2.0, -(1.0 + c)) } else { ((1.0 - c) / 2.0, 1.0 - c) };
-        (b0 / a0, b1 / a0, b0 / a0, -2.0 * c / a0, (1.0 - al) / a0)
-    };
-    let peak = |f: f32, db: f32, q: f32| {
-        let (a, c, al) = (10f32.powf(db / 40.0), w(f).cos(), w(f).sin() / (2.0 * q));
-        let a0 = 1.0 + al / a;
-        ((1.0 + al * a) / a0, -2.0 * c / a0, (1.0 - al * a) / a0, -2.0 * c / a0, (1.0 - al / a) / a0)
-    };
-    biquad(&mut x, pass(110.0, true));
-    biquad(&mut x, peak(3200.0, 4.0, 1.0));
-    biquad(&mut x, pass(7500.0, false));
+/// Azure keys are 32 hex characters (older) or 84 letters and digits (newer).
+pub fn valid_azure_key(k: &str) -> bool { (20..=100).contains(&k.len()) && k.chars().all(|c| c.is_ascii_alphanumeric()) }
+/// A region name such as "uksouth" or "eastus": it becomes part of the host name.
+pub fn valid_azure_region(r: &str) -> bool { (2..=30).contains(&r.len()) && r.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) }
 
-    // shimmer: a 7 ms echo that drifts ±1.2 ms at 0.35 Hz, and a fixed 1.6 ms comb
-    let dry = x.clone();
-    let at = |n: f32| { let i = n.floor(); let f = n - i; let i = i as isize; let g = |k: isize| if k >= 0 { dry.get(k as usize).copied().unwrap_or(0.0) } else { 0.0 }; g(i) * (1.0 - f) + g(i + 1) * f };
-    let comb = (0.0016 * sr) as usize;
-    for (n, v) in x.iter_mut().enumerate() {
-        let d = (0.007 + 0.0012 * (std::f32::consts::TAU * 0.35 * n as f32 / sr).sin()) * sr;
-        *v += 0.22 * at(n as f32 - d) + if n >= comb { 0.12 * dry[n - comb] } else { 0.0 };
-    }
+/// The SSML Azure reads: the text escaped, in the voice's own language.
+pub fn azure_ssml(text: &str, voice: &str) -> String {
+    let esc = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&apos;");
+    let lang = voice.get(..5).unwrap_or("en-GB");
+    let (rate, pitch) = if voice.contains("Christopher") { ("-6%", "-12Hz") } else { ("+0%", "+0Hz") };
+    format!("<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='{lang}'><voice name='{voice}'><prosody rate='{rate}' pitch='{pitch}'>{esc}</prosody></voice></speak>")
+}
 
-    // room: four damped combs into two all-passes (Schroeder), mixed in quietly
-    let mut wet = vec![0f32; x.len()];
-    for ms in [29.7f32, 37.1, 41.1, 43.7] {
-        let d = (ms / 1000.0 * sr) as usize;
-        let (mut buf, mut lp) = (vec![0f32; d], 0f32);
-        for (n, o) in wet.iter_mut().enumerate() {
-            let y = buf[n % d];
-            lp = y * 0.6 + lp * 0.4;
-            buf[n % d] = x[n] + lp * 0.72;
-            *o += y * 0.25;
+/// `text` in a Microsoft neural voice, as a 24 kHz WAV.
+fn azure(text: &str, key: &str, region: &str, voice: &str) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let r = ureq::post(&format!("https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"))
+        .set("Ocp-Apim-Subscription-Key", key).set("Content-Type", "application/ssml+xml")
+        .set("X-Microsoft-OutputFormat", "riff-24khz-16bit-mono-pcm").set("User-Agent", "Nebula")
+        .timeout(std::time::Duration::from_secs(30)).send_string(&azure_ssml(text, voice));
+    match r {
+        Ok(resp) => {
+            let mut wav = Vec::new();
+            resp.into_reader().take(20_000_000).read_to_end(&mut wav).map_err(|e| e.to_string())?;
+            if wav.starts_with(b"RIFF") { Ok(wav) } else { Err(strings::azure_failed(200, "no audio in the reply")) }
         }
+        Err(ureq::Error::Status(code, resp)) => Err(strings::azure_failed(code, &reach_core::util::clip(&resp.into_string().unwrap_or_default(), 200))),
+        Err(e) => Err(strings::azure_failed(0, &e.to_string())),
     }
-    for ms in [5.0f32, 1.7] {
-        let d = (ms / 1000.0 * sr) as usize;
-        let mut buf = vec![0f32; d];
-        for (n, v) in wet.iter_mut().enumerate() { let b = buf[n % d]; let y = b - 0.7 * *v; buf[n % d] = *v + 0.7 * y; *v = y; }
-    }
-    for (v, r) in x.iter_mut().zip(&wet) { *v += 0.14 * r; }
-
-    // every voice to the same loudness (-15 dBFS RMS), with soft saturation as a gentle compressor for the peaks
-    let rms = (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt().max(1e-6);
-    let g = 0.178 / rms;
-    let pcm: Vec<u8> = x.iter().map(|v| ((v * g).tanh() * 0.97 * 32767.0) as i16).flat_map(i16::to_le_bytes).collect();
-    crate::voice::wav(&pcm, rate) // `wav` is this function's input here
 }
 
 /// Say `text` in the Jarvis voice (downloads it the first time). Cuts off what was playing.
@@ -336,10 +291,16 @@ pub async fn speak(text: String) -> Result<(), String> {
             play(wav); // as Gemini made it, like Mark-LVIII
             return Ok(());
         }
+        if c.voice == "azure" {
+            if c.azure_key.is_empty() || c.azure_region.is_empty() { return Err(strings::AZURE_NO_KEY.to_string()); }
+            let wav = azure(&text, &c.azure_key, &c.azure_region, &c.azure_voice).map_err(|e| { config::log(&format!("azure voice: {e}")); e })?;
+            play(wav);
+            return Ok(());
+        }
         if !ready() { install().map_err(|e| { config::log(&format!("voice install: {e}")); e })?; }
         runtime().map_err(|e| { config::log(&format!("voice runtime: {e}")); e })?;
         let wav = synth(&text).map_err(|e| { config::log(&format!("voice: {e}")); e })?;
-        play(if c.voice_fx { jarvis_fx(&wav) } else { wav });
+        play(wav);
         Ok(())
     }).await.map_err(|e| e.to_string())?
 }
@@ -349,7 +310,7 @@ pub fn hush() { stop(); }
 
 /// "ready" once the voice is on this PC, else "missing" (the first speak downloads it).
 #[tauri::command]
-pub fn voice_state() -> &'static str { if ready() || config::get().voice == "gemini" { "ready" } else { "missing" } }
+pub fn voice_state() -> &'static str { if ready() || config::get().voice != "alan" { "ready" } else { "missing" } }
 
 #[cfg(test)]
 mod ring_tests {
@@ -364,13 +325,13 @@ mod ring_tests {
         assert!(super::valid_gemini_key("AIzaSyA-1234567890abcdefghijklmno_pq") && !super::valid_gemini_key("short") && !super::valid_gemini_key("AIza key with spaces 1234567890"));
     }
     #[test]
-    fn jarvis_fx_keeps_the_format_and_adds_a_tail() {
-        let w = super::ring_wav();
-        let fx = super::jarvis_fx(&w);
-        assert_eq!(fx[..44].iter().enumerate().filter(|(i, _)| !(4..8).contains(i) && !(40..44).contains(i)).map(|(_, b)| *b).collect::<Vec<_>>(),
-                   w[..44].iter().enumerate().filter(|(i, _)| !(4..8).contains(i) && !(40..44).contains(i)).map(|(_, b)| *b).collect::<Vec<_>>());
-        assert!((super::wav_secs(&fx) - 2.85).abs() < 0.01);
-        assert_eq!(super::jarvis_fx(b"not a wav"), b"not a wav".to_vec());
+    fn azure_gets_escaped_ssml_and_checked_settings() {
+        let x = super::azure_ssml("Fish & chips <now>, it's \"done\"", "en-GB-RyanNeural");
+        assert!(x.contains("xml:lang='en-GB'") && x.contains("<voice name='en-GB-RyanNeural'>") && x.contains("rate='+0%'"));
+        assert!(x.contains("Fish &amp; chips &lt;now&gt;, it&apos;s &quot;done&quot;"));
+        assert!(super::azure_ssml("hi", "en-US-ChristopherNeural").contains("xml:lang='en-US'") && super::azure_ssml("hi", "en-US-ChristopherNeural").contains("pitch='-12Hz'"));
+        assert!(super::valid_azure_key("0123456789abcdef0123456789abcdef") && !super::valid_azure_key("short") && !super::valid_azure_key("0123456789abcdef 123456789abcdef"));
+        assert!(super::valid_azure_region("uksouth") && super::valid_azure_region("eastus2") && !super::valid_azure_region("evil.com/x") && !super::valid_azure_region("UK South"));
     }
     #[test]
     fn ringtone_is_a_plain_wav_of_the_right_length() {

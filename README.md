@@ -86,7 +86,8 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 
 Pick it in Jarvis > Voice > **Voice**:
 
-- **Alan (offline)**, the default: Piper's British voice, run on your PC. With **Jarvis sound** on (the default) Nebula slows it a touch and gives it a polished AI-assistant sound (a little shimmer and room). Switch Jarvis sound off for the plain voice.
+- **Alan (offline)**, the default: Piper's British voice, run on your PC. Free and private, but it sounds synthetic.
+- **Microsoft neural (online)**: Microsoft's natural voices, the ones [OpenUltron](https://github.com/codeWithNitish01/OpenUltron) uses: **Ryan** (British, the default), Thomas (British) or Christopher (American, slowed and deepened like OpenUltron's). It needs your own Azure Speech key: at [portal.azure.com](https://portal.azure.com) create a **Speech** resource on the Free (F0) tier (500,000 characters a month), then copy **KEY 1** and its **Location/Region** (for example `uksouth`) from Keys and Endpoint into Jarvis > Voice and press Save. Every sentence Nebula says is sent to Microsoft to be spoken.
 - **Gemini (online)**: Google's Gemini speech voices, read as a calm British butler. **Charon** (the default) is the deep, composed voice many Jarvis-style projects use; Fenrir, Puck, Kore and Aoede are there too. It needs your own free API key from [Google AI Studio](https://aistudio.google.com) (Get API key): paste it under the voice and press Save. Every sentence Nebula says is sent to Google to be spoken, so it needs the internet, and Google's free-tier limits apply. If Gemini fails, Nebula says why.
 
 Nebula doesn't copy any actor's voice.

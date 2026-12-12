@@ -63,10 +63,13 @@ pub struct Config {
     pub local_model: String,
     /// The Jarvis Dot (app only): a floating orb, always on top, that you can call
     pub dot: bool,
-    /// Nebula's own Jarvis sound on the offline voice (app only); off = plain Piper Alan
-    pub voice_fx: bool,
-    /// Which voice speaks (app only): "alan" (Piper, offline) or "gemini" (Google's Gemini voices, online)
+    /// Which voice speaks (app only): "alan" (Piper, offline), "azure" (Microsoft's neural voices) or
+    /// "gemini" (Google's Gemini voices), the last two online with the user's own key
     pub voice: String,
+    /// The user's Azure Speech key and region (kept in this file on this PC only) and the voice, e.g. "en-GB-RyanNeural"
+    pub azure_key: String,
+    pub azure_region: String,
+    pub azure_voice: String,
     /// The user's Gemini API key (kept in this file on this PC only) and the Gemini voice, e.g. "Charon"
     pub gemini_key: String,
     pub gemini_voice: String,
@@ -116,7 +119,9 @@ impl Default for Config {
             wake: false,
             local_model: "gpt-oss:20b".into(),
             dot: true,
-            voice_fx: true,
+            azure_key: String::new(),
+            azure_region: String::new(),
+            azure_voice: "en-GB-RyanNeural".into(),
             voice: "alan".into(),
             gemini_key: String::new(),
             gemini_voice: "Charon".into(),

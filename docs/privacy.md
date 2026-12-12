@@ -16,6 +16,10 @@ To turn it off, clear **Settings > Updates > Check for updates automatically**. 
 
 With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine from Piper's GitHub release (`github.com/rhasspy/piper`) and the "Alan" voice from Piper's Hugging Face page (`huggingface.co/rhasspy/piper-voices`): three HTTPS requests, about 85 MB. The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening uses Windows' offline speech recognizer on your PC (see "The microphone" below); Nebula doesn't record or send audio.
 
+## The Microsoft voice
+
+Only if you pick Voice > Microsoft neural. Each sentence Nebula speaks is sent to Microsoft's Azure Speech service (`<your region>.tts.speech.microsoft.com`) with your key, and the spoken audio comes back. Microsoft's Azure terms apply. Your key and region are kept only in `config.json`, and the key is never shown again in the app. Switch back to Alan and nothing is sent.
+
 ## The Gemini voice
 
 Only if you pick Voice > Gemini. Each sentence Nebula speaks is sent to Google (`generativelanguage.googleapis.com`) with your API key, and the spoken audio comes back. Google's terms for the Gemini API apply (on the free tier Google may use what you send to improve its products). Your key is kept only in `config.json` and is never shown again in the app. Switch back to Alan and nothing is sent.
@@ -75,7 +79,7 @@ What each company keeps, for how long and whether it trains on it depends on you
 - **Run logs** in `<Nebula home>\runs\<id>\`: every step, message and approval with timestamps (`ui.jsonl`), the agent's raw output (`events.jsonl`), the prompt used (`system.md`), and step and approval screenshots. Delete a folder to delete that run.
 - **Settings**: `config.json` (Speed, port, update settings, skipped versions and the last check time), `brain.txt` (Claude or ChatGPT), `update-cache.json` (GitHub's last answer and its ETag).
 - **The control-server tokens**: `mcp.json` (the app's token, new on every launch) and `token` (the `reach` command-line server's token, kept until you delete it). Neither is sent anywhere.
-- **Projects**: `projects.json` (names, instructions and file paths). **Pasted pictures**: `attachments\`. **Personalize** and the Gemini key: `config.json`.
+- **Projects**: `projects.json` (names, instructions and file paths). **Pasted pictures**: `attachments\`. **Personalize** and the Gemini and Azure keys: `config.json`.
 - **Temporary chats** are deleted from `runs\` when you start another task or restart Nebula, and are never written to memory.
 - **Your sign-ins**: Nebula never sees your Anthropic or OpenAI password or tokens. The CLIs store them in their own folders.
 
