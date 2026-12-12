@@ -651,3 +651,61 @@
 @keyframes jv-boot-fill { to { stroke-dashoffset: 0; } }
 @keyframes jv-boot-count { to { --boot: 100; } }
 @media (prefers-reduced-motion: reduce) { .jv-grain { display: none; } .jv:not(.compact) .jv-hub-in { transform: none; } }
+
+/* ---- insane edition: a frame round the screen, halo rings, aurora, border light, a console under the dock ---- */
+.jv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.jv-caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--jc2); box-shadow: 0 0 8px var(--jc); animation: jv-pulse 0.5s steps(1) infinite; }
+
+/* corner brackets round the whole HUD, a session clock and a live FPS readout */
+.jv-hudframe { position: absolute; inset: 6px; z-index: 6; pointer-events: none; }
+.jv-hudframe i { position: absolute; width: 34px; height: 34px; border: 0 solid var(--jc); filter: drop-shadow(0 0 6px var(--jc)); opacity: 0.9; }
+.jv-hudframe .tl { top: 0; left: 0; border-width: 2px 0 0 2px; } .jv-hudframe .tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.jv-hudframe .bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; } .jv-hudframe .br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+.jv-hudframe span { position: absolute; bottom: 8px; font: 600 10px/1 var(--jdisp); letter-spacing: 0.2em; text-transform: uppercase; color: var(--jtext2); text-shadow: 0 0 6px var(--jglow); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jv-hudframe .l { left: 44px; } .jv-hudframe .r { right: 44px; }
+.jv.compact .jv-hudframe span { display: none; }
+
+/* giant halo rings turning slowly behind everything, and soft colour clouds drifting */
+.jv-halo { position: absolute; z-index: 0; left: 50%; top: 50%; width: 150vmax; height: 150vmax; margin: -75vmax 0 0 -75vmax; pointer-events: none; opacity: 0.09; animation: jv-spin 240s linear infinite; }
+.jv-halo circle { fill: none; stroke: var(--jc); }
+.jv-halo .a { stroke-width: 1; } .jv-halo .b { stroke-width: 6; stroke-dasharray: 80 20 10 20; } .jv-halo .c { stroke-width: 1; stroke-dasharray: 2 8; } .jv-halo .d { stroke-width: 14; stroke-dasharray: 200 60; opacity: 0.5; }
+.jv-halo .t line { stroke: var(--jc); stroke-width: 2; }
+.jv-aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.jv-aurora i { position: absolute; width: 60%; height: 60%; border-radius: 50%; filter: blur(80px); opacity: 0.22; mix-blend-mode: screen; animation: jv-drift 26s ease-in-out infinite alternate; }
+.jv-aurora i:nth-child(1) { left: -10%; top: -15%; background: radial-gradient(circle, #1f7bff, transparent 65%); }
+.jv-aurora i:nth-child(2) { right: -15%; top: 20%; background: radial-gradient(circle, #19d3ff, transparent 65%); animation-duration: 34s; animation-delay: -8s; }
+.jv-aurora i:nth-child(3) { left: 25%; bottom: -30%; background: radial-gradient(circle, #6a5bff, transparent 65%); animation-duration: 30s; animation-delay: -15s; opacity: 0.16; }
+@keyframes jv-drift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8%, 6%) scale(1.15); } 100% { transform: translate(-6%, 10%) scale(0.95); } }
+
+/* a light running round every panel's border */
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.jv-trace { position: absolute; inset: 0; z-index: 1; pointer-events: none; padding: 1px;
+  background: conic-gradient(from var(--ang), transparent 0 72%, color-mix(in srgb, var(--jc2) 70%, transparent) 84%, #fff 86%, transparent 92%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: jv-trace 7s linear infinite; animation-delay: calc(var(--i, 0) * -1.3s); opacity: 0.8; }
+@keyframes jv-trace { to { --ang: 360deg; } }
+.jv-panel:hover > .jv-trace { animation-duration: 2.2s; opacity: 1; }
+
+/* the dock sits on a glass console */
+.jv-dock { position: relative; border-top: 0; padding-top: 14px; }
+.jv-dock::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: -10px; top: 26px; width: min(100%, 1320px); transform: translateX(-50%);
+  clip-path: polygon(3% 0, 97% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, rgba(63, 169, 255, 0.2), rgba(8, 30, 60, 0.55) 40%, rgba(2, 8, 20, 0.85)), repeating-linear-gradient(90deg, rgba(63, 169, 255, 0.07) 0 1px, transparent 1px 22px); }
+.jv-dock::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 26px; width: min(94%, 1240px); height: 2px; transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, var(--jc2), #fff, var(--jc2), transparent); box-shadow: 0 0 14px var(--jc), 0 0 30px var(--jc); }
+.jv-dock-btn .r { box-shadow: 0 0 14px var(--jglow), inset 0 0 14px rgba(63, 169, 255, 0.3), 0 14px 18px -10px rgba(0, 0, 0, 0.8); }
+
+/* the days strip: month and week at the front */
+.jv-days li.lbl { flex: none; padding: 0 12px 0 4px; margin-right: 6px; border-right: 1px solid var(--jline-hi); color: var(--jc2); text-transform: uppercase; letter-spacing: 0.14em; text-shadow: 0 0 8px var(--jglow); white-space: nowrap; }
+.jv-days li.on { animation: jv-today 2.4s ease-in-out infinite; }
+@keyframes jv-today { 50% { box-shadow: inset 0 0 0 1px var(--jc), 0 0 24px var(--jc); } }
+
+/* data spiralling into the core */
+.jv-inflow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.jv:not(.compact) .jv-inflow { transform: translateZ(30px); }
+@media (prefers-reduced-motion: reduce) { .jv-halo, .jv-aurora i { animation: none; } .jv-trace { display: none; } }
+.jv-hudframe span { bottom: auto; top: 50%; writing-mode: vertical-rl; }
+.jv-hudframe .l { left: 0; transform: translateY(-50%) rotate(180deg); }
+.jv-hudframe .r { right: 0; transform: translateY(-50%); }
+.jv-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.jv.tight .jv-hudframe span { display: none; }

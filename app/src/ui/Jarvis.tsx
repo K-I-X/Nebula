@@ -57,6 +57,7 @@ function Panel({ n, title, children, className = "", aside }: { n: number; title
   const [open, setOpen] = useState(true);
   return (
     <section className={`jv-panel ${className} ${open ? "" : "shut"}`} aria-label={title} style={{ "--i": n } as CSSProperties}>
+      <i className="jv-trace" aria-hidden />
       <header className="jv-panel-head">
         <h2><button type="button" className="jv-fold" aria-expanded={open} onClick={() => setOpen(!open)} title={open ? J.fold : J.unfold}>{title}<ChevronDown size={13} aria-hidden /></button></h2>
         {aside}<span className="jv-idx" aria-hidden>{String(n).padStart(2, "0")}</span>
@@ -67,7 +68,27 @@ function Panel({ n, title, children, className = "", aside }: { n: number; title
 }
 
 /** A round gauge: a ticked ring, an arc for the value, the number in the middle. */
-function Gauge({ label, pct }: { label: string; pct: number | null }) {
+/** A number that glides to each new value instead of jumping. */
+function useTween(v: number | null, ms = 800) {
+  const [x, setX] = useState(v ?? 0);
+  const from = useRef(v ?? 0);
+  useEffect(() => {
+    if (v == null) return;
+    const a = from.current, t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms), cur = a + (v - a) * (1 - Math.pow(1 - k, 3));
+      from.current = cur; setX(cur);
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [v]);
+  return v == null ? null : Math.round(x);
+}
+
+function Gauge({ label, pct: real }: { label: string; pct: number | null }) {
+  const pct = useTween(real);
   const c = 2 * Math.PI * 40, v = Math.max(0, Math.min(100, pct ?? 0));
   return (
     <div className="jv-gauge" role="meter" aria-label={label} aria-valuenow={v} aria-valuemin={0} aria-valuemax={100}>
@@ -131,6 +152,7 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
   return (
     <div className="jv-hub" aria-hidden>
       <div className="jv-hub-in" title={J.coreTip}>
+        <Inflow mode={mode} />
         <svg className="jv-frame" viewBox="-480 -330 960 660">
           <defs>
             <linearGradient id="jv-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stopColor="#8fd0ff" stopOpacity="0.55" /><stop offset="0.6" stopColor="#3fa9ff" stopOpacity="0.16" /><stop offset="1" stopColor="#3fa9ff" stopOpacity="0" /></linearGradient>
@@ -221,6 +243,85 @@ function Wordmark() {
 
 /** 83456 ms → "01:23.4" (minutes past an hour keep counting). */
 const fmtSw = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
+
+/** The ISO week number (weeks start on Monday; week 1 holds the year's first Thursday). */
+function isoWeek(d: Date) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
+  return Math.ceil(((t.getTime() - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7);
+}
+
+/** How long this screen has been open, ticking. */
+function Session() {
+  const [t0] = useState(Date.now());
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
+  const s = Math.floor((Date.now() - t0) / 1000);
+  return <>{[Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")).join(":")}</>;
+}
+
+/** Frames per second the HUD is drawing at, measured. */
+function Fps() {
+  const [fps, setFps] = useState(0);
+  useEffect(() => {
+    let raf = 0, n = 0, t0 = performance.now();
+    const loop = (t: number) => { n++; if (t - t0 >= 1000) { setFps(Math.round((n * 1000) / (t - t0))); n = 0; t0 = t; } raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <>{fps}</>;
+}
+
+/** Nebula's newest reply types itself out. */
+function Typed({ text }: { text: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(text.length); return; }
+    setN(0);
+    const i = setInterval(() => setN((k) => { if (k >= text.length) { clearInterval(i); return k; } return k + 3; }), 16);
+    return () => clearInterval(i);
+  }, [text]);
+  const done = n >= text.length;
+  return <><span className="jv-sr">{text}</span><span aria-hidden>{text.slice(0, n)}{!done && <i className="jv-caret" />}</span></>;
+}
+
+/** Specks of data spiralling into the core: a trickle when idle, a flood while it works. */
+function Inflow({ mode }: { mode: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const cv = ref.current, g = cv?.getContext("2d");
+    if (!cv || !g || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    type P = { a: number; r: number; v: number; w: number };
+    const ps: P[] = [];
+    const spawn = (p?: P): P => Object.assign(p ?? {} as P, { a: Math.random() * Math.PI * 2, r: 0.42 + Math.random() * 0.12, v: 0.0012 + Math.random() * 0.0018, w: 0.004 + Math.random() * 0.006 });
+    let raf = 0, colour = "#3fa9ff", seen = 0;
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      if (t - seen > 1000) { seen = t; colour = getComputedStyle(cv).getPropertyValue("--mc").trim() || colour; }
+      const m = modeRef.current, want = m === "thinking" ? 110 : m === "speaking" ? 80 : m === "listening" ? 60 : m === "asking" ? 40 : 24, fast = m === "thinking" ? 2.2 : m === "speaking" ? 1.6 : 1;
+      while (ps.length < want) ps.push(spawn());
+      if (ps.length > want) ps.length = want;
+      const W = cv.clientWidth, H = cv.clientHeight;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const cx = W / 2, cy = H / 2, R = H; // radii are fractions of the height
+      g.clearRect(0, 0, W, H);
+      g.globalCompositeOperation = "lighter"; g.strokeStyle = colour; g.lineCap = "round";
+      for (const p of ps) {
+        const x0 = cx + Math.cos(p.a) * p.r * R, y0 = cy + Math.sin(p.a) * p.r * R;
+        p.r -= p.v * fast * (1 + (0.5 - p.r)); p.a += p.w * fast;
+        if (p.r < 0.13) { spawn(p); continue; }
+        const x1 = cx + Math.cos(p.a) * p.r * R, y1 = cy + Math.sin(p.a) * p.r * R;
+        g.globalAlpha = Math.min(1, (0.55 - p.r) * 3) * 0.9; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(x0 - (x1 - x0) * 4, y0 - (y1 - y0) * 4); g.lineTo(x1, y1); g.stroke();
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="jv-inflow" aria-hidden />;
+}
 
 /** Electric arcs crackling between the sphere and the coils: more of them, and quicker, the busier Nebula is. */
 function Arcs({ mode }: { mode: string }) {
@@ -409,10 +510,11 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const running = view.state === "running";
   const mode = ask ? "asking" : speaking ? "speaking" : running ? "thinking" : view.state === "failed" ? "failed" : hearing ? "listening" : view.state === "waiting" || view.state === "done" ? "done" : "idle";
   const ready = brain.state === "ready";
+  const lastAgent = view.items.reduce((n, it, i) => (it.k !== "step" && it.k !== "approval" && it.role === "agent" ? i : n), -1) - Math.max(0, view.items.length - 14);
   const lines = view.items.slice(-14).map((it, i) => {
     if (it.k === "step") return <p key={i} className="jv-line jv-step">{describe(it as Step, view.names)}</p>;
     if (it.k === "approval") return <p key={i} className="jv-line warn">{J.approvalLine(it.action)}</p>;
-    return <p key={i} className={`jv-line ${it.role}`}><span className="who">{it.role === "user" ? J.you : it.role === "agent" ? J.nebula : ""}</span>{it.text}</p>;
+    return <p key={i} className={`jv-line ${it.role}`}><span className="who">{it.role === "user" ? J.you : it.role === "agent" ? J.nebula : ""}</span>{i === lastAgent ? <Typed text={it.text} /> : it.text}</p>;
   });
 
   /** The command bar, or a quick command: a reply when Nebula is waiting for one, otherwise a task (queued while one runs). */
@@ -716,11 +818,23 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     : [[center], [convo, when, gauges], [system, power, modules, upNext]];
 
   return (
-    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} data-hue={hue} style={{ "--hue": `${HUES.find(([n]) => n === hue)![1]}deg` } as CSSProperties} aria-label={J.title} onPointerDown={ripple} onPointerMove={aim}>
+    <main ref={root} className={`jv ${size.layout} ${size.z < 1 ? "tight" : ""}`} data-mode={mode} data-hue={hue} style={{ "--hue": `${HUES.find(([n]) => n === hue)![1]}deg` } as CSSProperties} aria-label={J.title} onPointerDown={ripple} onPointerMove={aim}>
+      <div className="jv-bg" aria-hidden>
+      <div className="jv-aurora"><i /><i /><i /></div>
+      <div className="jv-stream l">{STREAM}</div><div className="jv-stream r">{STREAM}</div>
+      <svg className="jv-halo" viewBox="-500 -500 1000 1000" aria-hidden>
+        <circle r="480" className="a" /><circle r="440" className="b" /><circle r="400" className="c" /><circle r="330" className="d" />
+        <g className="t">{Array.from({ length: 120 }, (_, i) => <line key={i} x1="0" y1={i % 10 ? -452 : -462} x2="0" y2="-444" transform={`rotate(${i * 3})`} />)}</g>
+      </svg>
+      </div>
       <Dust />
       <div className="jv-alert" aria-hidden />
+      <div className="jv-hudframe" aria-hidden>
+        <i className="tl" /><i className="tr" /><i className="bl" /><i className="br" />
+        <span className="l">{J.os} · {J.session} <Session /></span><span className="r">{J.linkTo(agent)} · <Fps /> {J.fps}</span>
+      </div>
       <div className="jv-reticle" aria-hidden><i className="h" /><i className="v" /><span className="ring" /><b /></div>
-      <div className="jv-stream l" aria-hidden>{STREAM}</div><div className="jv-stream r" aria-hidden>{STREAM}</div>
+
       {ripples.map((r) => <span key={r.id} className="jv-ripple" style={{ left: r.x, top: r.y }} aria-hidden onAnimationEnd={() => setRipples((rs) => rs.filter((x) => x.id !== r.id))} />)}
       <div className="jv-boot" aria-hidden>
         <div className="jv-boot-ring"><svg viewBox="-60 -60 120 120"><circle r="52" className="t" /><circle r="52" className="v" /><circle r="44" className="d" /></svg><b /></div>
@@ -729,6 +843,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       <div className="jv-grain" aria-hidden />
       <div className="jv-stage" style={{ zoom: size.z }}>
         <ol className="jv-days" aria-hidden>
+          <li className="lbl">{now.toLocaleDateString([], { month: "short" })} · {J.week(isoWeek(now))}</li>
           {Array.from({ length: days }, (_, i) => <li key={i} className={i + 1 === now.getDate() ? "on" : i + 1 < now.getDate() ? "past" : ""}>{String(i + 1).padStart(2, "0")}</li>)}
         </ol>
         <div className="jv-ticker" aria-label={J.ticker}><div><span>{ticker}</span><span aria-hidden>{ticker}</span></div></div>
