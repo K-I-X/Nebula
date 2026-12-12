@@ -26,6 +26,8 @@
 - Fix: the microphone heard "Jarvis" as "job as", cut sentences off at the first short pause, and could stop listening until you muted and unmuted. It now knows the names Jarvis and Nebula, waits for a real pause, and restarts itself if it stops.
 - Nebula draws its own title bar, so minimise, maximise and close match the theme: glowing cut-corner HUD keys in Jarvis (close glows red, and they follow the HUD colour on the Jarvis screen), rounded glass buttons in Space and Light. Drag the bar to move the window, double-click it to maximise; the edges still resize.
 - Fix: Settings and the home screen wouldn't scroll (the panel look clipped them), so lower settings couldn't be reached.
+- Fix: full screen on very wide screens (21:9, 32:9) squeezed the Jarvis HUD into the top of the screen; it fills the screen again.
+- A new app icon: the Nebula swirl glowing inside a blue HUD ring.
 - The Gemini voice now speaks through **Gemini Live** (`gemini-3.1-flash-live-preview`), the model Mark-LVIII uses, so Charon sounds like it does there; if Live fails or says something other than the line, Nebula uses Google's speech model instead.
 - **Voices**: Jarvis > Voice now offers **Microsoft neural (online)**, the natural voices OpenUltron uses (Ryan or Thomas, British, or Christopher), with your own free Azure Speech key, and **Gemini (online)**, Google's Gemini speech voices read as a calm British butler (Charon by default, the voice FatihMakes's Mark-LVIII uses; also Fenrir, Puck, Kore and Aoede), with your own free Google AI Studio key. Alan (offline) stays the default, at its normal speed and without effects.
 - **Personalize** (Settings): a personality (Default, Cynic, Robot, Listener, Nerd), what Nebula should know about you and how it should answer.
