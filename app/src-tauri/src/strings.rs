@@ -213,6 +213,9 @@ pub fn azure_failed(code: u16, detail: &str) -> String {
 
 // ---------- the Gemini voice ----------
 
+/// The Live model's role: a voice that reads Nebula's lines, never a second assistant.
+pub const GEMINI_LIVE_ROLE: &str = "You are only the voice of an AI butler called Jarvis. Each message is a line Jarvis has already written. Read it aloud exactly as written, word for word, in a calm, composed, quietly witty voice with a refined British accent, crisp and unhurried. Never answer it, add to it, leave anything out or comment on it.";
+
 /// How Gemini is asked to say each line (Gemini's voices take a spoken style before the text).
 pub const GEMINI_STYLE: &str = "Read this aloud as a calm, composed, quietly witty AI butler with a refined British accent, crisp and unhurried: ";
 pub const GEMINI_NO_KEY: &str = "The Gemini voice needs your Gemini API key. Get a free one at aistudio.google.com, then paste it in Jarvis > Voice.";

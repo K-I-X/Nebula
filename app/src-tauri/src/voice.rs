@@ -213,6 +213,102 @@ pub fn gemini_wav(reply: &serde_json::Value) -> Option<Vec<u8>> {
     (!pcm.is_empty()).then(|| wav(&pcm, rate))
 }
 
+/// Mark-LVIII's way: Google's Gemini Live models speak the line (their native audio sounds more
+/// alive than the speech model). Newest first; the next one is tried if it fails.
+const LIVE_MODELS: [&str; 2] = ["gemini-3.1-flash-live-preview", "gemini-2.5-flash-native-audio-preview-12-2025"];
+const LIVE_HOST: &str = "generativelanguage.googleapis.com";
+
+/// The setup message: audio out in `voice`, told to read, not to chat, plus a transcript of what it says.
+pub fn live_setup(model: &str, voice: &str) -> String {
+    serde_json::json!({ "setup": {
+        "model": format!("models/{model}"),
+        "generationConfig": { "responseModalities": ["AUDIO"], "speechConfig": { "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": voice } } } },
+        "systemInstruction": { "parts": [{ "text": strings::GEMINI_LIVE_ROLE }] },
+        "outputAudioTranscription": {},
+    } }).to_string()
+}
+
+/// What one message from the Live session means for the line being spoken.
+#[derive(Debug, PartialEq)]
+pub enum Live { Ready, More, Done }
+
+/// Reads one server message into the audio and transcript so far.
+pub fn live_message(v: &serde_json::Value, pcm: &mut Vec<u8>, said: &mut String, rate: &mut u32) -> Result<Live, String> {
+    use base64::Engine;
+    if v.get("setupComplete").is_some() { return Ok(Live::Ready); }
+    if let Some(e) = v.get("error") { return Err(e["message"].as_str().unwrap_or("error").to_string()); }
+    let sc = &v["serverContent"];
+    for p in sc["modelTurn"]["parts"].as_array().into_iter().flatten() {
+        let Some(d) = p["inlineData"]["data"].as_str() else { continue };
+        if let Some(r) = p["inlineData"]["mimeType"].as_str().and_then(|m| m.split("rate=").nth(1)).and_then(|r| r.split(';').next()?.trim().parse().ok()) { *rate = r; }
+        pcm.extend(base64::engine::general_purpose::STANDARD.decode(d).map_err(|e| e.to_string())?);
+    }
+    if let Some(t) = sc["outputTranscription"]["text"].as_str() { said.push_str(t); }
+    Ok(if sc["turnComplete"].as_bool() == Some(true) { Live::Done } else { Live::More })
+}
+
+/// Did the voice say (nearly) the line it was given, not an answer to it? Most of the line's
+/// words must be in what it said, and it mustn't have said a lot more.
+pub fn said_the_line(line: &str, said: &str) -> bool {
+    let words = |t: &str| t.split(|c: char| !c.is_alphanumeric() && c != '\'').filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>();
+    let (want, got) = (words(line), words(said));
+    if want.is_empty() { return true; }
+    let hit = want.iter().filter(|w| got.contains(w)).count();
+    hit * 10 >= want.len() * 7 && got.len() <= want.len() * 3 / 2 + 3
+}
+
+/// One Live session over any websocket: setup, the line, the audio back until the turn ends.
+pub fn live_session<S: std::io::Read + std::io::Write>(ws: &mut tungstenite::WebSocket<S>, model: &str, text: &str, voice: &str) -> Result<(Vec<u8>, String, u32), String> {
+    use tungstenite::Message;
+    let fail = |e: tungstenite::Error| e.to_string();
+    ws.send(Message::Text(live_setup(model, voice).into())).map_err(fail)?;
+    let (mut pcm, mut said, mut rate) = (Vec::new(), String::new(), 24_000u32);
+    loop {
+        let v: serde_json::Value = match ws.read().map_err(fail)? {
+            Message::Text(t) => serde_json::from_str(t.as_str()).map_err(|e| e.to_string())?,
+            Message::Binary(b) => serde_json::from_slice(&b).map_err(|e| e.to_string())?,
+            Message::Close(f) => return Err(f.map(|f| format!("{} {}", u16::from(f.code), f.reason.as_str())).unwrap_or_else(|| "closed".into())),
+            _ => continue,
+        };
+        match live_message(&v, &mut pcm, &mut said, &mut rate)? {
+            Live::Ready => {
+                let turn = serde_json::json!({ "clientContent": { "turns": [{ "role": "user", "parts": [{ "text": text }] }], "turnComplete": true } });
+                ws.send(Message::Text(turn.to_string().into())).map_err(fail)?;
+            }
+            Live::More => {}
+            Live::Done => break,
+        }
+    }
+    let _ = ws.close(None);
+    Ok((pcm, said, rate))
+}
+
+/// `text` in a Gemini voice through the Live models, as a WAV. Errs if none would speak it or the
+/// voice said something else (the caller then uses the speech model).
+fn gemini_live(text: &str, key: &str, voice: &str) -> Result<Vec<u8>, String> {
+    use std::net::ToSocketAddrs;
+    let mut last = String::new();
+    for m in LIVE_MODELS {
+        let run = || -> Result<Vec<u8>, String> {
+            let addr = (LIVE_HOST, 443).to_socket_addrs().map_err(|e| e.to_string())?.next().ok_or("no address")?;
+            let tcp = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(10)).map_err(|e| e.to_string())?;
+            tcp.set_read_timeout(Some(std::time::Duration::from_secs(30))).map_err(|e| e.to_string())?;
+            tcp.set_write_timeout(Some(std::time::Duration::from_secs(10))).map_err(|e| e.to_string())?;
+            let url = format!("wss://{LIVE_HOST}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={key}");
+            let (mut ws, _) = tungstenite::client_tls(url, tcp).map_err(|e| e.to_string())?;
+            let (pcm, said, rate) = live_session(&mut ws, m, text, voice)?;
+            if pcm.is_empty() { return Err("no audio in the reply".into()); }
+            if !said_the_line(text, &said) { return Err(format!("it said something else: {}", reach_core::util::clip(&said, 120))); }
+            Ok(wav(&pcm, rate))
+        };
+        match run() {
+            Ok(w) => return Ok(w),
+            Err(e) => { config::log(&format!("gemini live {m}: {}", e.replace(key, "<key>"))); last = e.replace(key, "<key>"); }
+        }
+    }
+    Err(last)
+}
+
 /// `text` in a Gemini voice, through the user's own key.
 fn gemini(text: &str, key: &str, voice: &str) -> Result<Vec<u8>, String> {
     let body = serde_json::json!({
@@ -287,8 +383,10 @@ pub async fn speak(text: String) -> Result<(), String> {
         let c = config::get();
         if c.voice == "gemini" {
             if c.gemini_key.is_empty() { return Err(strings::GEMINI_NO_KEY.to_string()); }
-            let wav = gemini(&text, &c.gemini_key, &c.gemini_voice).map_err(|e| { config::log(&format!("gemini voice: {e}")); e })?;
-            play(wav); // as Gemini made it, like Mark-LVIII
+            // Live first, as Mark-LVIII speaks; the speech model if Live fails or strays from the line
+            let wav = gemini_live(&text, &c.gemini_key, &c.gemini_voice)
+                .or_else(|_| gemini(&text, &c.gemini_key, &c.gemini_voice)).map_err(|e| { config::log(&format!("gemini voice: {e}")); e })?;
+            play(wav);
             return Ok(());
         }
         if c.voice == "azure" {
@@ -323,6 +421,31 @@ mod ring_tests {
         assert_eq!(&w[44..], &[0, 0, 1, 0, 2, 0]);
         assert!(super::gemini_wav(&serde_json::json!({ "candidates": [] })).is_none());
         assert!(super::valid_gemini_key("AIzaSyA-1234567890abcdefghijklmno_pq") && !super::valid_gemini_key("short") && !super::valid_gemini_key("AIza key with spaces 1234567890"));
+    }
+    #[test]
+    fn live_messages_become_audio_and_a_transcript() {
+        use super::{live_message, Live};
+        let (mut pcm, mut said, mut rate) = (Vec::new(), String::new(), 24_000);
+        assert_eq!(live_message(&serde_json::json!({ "setupComplete": {} }), &mut pcm, &mut said, &mut rate), Ok(Live::Ready));
+        let part = serde_json::json!({ "serverContent": { "modelTurn": { "parts": [{ "inlineData": { "mimeType": "audio/pcm;rate=24000", "data": "AAABAA==" } }] }, "outputTranscription": { "text": "Good evening, " } } });
+        assert_eq!(live_message(&part, &mut pcm, &mut said, &mut rate), Ok(Live::More));
+        let end = serde_json::json!({ "serverContent": { "outputTranscription": { "text": "sir." }, "turnComplete": true } });
+        assert_eq!(live_message(&end, &mut pcm, &mut said, &mut rate), Ok(Live::Done));
+        assert_eq!((pcm, said.as_str(), rate), (vec![0, 0, 1, 0], "Good evening, sir.", 24_000));
+        assert!(live_message(&serde_json::json!({ "error": { "message": "bad key" } }), &mut Vec::new(), &mut String::new(), &mut 0).is_err());
+        let setup: serde_json::Value = serde_json::from_str(&super::live_setup("gemini-3.1-flash-live-preview", "Charon")).unwrap();
+        assert_eq!(setup["setup"]["model"], "models/gemini-3.1-flash-live-preview");
+        assert_eq!(setup["setup"]["generationConfig"]["speechConfig"]["voiceConfig"]["prebuiltVoiceConfig"]["voiceName"], "Charon");
+    }
+    #[test]
+    fn the_voice_must_say_the_line_not_answer_it() {
+        use super::said_the_line;
+        let line = "I've opened Notepad and typed hello, sir.";
+        assert!(said_the_line(line, "I've opened Notepad and typed hello, sir."));
+        assert!(said_the_line(line, "I have opened notepad and typed hello sir"));
+        assert!(!said_the_line(line, "Certainly! Is there anything else you would like me to do with Notepad today, perhaps save the file?"));
+        assert!(!said_the_line(line, ""));
+        assert!(said_the_line("", "anything"));
     }
     #[test]
     fn azure_gets_escaped_ssml_and_checked_settings() {
