@@ -857,3 +857,20 @@
 [data-skin="jarvis"] .set-title { font-family: var(--ui); font-size: 16px; font-weight: 700; letter-spacing: 0.03em; }
 [data-skin="jarvis"] .set-version { font-family: var(--mono); color: var(--accent-text); }
 @media (prefers-reduced-motion: reduce) { [data-skin="jarvis"] .home::after { animation: none; } }
+
+/* the title bar's buttons as HUD keys: cut corners, a glowing rim, red for close */
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb::before { content: ""; flex: 1; align-self: center; height: 1px; margin-left: calc(var(--side-w) + 24px); background: linear-gradient(90deg, transparent, rgba(63, 169, 255, 0.4) 70%, rgba(166, 220, 255, 0.7)); box-shadow: 0 0 6px rgba(63, 169, 255, 0.5); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btns { gap: 6px; }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btn {
+  width: 40px; height: 22px; border-radius: 0; color: #8fd0ff;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  background: linear-gradient(180deg, rgba(63, 169, 255, 0.18), rgba(63, 169, 255, 0.04));
+  box-shadow: inset 0 0 0 1px rgba(63, 169, 255, 0.45);
+}
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btn svg { filter: drop-shadow(0 0 3px rgba(63, 169, 255, 0.9)); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btn:hover { color: #fff; background: rgba(63, 169, 255, 0.3); box-shadow: inset 0 0 0 1px #3fa9ff, inset 0 0 14px rgba(63, 169, 255, 0.6); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btn.close:hover { color: #ffe4e7; background: rgba(255, 107, 120, 0.3); box-shadow: inset 0 0 0 1px #ff6b78, inset 0 0 14px rgba(255, 107, 120, 0.6); }
+:is(.app.jv-on, [data-skin="jarvis"] .app) > .tb .tb-btn.close:hover svg { filter: drop-shadow(0 0 4px #ff6b78); }
+.app.jv-on:not([data-hue="blue"]) > .tb { filter: hue-rotate(var(--hue)); }
+.app.jv-on:not([data-hue="blue"]) > .tb .tb-btn.close:hover { filter: hue-rotate(calc(var(--hue) * -1)); }
+.app.side-closed > .tb::before { margin-left: calc(var(--side-w-closed) + 24px); }

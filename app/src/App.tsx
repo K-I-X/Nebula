@@ -14,6 +14,7 @@ import { Settings } from "./ui/Settings";
 import { Jarvis } from "./ui/Jarvis";
 import { Code } from "./ui/Code";
 import { ProjectEditor, type Project } from "./ui/ProjectEditor";
+import { TitleBar } from "./ui/TitleBar";
 import { UpdateCard, showUpdate, useUpdate } from "./ui/UpdateCard";
 import { Button, IconButton, Menu, Toast } from "./ui/primitives";
 import { agentItems, IDEA_APPS, SPEEDS, type Agent } from "./ui/options";
@@ -453,6 +454,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
 
   return (
     <div className={`app ${sideOpen ? "" : "side-closed"} ${full && screen === "jarvis" ? "full" : ""} ${screen === "jarvis" ? "jv-on" : ""}`}>
+      <TitleBar />
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}

@@ -816,3 +816,13 @@ h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set
 .confirm-row .grow { flex: 1; }
 .set-long { flex-direction: column; align-items: stretch; gap: var(--s2); }
 .set-area-foot { display: flex; align-items: center; justify-content: space-between; font-size: var(--t12); }
+
+/* ---------- title bar: the window has no Windows frame, so these are Nebula's own buttons ---------- */
+.app { grid-template-rows: auto minmax(0, 1fr); padding-top: 0; row-gap: 2px; }
+.tb { grid-column: 1 / -1; display: flex; justify-content: flex-end; height: 36px; margin-right: calc(-1 * var(--gap)); -webkit-user-select: none; user-select: none; }
+.tb-btns { display: flex; align-items: center; gap: 4px; padding: 0 10px; }
+.tb-btn { width: 36px; height: 26px; display: grid; place-items: center; border-radius: 9px; color: var(--text-2); transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease); }
+.tb-btn:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent), 0 0 14px -4px var(--glow); }
+.tb-btn:active { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+.tb-btn.close:hover { color: #fff; background: linear-gradient(135deg, #f43f5e, #e11d48); box-shadow: 0 0 16px -4px rgba(244, 63, 94, 0.8); }
+.app.full > .tb { display: none; }

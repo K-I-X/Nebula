@@ -10,7 +10,7 @@
     "beforeBuildCommand": "npm run build"
   },
   "app": {
-    "windows": [{ "title": "Nebula", "width": 1200, "height": 780, "minWidth": 900, "minHeight": 600, "visible": false }],
+    "windows": [{ "title": "Nebula", "width": 1200, "height": 780, "minWidth": 900, "minHeight": 600, "visible": false, "decorations": false }],
     "security": { "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" }
   },
   "bundle": {

@@ -687,6 +687,8 @@ export const S = {
     openRun: (e: unknown) => `Couldn't open that task. ${e}`,
   },
 
+  titlebar: { min: "Minimize", max: "Maximize", restore: "Restore down", close: "Close" },
+
   zoom: {
     label: "Screenshot",
     close: "Close (Esc)",

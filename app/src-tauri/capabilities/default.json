@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main, HUD and Dot windows: events, the app's own commands, dragging the HUD and full screen.",
+  "description": "Main, HUD and Dot windows: events, the app's own commands, dragging the HUD, full screen and the main window's own title bar.",
   "windows": ["main", "hud", "dot"],
-  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-hide", "core:window:allow-set-fullscreen"]
+  "permissions": ["core:default", "core:window:allow-start-dragging", "core:window:allow-hide", "core:window:allow-set-fullscreen", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-internal-toggle-maximize", "core:window:allow-close", "core:window:allow-is-maximized"]
 }
