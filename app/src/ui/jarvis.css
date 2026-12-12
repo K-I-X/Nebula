@@ -607,3 +607,47 @@
 @media (prefers-reduced-motion: reduce) { .jv-word::before, .jv-word::after { display: none; } }
 .app.jv-on .side-filters { gap: 3px; flex-wrap: nowrap; }
 .app.jv-on .side-filter { padding: 0 6px; letter-spacing: 0.04em; gap: 4px; }
+
+/* ---- no highlighting text anywhere on the Jarvis screen, its sidebar or the HUD window (typing still works) ---- */
+.app > .jv, .app.jv-on > .side, .hud { -webkit-user-select: none; user-select: none; }
+.app > .jv img, .app > .jv svg, .app > .jv canvas, .app.jv-on > .side img { -webkit-user-drag: none; }
+.app > .jv :is(input, textarea), .app.jv-on > .side input, .hud :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+.app > .jv .jv-phone b { -webkit-user-select: none; user-select: none; }
+
+/* ---- the core in 3D: it tilts toward the pointer, the reactor floating in front of its frame ---- */
+.jv:not(.compact) .jv-hub-in { transform: perspective(1400px) rotateX(calc(var(--py, 0) * -7deg)) rotateY(calc(var(--px, 0) * 9deg)); transform-style: preserve-3d; transition: transform 0.35s ease-out; }
+.jv:not(.compact) .jv-core { transform: translateZ(70px); }
+.jv:not(.compact) .jv-frame .f-pad, .jv:not(.compact) .jv-frame .f-beam { transform: translateZ(-30px); }
+
+/* lightning between the sphere and the coils */
+.jv-arcs { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; }
+
+/* a ring of voice bars round the reactor while it listens, works or speaks */
+.jv-core .vring line { stroke: var(--mc); stroke-width: 4.5; stroke-linecap: round; transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0.15); opacity: 0; transition: opacity 0.5s; filter: drop-shadow(0 0 4px var(--mc)); }
+.jv-core:is(.listening, .speaking, .thinking, .asking) .vring line { opacity: 0.85; animation: jv-vbar 0.7s ease-in-out infinite alternate; animation-delay: var(--d); }
+.jv-core.speaking .vring line { animation-duration: 0.28s; }
+.jv-core.thinking .vring line { animation-duration: 1.1s; opacity: 0.75; }
+@keyframes jv-vbar { 0% { transform: scaleY(0.12); } 60% { transform: scaleY(0.7); } 100% { transform: scaleY(1); } }
+
+/* pulses of light running along the data lines into the readouts */
+.jv-frame .f-pulse { fill: #fff; stroke: none; filter: drop-shadow(0 0 5px var(--jc)) drop-shadow(0 0 10px var(--jc)); offset-rotate: 0deg; animation: jv-pulse-run 1.8s linear infinite; }
+@keyframes jv-pulse-run { from { offset-distance: 100%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { offset-distance: 0%; opacity: 0; } }
+
+/* film grain over everything, very faint */
+.jv-grain { position: absolute; inset: -50%; z-index: 5; pointer-events: none; opacity: 0.07; mix-blend-mode: overlay;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: jv-grain 0.9s steps(6) infinite; }
+@keyframes jv-grain { 0% { transform: translate(0, 0); } 20% { transform: translate(-5%, 3%); } 40% { transform: translate(4%, -6%); } 60% { transform: translate(-3%, 7%); } 80% { transform: translate(6%, 2%); } 100% { transform: translate(0, 0); } }
+
+/* the boot: a ring powering up with a counter, then the system lines */
+@property --boot { syntax: "<integer>"; inherits: false; initial-value: 0; }
+.jv-boot-ring { position: relative; width: 150px; height: 150px; margin-bottom: 14px; display: grid; place-items: center; }
+.jv-boot-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.jv-boot-ring .t { fill: none; stroke: rgba(63, 169, 255, 0.15); stroke-width: 6; }
+.jv-boot-ring .v { fill: none; stroke: var(--jc); stroke-width: 6; stroke-dasharray: 327; stroke-dashoffset: 327; filter: drop-shadow(0 0 8px var(--jc)); animation: jv-boot-fill 1.1s cubic-bezier(.6, 0, .3, 1) forwards; }
+.jv-boot-ring .d { fill: none; stroke: var(--jc); stroke-width: 2; stroke-dasharray: 2 6; opacity: 0.6; transform-box: fill-box; transform-origin: center; animation: jv-spin 2s linear infinite; }
+.jv-boot-ring b { --boot: 0; counter-reset: boot var(--boot); font: 800 30px/1 var(--jdisp); color: #fff; text-shadow: 0 0 14px var(--jc); animation: jv-boot-count 1.1s cubic-bezier(.6, 0, .3, 1) forwards; }
+.jv-boot-ring b::after { content: counter(boot) "%"; }
+@keyframes jv-boot-fill { to { stroke-dashoffset: 0; } }
+@keyframes jv-boot-count { to { --boot: 100; } }
+@media (prefers-reduced-motion: reduce) { .jv-grain { display: none; } .jv:not(.compact) .jv-hub-in { transform: none; } }

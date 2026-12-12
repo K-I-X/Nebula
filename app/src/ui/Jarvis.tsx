@@ -163,6 +163,7 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
           <g className="f-bars">{wing(hist.mem, -30, 32)}</g>
           <text className="f-label"><textPath href="#jv-wing-r" startOffset="50%" textAnchor="middle">{J.memoryStatus}</textPath></text>
           <path className="f-lead" d="M-356,150 L-300,150 L-286,132" /><path className="f-lead" d="M356,150 L300,150 L286,132" />
+          {["M-356,150 L-300,150 L-286,132", "M356,150 L300,150 L286,132", "M-356,210 L-318,210 L-300,236", "M356,210 L318,210 L300,236"].map((d, i) => <circle key={i} r="3.5" className="f-pulse" style={{ offsetPath: `path("${d}")`, animationDelay: `${i * -0.45}s` } as CSSProperties} />)}
           <g className="f-box" transform="translate(-470,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.cpu}</text><text x="104" y="40" className="v">{stats.cpu == null ? "—" : `${stats.cpu}%`}</text></g>
           <g className="f-box" transform="translate(356,126)"><rect width="114" height="48" /><text x="10" y="17" className="k">{J.ram}</text><text x="104" y="40" className="v">{stats.mem ? `${stats.mem.pct}%` : "—"}</text></g>
           <path className="f-lead" d="M-356,210 L-318,210 L-300,236" /><path className="f-lead" d="M356,210 L318,210 L300,236" />
@@ -186,7 +187,9 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
             <circle className="ring coil" cx="200" cy="200" r="114" />
             <circle className="ring coil-in" cx="200" cy="200" r="98" />
             <circle className="ring inner" cx="200" cy="200" r="90" />
+            <g className="vring">{Array.from({ length: 72 }, (_, i) => <g key={i} transform={`rotate(${i * 5} 200 200)`}><line x1="200" y1="6" x2="200" y2="-14" style={{ "--d": `${-((i * 37) % 23) * 0.05}s` } as CSSProperties} /></g>)}</g>
           </svg>
+          <Arcs mode={mode} />
           <Sphere mode={mode} onTap={onTap} />
         </div>
       </div>
@@ -218,6 +221,47 @@ function Wordmark() {
 
 /** 83456 ms → "01:23.4" (minutes past an hour keep counting). */
 const fmtSw = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
+
+/** Electric arcs crackling between the sphere and the coils: more of them, and quicker, the busier Nebula is. */
+function Arcs({ mode }: { mode: string }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const cv = ref.current, g = cv?.getContext("2d");
+    if (!cv || !g || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0, last = 0, colour = "#3fa9ff", seen = 0;
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      if (t - last < 55) return; // about 18 frames a second is plenty for lightning
+      last = t;
+      if (t - seen > 1000) { seen = t; colour = getComputedStyle(cv).getPropertyValue("--mc").trim() || colour; }
+      const m = modeRef.current, n = m === "speaking" ? 5 : m === "thinking" ? 3 : m === "listening" ? 2 : m === "asking" ? 2 : Math.random() < 0.15 ? 1 : 0;
+      const w = (cv.width = cv.clientWidth), h = (cv.height = cv.clientHeight), c = w / 2, r0 = w * 0.25, r1 = w * 0.37;
+      g.clearRect(0, 0, w, h);
+      g.globalCompositeOperation = "lighter";
+      g.strokeStyle = colour; g.shadowColor = colour; g.shadowBlur = 10; g.lineCap = "round";
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2, a2 = a + (Math.random() - 0.5) * 0.5;
+        let pts: [number, number][] = [[c + Math.cos(a) * r0, c + Math.sin(a) * r0], [c + Math.cos(a2) * r1, c + Math.sin(a2) * r1]];
+        for (let d = 0, off = (r1 - r0) * 0.5; d < 4; d++, off /= 2) { // midpoint displacement: a jagged bolt
+          const next: [number, number][] = [pts[0]];
+          for (let i = 1; i < pts.length; i++) {
+            const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+            next.push([(x0 + x1) / 2 + (Math.random() - 0.5) * off, (y0 + y1) / 2 + (Math.random() - 0.5) * off], pts[i]);
+          }
+          pts = next;
+        }
+        g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+        g.globalAlpha = 0.55 + Math.random() * 0.45; g.strokeStyle = colour; g.shadowBlur = 14; g.lineWidth = 3 + Math.random() * 2; g.stroke();
+        g.strokeStyle = "#ffffff"; g.shadowBlur = 4; g.lineWidth = 1; g.stroke(); // a white-hot core in the coloured glow
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="jv-arcs" aria-hidden />;
+}
 
 /** A battery cell: ten segments, lit up to the charge, a bolt while charging. */
 function Cell({ bat }: { bat: Stats["bat"] }) {
@@ -425,11 +469,12 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     });
   };
   // a ring of light where you click, like touching a hologram
+  const rippleId = useRef(0);
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
   const ripple = (e: React.PointerEvent<HTMLElement>) => {
     if ((e.target as HTMLElement).closest("input, textarea")) return;
     if ((e.target as HTMLElement).closest("button")) sfx.tap();
-    const r = e.currentTarget.getBoundingClientRect(), id = e.timeStamp;
+    const r = e.currentTarget.getBoundingClientRect(), id = ++rippleId.current;
     setRipples((rs) => [...rs.slice(-4), { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
   };
   const setConfKey = (key: "jarvis" | "hud", v: boolean) => {
@@ -677,7 +722,11 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       <div className="jv-reticle" aria-hidden><i className="h" /><i className="v" /><span className="ring" /><b /></div>
       <div className="jv-stream l" aria-hidden>{STREAM}</div><div className="jv-stream r" aria-hidden>{STREAM}</div>
       {ripples.map((r) => <span key={r.id} className="jv-ripple" style={{ left: r.x, top: r.y }} aria-hidden onAnimationEnd={() => setRipples((rs) => rs.filter((x) => x.id !== r.id))} />)}
-      <div className="jv-boot" aria-hidden>{J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}</div>
+      <div className="jv-boot" aria-hidden>
+        <div className="jv-boot-ring"><svg viewBox="-60 -60 120 120"><circle r="52" className="t" /><circle r="52" className="v" /><circle r="44" className="d" /></svg><b /></div>
+        {J.boot.map((l, i) => <p key={l} style={{ "--i": i } as CSSProperties}>{i === J.boot.length - 1 ? `[ ${l} ]` : `› ${l} ... ok`}</p>)}
+      </div>
+      <div className="jv-grain" aria-hidden />
       <div className="jv-stage" style={{ zoom: size.z }}>
         <ol className="jv-days" aria-hidden>
           {Array.from({ length: days }, (_, i) => <li key={i} className={i + 1 === now.getDate() ? "on" : i + 1 < now.getDate() ? "past" : ""}>{String(i + 1).padStart(2, "0")}</li>)}

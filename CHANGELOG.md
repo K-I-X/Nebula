@@ -16,6 +16,8 @@
 - Jarvis screen: six **HUD colours** (Blue, Crimson, Gold, Emerald, Violet, Ice) in the dock, a **stopwatch** with laps in Modules > Timers, day / week / year progress under the clock, and a shockwave from the core whenever Nebula's mode changes.
 - The sidebar on the Jarvis screen is a HUD column in the HUD's colour (cut corners, a scan line, glowing status tiles). The task list is grouped by Today, Yesterday, This week and Older, has All / Working / Done / Failed filters, and a running task shows a moving bar.
 - Jarvis screen: the NEBULA wordmark decodes out of random characters as the HUD powers up and glitches now and then, panels materialise from a line of light, each panel has a signal indicator and corner brackets that stretch on hover, and the core glows in time with what Nebula is doing.
+- Jarvis screen: the core tilts in 3D toward the pointer with the reactor floating in front of its frame, electric arcs crackle between the sphere and the coils (more while it works or speaks), a ring of voice bars pulses round the reactor while it listens, works or speaks, pulses of light run along the data lines into the readouts, a new boot sequence powers up a ring with a 0–100% counter, and a faint film grain sits over the HUD.
+- Text on the Jarvis screen, its sidebar and the HUD window can't be highlighted or dragged; the typing boxes still work as normal.
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 

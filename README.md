@@ -97,6 +97,8 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 
 A telemetry ticker scrolls along the top (hover to pause it), and a dock of round buttons runs along the bottom: Mute, Stop, Run next, Hear it, HUD window, Full screen, **Report**, Sounds, Tasks, Settings, and the **HUD colour** swatches (Blue, Crimson, Gold, Emerald, Violet, Ice; warnings stay red and amber in every colour).
 
+**It's alive.** The core tilts in 3D toward your pointer, electric arcs crackle round the sphere, a ring of voice bars pulses while it listens or speaks, and light runs along the data lines. Text on the HUD can't be highlighted, so it stays a display, not a page (the typing boxes work as normal).
+
 **It's hands-on.** Drag the core to spin it; tap it to mute or unmute. Click a panel's title to fold it. A targeting reticle follows your pointer, the side columns lean toward it, and clicks send a ripple across the glass. Soft synthesized sounds mark button presses, mode changes and the mic opening (**S** or the Sounds button turns them off). The whole edge pulses amber when Nebula needs your approval and flashes red when a task fails.
 
 **The sidebar joins in.** On the Jarvis screen the task list turns into a HUD column in the same colour as the HUD: cut corners, a scan line, glowing status tiles. Everywhere, tasks are grouped by Today, Yesterday, This week and Older, with filters for All, Working, Done and Failed, and a running task shows a moving bar.
