@@ -30,6 +30,10 @@ Off until you switch on Settings > iPhone calls and give it your own Twilio acco
 
 Switching iPhone calls off stops the tunnel.
 
+## Nebula Code
+
+Nebula Code starts the Claude Code program installed on your PC, in the folder you pick, signed in with your own Claude account. Claude Code sends your messages and the files, search results and command output it looks at in that folder to Anthropic, under your Claude account's terms. Nebula keeps the folder path and your model and mode choice on the PC (in the app's local storage) and keeps the conversation in memory only. Commands you start with `!` run on your PC in that folder; their output goes to the agent with your next message.
+
 ## The microphone
 
 Muted until you unmute it. Then Windows' built-in speech recognizer (System.Speech, offline) listens to the microphone and turns each sentence into text, which Nebula runs as a command (it goes to the agent like a typed task). Nebula doesn't record or keep audio, and no audio is sent anywhere. Mute closes the microphone.

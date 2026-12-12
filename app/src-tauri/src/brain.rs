@@ -247,6 +247,7 @@ fn fence_block(tool: &str, args: &Map<String, Value>) -> Option<&'static str> {
 }
 
 pub fn gate(tool: &str, args: &mut Map<String, Value>) -> Option<ActResult> {
+    if tool == "code_permission" { return Some(crate::code::permission(args)); } // Nebula Code, which runs without a desktop task
     if !ACTIVE.load(SeqCst) { return Some(ActResult::fail(strings::TOOL_NO_TASK)); }
     // Take over: hold every action until the user gives control back (or stops).
     let t0 = Instant::now();
@@ -623,7 +624,7 @@ fn finish(id: &str, pid: u32, code: i32) {
 }
 
 /// Kill the CLI and its children. Safe to call from any thread.
-fn kill(pid: u32) {
+pub(crate) fn kill(pid: u32) {
     if pid == 0 { return; }
     let _ = Command::new("taskkill").args(["/T", "/F", "/PID", &pid.to_string()]).creation_flags(NO_WINDOW).output();
 }

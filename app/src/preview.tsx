@@ -144,6 +144,34 @@ function Cursors() {
 }
 
 // ?s=start-menu: the task menu open on the first task; ?s=start-delete: its delete confirm
+if (s.startsWith("code")) {
+  try { localStorage.setItem("nebula.code", JSON.stringify({ cwd: "C:\\Users\\you\\projects\\weather-app", model: "default", mode: s === "code-edits" ? "acceptEdits" : "default" })); } catch { /* private mode */ }
+  const cwd = "C:\\Users\\you\\projects\\weather-app";
+  const ev: Record<string, unknown>[] = [
+    { type: "busy", busy: true }, { type: "init", model: "claude-sonnet", cwd },
+    { type: "text", text: "I'll look at how the forecast is fetched, then fix the `°F` rounding bug." },
+    { type: "tool", id: "t1", name: "Grep", input: { pattern: "toFixed", path: cwd + "\\src" } },
+    { type: "result", id: "t1", text: "src/format.ts:12\nsrc/format.ts:19" },
+    { type: "tool", id: "t2", name: "Read", input: { file_path: cwd + "\\src\\format.ts" } },
+    { type: "result", id: "t2", text: Array.from({ length: 42 }, (_, i) => `line ${i}`).join("\n") },
+    { type: "tool", id: "t3", name: "Edit", input: { file_path: cwd + "\\src\\format.ts", old_string: "  return (c * 9 / 5 + 32).toFixed(0);", new_string: "  return Math.round(c * 9 / 5 + 32).toString();" } },
+    { type: "result", id: "t3", text: "The file was updated." },
+    { type: "tool", id: "t4", name: "TodoWrite", input: { todos: [{ content: "Fix the rounding in toF()", status: "completed" }, { content: "Run the tests", status: "in_progress" }, { content: "Add a test for -40°", status: "pending" }] } },
+    { type: "result", id: "t4", text: "ok" },
+    { type: "tool", id: "t5", name: "Bash", input: { command: "npm test", description: "Run the test suite" } },
+    { type: "permission", id: 1, tool: "Bash", input: { command: "npm test", description: "Run the test suite" } },
+  ];
+  setTimeout(async () => {
+    await emit("code", { type: "shell-start", command: "git status --short" });
+    for (const t of [" M src/format.ts", "?? notes.md"]) await emit("code", { type: "shell-line", text: t });
+    await emit("code", { type: "shell-end", code: 0 });
+    for (const e of ev) await emit("code", e);
+    if (s === "code-done") {
+      for (const e of [{ type: "permission-answer", id: 1, decision: "allow" }, { type: "result", id: "t5", text: "> weather-app@1.0.0 test\n> vitest run\n\n ✓ src/format.test.ts (6 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)\n   Duration  412ms" },
+        { type: "text", text: "Fixed: `toF()` now rounds with `Math.round`, so 21.5 °C shows **71 °F**, not 70.7. All 6 tests pass." }, { type: "done", ms: 48000, cost: 0.0412, turns: 7, error: false }, { type: "busy", busy: false }]) await emit("code", e);
+    }
+  }, 600);
+}
 if (s === "dot-call") setTimeout(() => { emit("heard", "What's on my calendar today"); emit("jarvis-speaking", 60000); }, 400);
 if (s === "jarvis-speaking") setTimeout(() => emit("jarvis-speaking", 60000), 2600);
 if (s === "start-menu" || s === "start-delete") setTimeout(() => {
@@ -154,7 +182,7 @@ if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   else { row.focus(); row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); }
 }, 300);
 
-createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : s.startsWith("dot") ? <Dot startOpen={s === "dot-open"} /> : <App initial={s.startsWith("settings") ? "settings" : s.startsWith("jarvis") ? "jarvis" : "home"} />);
+createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : s.startsWith("dot") ? <Dot startOpen={s === "dot-open"} /> : <App initial={s.startsWith("settings") ? "settings" : s.startsWith("jarvis") ? "jarvis" : s.startsWith("code") ? "code" : "home"} />);
 if (!s.startsWith("start") && !s.endsWith("signed-out") && !s.startsWith("settings")) {
   setTimeout(async () => { for (const e of script) await emit("run-event", e); document.body.dataset.ready = "1"; }, 300);
 } else document.body.dataset.ready = "1";

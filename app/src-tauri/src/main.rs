@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod brain;
+mod code;
 mod desk;
 mod dot;
 mod knowledge;
@@ -113,7 +114,7 @@ fn main() {
     let _ = reach_core::guard::HOOK.set(brain::guard);
     let token = reach_core::util::random_hex(32);
     let port = std::net::TcpListener::bind(("127.0.0.1", 0)).map_err(|e| e.to_string())
-        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool()], memory::tools(), knowledge::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
+        .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool(), code::permission_tool()], memory::tools(), knowledge::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
         .unwrap_or_else(|e| { config::log(&format!("app server: {e}")); 0 });
     let _ = brain::write_mcp_config(port, &token);
     let _ = MCP.set((port, token));
@@ -152,6 +153,7 @@ fn main() {
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,
             dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline, tel::tel_state, tel::tel_test,
+            code::code_send, code::code_stop, code::code_clear, code::code_answer, code::code_shell,
             routines::get_routines, routines::save_routine, routines::delete_routine,
             knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
             wake::wake_state, wake::set_wake,

@@ -11,6 +11,7 @@ import { LiveView } from "./ui/LiveView";
 import { Sidebar } from "./ui/Sidebar";
 import { Settings } from "./ui/Settings";
 import { Jarvis } from "./ui/Jarvis";
+import { Code } from "./ui/Code";
 import { UpdateCard, showUpdate, useUpdate } from "./ui/UpdateCard";
 import { Button, IconButton, Menu, Toast } from "./ui/primitives";
 import { agentItems, IDEA_APPS, SPEEDS, type Agent } from "./ui/options";
@@ -31,7 +32,7 @@ const STATE_LABEL: Record<string, string> = { ...S.state, idle: "" };
 const NARROW = 860; // below this (never at the window minimum) the screen goes in a tab
 const SMALL = 1000; // below this the sidebar starts collapsed
 
-type Screen = "home" | "run" | "settings" | "jarvis";
+type Screen = "home" | "run" | "settings" | "jarvis" | "code";
 /** Nebula's microphone (the config calls it `wake`): on = unmuted, listening = the recognizer is running. */
 export type MicState = { on: boolean; listening: boolean; error: string };
 type Block = { k: "steps"; steps: Step[] } | Exclude<Item, { k: "step" }>;
@@ -149,7 +150,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     };
     onTimerDone(async (t) => { flash(S.local.done(t.kind, t.label)); if (!(await tell(S.local.done(t.kind, t.label), S.local.doneSay(t.kind, t.label)))) sfx.alarm(); });
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
-      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen((s) => (s === "jarvis" ? s : "run")); stick.current = true; lastText.current = ""; }
+      if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen((s) => (s === "jarvis" || s === "code" ? s : "run")); stick.current = true; lastText.current = ""; }
       if (e.type === "start" || e.run === viewId.current) {
         setView((v) => reduce(v, e));
         // say the reply when the turn ends, ask aloud for approvals, own up to failures (or ring the Dot)
@@ -221,6 +222,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); newTask(); return; }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); toggleSide(); return; }
       if (e.ctrlKey && e.key === ",") { e.preventDefault(); setScreen("settings"); return; }
+      if (e.ctrlKey && e.shiftKey && (e.key === "K" || e.key === "k")) { e.preventDefault(); setScreen("code"); return; }
       if (e.ctrlKey && !e.altKey && e.key.toLowerCase() === "j") { e.preventDefault(); setScreen("jarvis"); return; }
       if (e.key === "F11") { e.preventDefault(); fullScreen(!full); return; }
       if (e.key === "Escape" && full && !typing) { fullScreen(false); return; }
@@ -418,8 +420,9 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
-        onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} />
-      {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
+        onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} onCode={() => setScreen("code")} codeOn={screen === "code"} />
+      {screen === "code" ? <Code onError={flash} />
+        : screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
         : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} mic={mic} full={full} inputRef={jarvisInput} onMic={toggleMic} onFull={() => fullScreen(!full)} onNav={(s) => (s === "home" ? newTask() : setScreen(s))} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} onLocal={local} />
         : screen === "run" && view.id ? runScreen : home}
       {zoom && (

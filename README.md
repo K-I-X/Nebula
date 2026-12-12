@@ -99,6 +99,16 @@ Nebula can ring your real phone, and you can ring it, through your own [Twilio](
 
 Calls work only while the PC is on with Nebula running. Nebula points your Twilio number's incoming calls at itself each time it connects, replacing what was set there. Your speech is turned into text by Twilio, and Nebula's answers are read by Twilio's British voice. [docs/privacy.md](docs/privacy.md) has the details.
 
+### Nebula Code
+
+A coding terminal in the sidebar (**Nebula Code**, or **Ctrl+Shift+K**), in the style of Claude Code. Pick a project folder, then ask in plain words: "fix the rounding bug", "add a test for this", "explain how login works". The agent reads and searches your files, edits them and runs commands, and the window shows each step as it happens: `● Read(src/app.ts)` with its result under it, red and green lines for every edit, its to-do list, and what it's doing next.
+
+- **Permissions.** By default it asks before every edit or command: **1** Yes, **2** Yes and don't ask again (for that command or tool, until you clear), **3** No. **Shift+Tab** switches to auto-accepting edits, or plan mode (it only plans and changes nothing).
+- **Terminal.** Start a line with `!` to run it yourself in the folder (PowerShell): the output shows in the window, and the agent sees it with your next message.
+- **Commands:** `/clear` (start over), `/folder` (pick another folder), `/model`, `/mode`, `/plan`, `/help`. **Esc** stops, the arrow keys bring back earlier messages.
+
+Nebula Code runs [Claude Code](https://claude.com/claude-code), which has to be installed and signed in on the PC (run `claude` once). It uses your Claude plan or key, not Nebula's agent setting. The conversation lasts until you clear it or close Nebula.
+
 ### The HUD
 
 | Panel | What it shows |
@@ -144,6 +154,7 @@ Timers, reminders and alarms last until you close Nebula. Anything else you say 
 | **F11** / **Esc** | Full screen / leave it |
 | **Ctrl+Alt+Space** | Mute / unmute, from anywhere |
 | **Ctrl+Alt+J** | Call Nebula through the Jarvis Dot (answers a ringing call, or hangs up), from anywhere |
+| **Ctrl+Shift+K** | Open Nebula Code |
 | **Ctrl+Alt+Esc** | Stop the task, from anywhere |
 
 ### The voice download

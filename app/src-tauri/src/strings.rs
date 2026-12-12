@@ -150,3 +150,15 @@ pub const TEL_BAD_FILE: &str = "The cloudflared download didn't match the expect
 pub const TEL_TUNNEL_STOPPED: &str = "The tunnel to Twilio stopped. Switch iPhone calls off and on to reconnect.";
 pub fn tel_twilio(e: &str) -> String { format!("Twilio said: {e}") }
 pub const TEL_NUMBER_NOT_FOUND: &str = "That Twilio number isn't in this Twilio account.";
+
+// ---------- Nebula Code (code.rs) ----------
+
+pub const CODE_NO_CLAUDE: &str = "Nebula Code runs Claude Code. Install it from claude.com/claude-code and run `claude` once to sign in, then try again.";
+pub const CODE_NO_FOLDER: &str = "That folder doesn't exist any more. Pick a project folder first.";
+pub const CODE_BUSY: &str = "Still working. Wait for it to finish, or press Esc to stop.";
+pub const CODE_LOST: &str = "Lost the connection to Claude Code. Send the message again to restart it.";
+pub const CODE_DENIED: &str = "The user said no to this. Don't try it another way; ask what they'd like instead.";
+/// A `!` command and its output, passed to the agent with the next message.
+pub fn code_shell_note(cmd: &str, code: i32, out: &str) -> String {
+    format!("[I ran this in the terminal myself; exit code {code}]\n$ {cmd}\n{out}")
+}

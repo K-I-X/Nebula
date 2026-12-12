@@ -194,7 +194,7 @@ pub async fn pick_folder() -> Option<String> {
     tauri::async_runtime::spawn_blocking(|| {
         use std::os::windows::process::CommandExt;
         let script = "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; \
-                      $d.Description = 'Choose a folder for Nebula to search'; if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }";
+                      $d.Description = 'Choose a folder'; if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }";
         let out = std::process::Command::new("powershell.exe").args(["-NoProfile", "-STA", "-Command", script])
             .creation_flags(0x0800_0000).output().ok()?;
         let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
