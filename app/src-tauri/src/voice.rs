@@ -158,6 +158,38 @@ fn play(wav: Vec<u8>) {
     speaking_event((secs * 1000.0) as u64);
 }
 
+/// The Dot's ringtone, looping until `hush` (or a reply) stops it. It isn't Nebula's voice, so
+/// the microphone doesn't treat it as an echo.
+pub fn ring() {
+    use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_LOOP, SND_MEMORY, SND_NODEFAULT};
+    let mut cur = PLAYING.lock().unwrap_or_else(|e| e.into_inner());
+    stop();
+    *cur = ring_wav();
+    unsafe { let _ = PlaySoundW(windows::core::PCWSTR(cur.as_ptr() as _), None, SND_MEMORY | SND_ASYNC | SND_LOOP | SND_NODEFAULT); }
+}
+
+/// 2.4 s of ringtone: two rising chimes (A5 then E6, twice) and a rest, as a 22 kHz mono WAV.
+fn ring_wav() -> Vec<u8> {
+    const RATE: u32 = 22_050;
+    let n = (RATE as f64 * 2.4) as usize;
+    let mut pcm = vec![0f64; n];
+    for (start, f) in [(0.0, 880.0), (0.16, 1318.5), (0.42, 880.0), (0.58, 1318.5)] {
+        let s0 = (start * RATE as f64) as usize;
+        for i in 0..(RATE as usize * 6 / 10) {
+            let t = i as f64 / RATE as f64;
+            let env = (t * 400.0).min(1.0) * (-t * 7.0).exp();
+            if let Some(p) = pcm.get_mut(s0 + i) { *p += env * ((std::f64::consts::TAU * f * t).sin() + 0.3 * (std::f64::consts::TAU * f * 2.0 * t).sin()); }
+        }
+    }
+    let data: Vec<u8> = pcm.iter().map(|v| ((v * 0.35).clamp(-1.0, 1.0) * i16::MAX as f64) as i16).flat_map(i16::to_le_bytes).collect();
+    let mut w = Vec::with_capacity(44 + data.len());
+    w.extend_from_slice(b"RIFF"); w.extend_from_slice(&(36 + data.len() as u32).to_le_bytes()); w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes()); w.extend_from_slice(&1u16.to_le_bytes()); w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&RATE.to_le_bytes()); w.extend_from_slice(&(RATE * 2).to_le_bytes()); w.extend_from_slice(&2u16.to_le_bytes()); w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data"); w.extend_from_slice(&(data.len() as u32).to_le_bytes()); w.extend_from_slice(&data);
+    w
+}
+
 /// Say `text` in the Jarvis voice (downloads it the first time). Cuts off what was playing.
 #[tauri::command]
 pub async fn speak(text: String) -> Result<(), String> {
@@ -179,3 +211,13 @@ pub fn hush() { stop(); }
 /// "ready" once the voice is on this PC, else "missing" (the first speak downloads it).
 #[tauri::command]
 pub fn voice_state() -> &'static str { if ready() { "ready" } else { "missing" } }
+
+#[cfg(test)]
+mod ring_tests {
+    #[test]
+    fn ringtone_is_a_plain_wav_of_the_right_length() {
+        let w = super::ring_wav();
+        assert_eq!(&w[..4], b"RIFF");
+        assert!((super::wav_secs(&w) - 2.4).abs() < 0.01);
+    }
+}

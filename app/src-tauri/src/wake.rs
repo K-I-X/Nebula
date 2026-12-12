@@ -80,7 +80,7 @@ fn spawn() -> Result<(), String> {
                 _ if crate::voice::echo() => {} // Nebula hearing itself
                 "WAKE" => crate::jarvis_listen(),
                 l if l.starts_with("HEARD ") => if let Some(c) = command(&l[6..]) {
-                    if let Some(a) = crate::APP.get() { let _ = a.emit_to("main", "heard", c); }
+                    if let Some(a) = crate::APP.get() { let _ = a.emit("heard", c); } // main acts on it; the Dot shows it
                 },
                 "NORECOGNIZER" => set_error(crate::strings::WAKE_NO_RECOGNIZER),
                 l if l.starts_with("ERROR ") => {
@@ -111,7 +111,7 @@ fn state() -> Value {
 }
 
 /// A heard sentence as a command: "Hey Nebula" / "Nebula" in front dropped, trailing punctuation
-/// too. Fewer than two words is noise the recognizer guessed at, except "stop".
+/// too. Fewer than two words is noise the recognizer guessed at, except a few answers ("stop", "yes", "no").
 pub fn command(heard: &str) -> Option<String> {
     let t = heard.trim().trim_end_matches(|c: char| c.is_ascii_punctuation());
     let low = t.to_ascii_lowercase(); // same byte length as t, so its prefix lengths index t
@@ -122,7 +122,9 @@ pub fn command(heard: &str) -> Option<String> {
             break;
         }
     }
-    (rest.split_whitespace().count() >= 2 || rest.eq_ignore_ascii_case("stop")).then(|| rest.to_string())
+    // single words: the ones that answer something (stop a task, yes / no to an approval, hang up)
+    const WORDS: [&str; 9] = ["stop", "yes", "yeah", "yep", "no", "nope", "approve", "deny", "goodbye"];
+    (rest.split_whitespace().count() >= 2 || WORDS.iter().any(|w| rest.eq_ignore_ascii_case(w))).then(|| rest.to_string())
 }
 
 /// Ctrl+Alt+Space: mute or unmute.
@@ -164,6 +166,8 @@ mod tests {
         assert_eq!(command("nebula what time is it?"), Some("what time is it".into()));
         assert_eq!(command("open the downloads folder"), Some("open the downloads folder".into()));
         assert_eq!(command("Stop"), Some("Stop".into()));
+        assert_eq!(command("Yes."), Some("Yes".into()));
+        assert_eq!(command("nebula no"), Some("no".into()));
         assert_eq!(command("the"), None);
         assert_eq!(command("Hey Nebula"), None);
         assert_eq!(command("nebulas are clouds of gas"), Some("nebulas are clouds of gas".into()));

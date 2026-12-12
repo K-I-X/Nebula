@@ -18,7 +18,7 @@ import { AppIcon } from "./ui/AppIcon";
 import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
 import { S } from "./strings";
-import { hush, say } from "./jarvis";
+import { hush, plain, say } from "./jarvis";
 import { onTimerDone } from "./timers";
 import { runLocal } from "./local";
 import { sfx } from "./ui/sfx";
@@ -88,6 +88,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const [queue, setQueue] = useState<string[]>([]);
   const jarvisRef = useRef(false);
   jarvisRef.current = jarvis;
+  const onCall = useRef(false); // a Jarvis Dot call is on: every reply is spoken, whatever Jarvis mode says
   const lastText = useRef(""); // the agent's latest message in the open run: read aloud when the turn ends
   const viewId = useRef("");
   const screenRef = useRef(screen);
@@ -138,17 +139,24 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
     invoke<{ jarvis?: boolean; theme?: string }>("get_settings").then((c) => { setJarvis(!!c.jarvis); applySkin(c.theme ?? "dark"); }).catch(() => {});
     invoke<string[]>("get_queue").then(setQueue).catch(() => {});
-    onTimerDone((t) => { sfx.alarm(); flash(S.local.done(t.kind, t.label)); if (jarvisRef.current) say(S.local.doneSay(t.kind, t.label)).catch(() => {}); });
+    /** Tell the user something out loud: away from Nebula (and not already on a call) the Jarvis Dot
+     *  rings with `card` on it and says `words` when answered; otherwise it's said now in Jarvis mode
+     *  or on a call. True if the Dot rang. */
+    const tell = async (card: string, words: string) => {
+      if (!onCall.current && !document.hasFocus() && await invoke<boolean>("call_ring", { text: card, say: plain(words) }).catch(() => false)) return true;
+      if (jarvisRef.current || onCall.current) say(words).catch(() => {}); // a voice problem never gets in the way of the task
+      return false;
+    };
+    onTimerDone(async (t) => { flash(S.local.done(t.kind, t.label)); if (!(await tell(S.local.done(t.kind, t.label), S.local.doneSay(t.kind, t.label)))) sfx.alarm(); });
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
       if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen((s) => (s === "jarvis" ? s : "run")); stick.current = true; lastText.current = ""; }
       if (e.type === "start" || e.run === viewId.current) {
         setView((v) => reduce(v, e));
-        // Jarvis mode: say the reply when the turn ends, ask aloud for approvals, own up to failures
+        // say the reply when the turn ends, ask aloud for approvals, own up to failures (or ring the Dot)
         if (e.type === "text") lastText.current = String(e.text ?? "");
-        const speak = (t: string) => say(t).catch(() => {}); // a voice problem never gets in the way of the task
-        if (jarvisRef.current && e.type === "approval") speak(S.jarvis.approval(String(e.action ?? "")));
-        if (jarvisRef.current && e.type === "state" && (e.state === "waiting" || e.state === "done") && lastText.current) { speak(lastText.current); lastText.current = ""; }
-        if (jarvisRef.current && e.type === "state" && e.state === "failed") speak(S.jarvis.failed);
+        if (e.type === "approval") { const a = String(e.action ?? ""); tell(S.dot.ask(a), `${S.jarvis.approval(a)} ${S.dot.yesNo}`); }
+        if (e.type === "state" && (e.state === "waiting" || e.state === "done") && lastText.current) { const r = lastText.current; lastText.current = ""; tell(S.dot.done(plain(r).slice(0, 90)), r); }
+        if (e.type === "state" && e.state === "failed") tell(S.dot.failed, S.jarvis.failed);
       }
       if (e.type === "start" || e.type === "state" || e.type === "step") refreshRuns();
     });
@@ -157,6 +165,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     invoke<MicState>("wake_state").then(setMic).catch(() => {});
     const un7 = listen<MicState>("wake", ({ payload }) => setMic(payload));
     const un8 = listen<string>("heard", ({ payload }) => heardRef.current(payload));
+    invoke<{ on: boolean }>("call_state").then((c) => { onCall.current = c.on; }).catch(() => {});
+    const un10 = listen<{ on: boolean }>("call", ({ payload }) => { onCall.current = payload.on; });
     // the window can leave full screen without our button (Windows+Down, a display change)
     const win = getCurrentWindow();
     const un9 = win.onResized(() => { win.isFullscreen().then(setFull).catch(() => {}); });
@@ -165,7 +175,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     const un6 = listen<{ name: string; task: string; at: string }[]>("routines", ({ payload }) => setRoutines(payload));
     const onResize = () => { setNarrow(window.innerWidth < NARROW); setSmall(window.innerWidth < SMALL); };
     window.addEventListener("resize", onResize);
-    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); un6.then((f) => f()); un7.then((f) => f()); un8.then((f) => f()); un9.then((f) => f()); window.removeEventListener("resize", onResize); };
+    return () => { un1.then((f) => f()); un2.then((f) => f()); un3.then((f) => f()); un4.then((f) => f()); un5.then((f) => f()); un6.then((f) => f()); un7.then((f) => f()); un8.then((f) => f()); un9.then((f) => f()); un10.then((f) => f()); window.removeEventListener("resize", onResize); };
   }, []);
 
   const steps = view.items.filter((i): i is { k: "step" } & Step => i.k === "step");
@@ -225,7 +235,12 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const toggleMic = () => { hush(); invoke<MicState>("set_wake", { on: !mic.on }).then(setMic).catch((e) => flash(String(e))); };
   /** A sentence the microphone heard: "stop" stops the task, a reply goes to a waiting one, anything else is a task (or queued). */
   async function heard(text: string) {
-    if (/^(stop|cancel|stop it|stop that)$/i.test(text.trim())) { if (live(view.state)) stop(); return; }
+    const t = text.trim();
+    if (onCall.current && /^(hang up|end (the )?call|goodbye|bye( bye)?|that's all)$/i.test(t)) { invoke("call_end").catch(() => {}); return; }
+    // an approval waiting: yes / no out loud answers it
+    if (openAsk && /^(yes|yeah|yep|sure|okay|ok|approve|approved|go ahead|do it|send it)\b/i.test(t)) { hush(); invoke("answer_approval", { id: openAsk.id, decision: "approve" }).catch((e) => flash(String(e))); return; }
+    if (openAsk && /^(no|nope|deny|denied|don'?t)\b/i.test(t)) { hush(); invoke("answer_approval", { id: openAsk.id, decision: "deny" }).catch((e) => flash(String(e))); return; }
+    if (/^(stop|cancel|stop it|stop that)$/i.test(t)) { if (live(view.state)) stop(); return; }
     hush();
     if (await local(text)) return;
     try {

@@ -61,6 +61,10 @@ pub struct Config {
     pub wake: bool,
     /// The Ollama model the Local agent runs (Codex --oss)
     pub local_model: String,
+    /// The Jarvis Dot (app only): a floating orb, always on top, that you can call
+    pub dot: bool,
+    /// Nebula may ring you through the Dot when a task ends, needs you or a timer goes off
+    pub dot_calls: bool,
     #[serde(skip)]
     pub token: String,
 }
@@ -89,6 +93,8 @@ impl Default for Config {
             hud: true,
             wake: false,
             local_model: "gpt-oss:20b".into(),
+            dot: true,
+            dot_calls: true,
             token: String::new(),
         }
     }

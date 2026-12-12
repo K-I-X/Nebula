@@ -4,6 +4,7 @@
 
 mod brain;
 mod desk;
+mod dot;
 mod knowledge;
 mod memory;
 mod phone;
@@ -27,11 +28,17 @@ pub static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 pub static MCP: OnceLock<(u16, String)> = OnceLock::new();
 
 /// From the physical keyboard, wherever focus is: Ctrl+Alt+Esc stops the run; Ctrl+Alt+Space
-/// (Jarvis mode) mutes or unmutes Nebula's microphone.
+/// (Jarvis mode) mutes or unmutes Nebula's microphone; Ctrl+Alt+J calls Nebula through the Dot.
 fn hotkey(vk: u32, down: bool) -> bool {
-    if !down || (vk != VK_ESCAPE.0 as u32 && vk != VK_SPACE.0 as u32) { return false; }
+    const VK_J: u32 = 0x4A;
+    if !down || (vk != VK_ESCAPE.0 as u32 && vk != VK_SPACE.0 as u32 && vk != VK_J) { return false; }
     let held = |k: i32| unsafe { GetAsyncKeyState(k) } < 0;
     if !(held(VK_CONTROL.0 as i32) && held(VK_MENU.0 as i32)) { return false; }
+    if vk == VK_J {
+        if !config::get().dot { return false; }
+        std::thread::spawn(dot::toggle);
+        return true;
+    }
     if vk == VK_SPACE.0 as u32 {
         if !config::get().jarvis { return false; }
         std::thread::spawn(wake::toggle);
@@ -130,6 +137,7 @@ fn main() {
             wake::init();
             routines::start_scheduler();
             if config::get().hud { if let Err(e) = open_hud(app.handle()) { config::log(&format!("hud: {e}")); } }
+            if config::get().dot { if let Err(e) = dot::open(app.handle()) { config::log(&format!("dot: {e}")); } }
             Ok(())
         })
         // closing the main window quits Nebula, HUD included
@@ -141,6 +149,7 @@ fn main() {
             memory::get_memory, memory::add_memory, memory::delete_memory,
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,
+            dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline,
             routines::get_routines, routines::save_routine, routines::delete_routine,
             knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
             wake::wake_state, wake::set_wake,

@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { AgentCursor, type Tone } from "./ui/AgentCursor";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import { emit } from "@tauri-apps/api/event";
+import { Dot } from "./ui/Dot";
 import App from "./App";
 import { addTimer } from "./timers";
 import { Hud } from "./ui/Hud";
@@ -50,7 +51,11 @@ const upd = (() => {
 })();
 
 mockWindows("main");
+// tests read the calls made and send events through these
+const w = window as unknown as { __calls: [string, unknown][]; __emit: typeof emit };
+w.__calls = []; w.__emit = emit;
 mockIPC((cmd, args) => {
+  w.__calls.push([cmd, args]);
   if (cmd === "check_brain") return s === "start-loading" ? never : brain;
   if (cmd === "list_runs") return s === "start-loading" ? never : s === "start-empty" ? [] : runs;
   if (cmd === "load_run") return [];
@@ -65,10 +70,11 @@ mockIPC((cmd, args) => {
   if (cmd === "phone_state") return { on: false };
   if (cmd === "voice_state") return "ready";
   if (cmd === "get_routines") return [{ name: "Morning briefing", task: "Open Outlook and read me today's meetings", at: "07:30" }];
+  if (cmd === "call_state") return s === "dot-call" ? { on: true, since: Date.now() - 83000, ringing: null, missed: null } : s === "dot-ring" ? { on: false, since: 0, ringing: "Done: I wrote “hello” in Notepad and saved it to the Desktop.", missed: null } : s === "dot-missed" ? { on: false, since: 0, ringing: null, missed: "Needs your OK: Send email" } : { on: false, since: 0, ringing: null, missed: null };
   if (cmd === "wake_state") return { on: s !== "jarvis-muted", listening: s !== "jarvis-muted", error: "" };
   if (cmd === "system_stats") return { cpu: 18 + Math.round(Math.random() * 40), mem: { pct: 60, used: 9.6, total: 16 }, disk: { pct: 54, free: 209, total: 456 }, up: 16380, procs: 214 + Math.round(Math.random() * 6), net: { down: Math.round(Math.random() * 2.4e6), up: Math.round(Math.random() * 9e4) }, bat: s === "jarvis-muted" ? null : { pct: 87, charging: s !== "jarvis", left: 9000 } };
   if (cmd === "get_knowledge") return { folders: ["C:\\Users\\you\\Documents\\Notes"] };
-  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: new URLSearchParams(location.search).get("theme") ?? "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true };
+  if (cmd === "get_settings") return s === "settings-error" ? Promise.reject("The settings file couldn't be read.") : s === "settings-loading" ? never : { speed: "fast", pauseOnUser: true, pauseIdleMs: 2000, agentCursor: true, cursorRipple: true, maxDim: 1280, theme: new URLSearchParams(location.search).get("theme") ?? "dark", home: "C:\\Users\\you\\AppData\\Local\\Nebula", version: "1.0.0", updateAuto: true, updateBeta: false, jarvis: true, hud: true, dot: true, dotCalls: true };
   return null;
 }, { shouldMockEvents: true });
 
@@ -137,6 +143,7 @@ function Cursors() {
 }
 
 // ?s=start-menu: the task menu open on the first task; ?s=start-delete: its delete confirm
+if (s === "dot-call") setTimeout(() => { emit("heard", "What's on my calendar today"); emit("jarvis-speaking", 60000); }, 400);
 if (s === "jarvis-speaking") setTimeout(() => emit("jarvis-speaking", 60000), 2600);
 if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   const row = document.querySelector<HTMLElement>("[data-run]");
@@ -146,7 +153,7 @@ if (s === "start-menu" || s === "start-delete") setTimeout(() => {
   else { row.focus(); row.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true })); }
 }, 300);
 
-createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : <App initial={s.startsWith("settings") ? "settings" : s.startsWith("jarvis") ? "jarvis" : "home"} />);
+createRoot(document.getElementById("root")!).render(s === "cursors" ? <Cursors /> : s === "hud" ? <div style={{ width: 380, height: 156 }}><Hud /></div> : s.startsWith("dot") ? <Dot startOpen={s === "dot-open"} /> : <App initial={s.startsWith("settings") ? "settings" : s.startsWith("jarvis") ? "jarvis" : "home"} />);
 if (!s.startsWith("start") && !s.endsWith("signed-out") && !s.startsWith("settings")) {
   setTimeout(async () => { for (const e of script) await emit("run-event", e); document.body.dataset.ready = "1"; }, 300);
 } else document.body.dataset.ready = "1";

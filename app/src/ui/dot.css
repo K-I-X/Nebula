@@ -1,0 +1,99 @@
+/* The Jarvis Dot window: transparent, so only the orb (or the card) shows over the desktop. */
+.dot-page, .dot-page body, .dot-page #root { background: transparent !important; overflow: hidden; }
+/* a dark color-scheme can paint the page's canvas dark; light keeps it see-through */
+:root.dot-page { color-scheme: light !important; }
+.jdot { --c: #3fa9ff; --c2: #a6dcff; --glow: rgba(63, 169, 255, 0.55); height: 100%; display: grid; place-items: center; color: #d6edff;
+  font-family: "Rajdhani", "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+.jdot.asking { --c: #ffb547; --c2: #ffe0a8; --glow: rgba(255, 181, 71, 0.55); }
+.jdot.ringing { --c: #3ce0a0; --c2: #b8ffe2; --glow: rgba(60, 224, 160, 0.55); }
+.jdot button { font: inherit; color: inherit; }
+
+/* the orb on its own */
+.dot-orb { position: relative; width: 100%; height: 100%; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.dot-orb .dot-core { --sz: 62px; }
+.dot-orb:hover .dot-core { transform: scale(1.06); }
+.dot-orb:focus-visible { outline: none; } .dot-orb:focus-visible .dot-core .r0 { stroke: #fff; stroke-opacity: 1; }
+.dot-badge { position: absolute; top: 14px; right: 14px; width: 14px; height: 14px; border-radius: 50%; background: #ff5f5f; box-shadow: 0 0 0 2px #010613, 0 0 10px #ff5f5f; animation: dot-blink 1.4s ease-in-out infinite; }
+@keyframes dot-blink { 50% { opacity: 0.35; } }
+
+/* the core: a sphere in turning rings, plus waves that ripple out when it hears, talks or rings */
+.dot-core { --sz: 150px; position: relative; display: grid; place-items: center; width: var(--sz); height: var(--sz); transition: transform 0.2s ease; }
+.dot-core svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.dot-core circle { fill: none; stroke: var(--c); transform-origin: 50% 50%; transition: stroke 0.4s; }
+.dot-core .r0 { stroke-width: 1.2; stroke-opacity: 0.55; stroke-dasharray: 2 4; animation: dot-spin 24s linear infinite; }
+.dot-core .r1 { stroke-width: 3; stroke-opacity: 0.9; stroke-dasharray: 40 18 8 18; filter: drop-shadow(0 0 3px var(--c)); animation: dot-spin 12s linear infinite reverse; }
+.dot-core .r2 { stroke-width: 1; stroke-opacity: 0.45; }
+.dot-core .ball { position: relative; width: 52%; height: 52%; border-radius: 50%;
+  background: radial-gradient(circle at 50% 46%, #fff 0%, var(--c2) 14%, var(--c) 36%, color-mix(in srgb, var(--c) 30%, #021022) 70%, #010613 100%);
+  box-shadow: 0 0 18px var(--glow), 0 0 44px var(--glow), inset 0 0 12px rgba(255, 255, 255, 0.35); animation: dot-breathe 4s ease-in-out infinite; transition: background 0.4s, box-shadow 0.4s; }
+.dot-core .ball::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.45); border-left-color: transparent; border-bottom-color: transparent; animation: dot-spin 3s linear infinite; }
+.dot-core .w { position: absolute; inset: 18%; border-radius: 50%; border: 2px solid var(--c); opacity: 0; pointer-events: none; }
+@keyframes dot-spin { to { transform: rotate(360deg); } }
+@keyframes dot-breathe { 50% { transform: scale(0.93); } }
+@keyframes dot-wave { 0% { transform: scale(0.9); opacity: 0.75; } 100% { transform: scale(2.1); opacity: 0; } }
+@keyframes dot-talk { 0% { transform: scale(0.9); } 20% { transform: scale(1.08); } 45% { transform: scale(0.95); } 70% { transform: scale(1.12); } 100% { transform: scale(0.92); } }
+@keyframes dot-shake { 0%, 50%, 100% { transform: rotate(0); } 5%, 15%, 25%, 35% { transform: rotate(-7deg); } 10%, 20%, 30%, 40% { transform: rotate(7deg); } }
+.dot-core.listening .w, .dot-core.speaking .w, .dot-core.ringing .w, .dot-core.asking .w { animation: dot-wave 2.2s ease-out infinite; }
+.dot-core .w2 { animation-delay: 0.73s !important; } .dot-core .w3 { animation-delay: 1.46s !important; }
+.dot-core.speaking .w { animation-duration: 1.3s; }
+.dot-core.speaking .ball { animation: dot-talk 0.7s ease-in-out infinite alternate; }
+.dot-core.listening .ball { box-shadow: 0 0 24px var(--glow), 0 0 60px var(--glow), inset 0 0 14px rgba(255, 255, 255, 0.45); }
+.dot-core.working .r1 { animation-duration: 1.4s; }
+.dot-core.working .r2 { stroke-dasharray: 10 210; stroke-width: 3; stroke-opacity: 1; animation: dot-spin 0.9s linear infinite; }
+.dot-core.ringing { animation: dot-shake 1.6s ease-in-out infinite; }
+.dot-core.ringing .w { animation-duration: 1.2s; border-width: 3px; }
+
+/* the card */
+.jdot.big { place-items: stretch; padding: 6px; }
+.dot-card { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding: 10px 16px 16px;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px));
+  background:
+    radial-gradient(120% 60% at 50% 30%, color-mix(in srgb, var(--c) 18%, transparent), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' viewBox='0 0 28 48'%3E%3Cpath d='M14 0L28 8v16L14 32 0 24V8zM14 32v16' fill='none' stroke='%233fa9ff' stroke-opacity='0.07'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, rgba(8, 34, 68, 0.97), rgba(1, 6, 19, 0.98));
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); box-shadow: inset 0 0 40px color-mix(in srgb, var(--c) 14%, transparent); animation: dot-in 0.28s ease-out; }
+.dot-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--c2), transparent); }
+@keyframes dot-in { from { opacity: 0; transform: scale(0.92) translateY(10px); } }
+.dot-head { display: flex; align-items: center; gap: 6px; min-height: 30px; }
+.dot-name { font: 800 12px/1 "Orbitron Variable", sans-serif; letter-spacing: 0.34em; color: #e9f6ff; text-shadow: 0 0 10px var(--glow); }
+.dot-status { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c); }
+.dot-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.dot-status b { font: 600 12px/1 "Cascadia Mono", Consolas, monospace; letter-spacing: 0.04em; color: #d6edff; }
+.dot-ib { display: grid; place-items: center; width: 28px; height: 28px; color: #86b6de; border-radius: 2px; cursor: pointer; background: none; border: 0; }
+.dot-ib:hover:not(:disabled) { color: #fff; background: rgba(63, 169, 255, 0.16); }
+.dot-ib:disabled { opacity: 0.35; cursor: default; }
+.dot-stage { flex: none; display: grid; place-items: center; height: 196px; }
+.dot-words { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; text-align: center; overflow: hidden; }
+.dot-big { margin: 0; font: 700 17px/1.2 "Orbitron Variable", sans-serif; letter-spacing: 0.06em; color: #e9f6ff; text-shadow: 0 0 12px var(--glow); }
+.dot-sub { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.3; color: #9cc7ea; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dot-line { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; text-align: left; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dot-line span { margin-right: 8px; font: 700 9px/1 "Orbitron Variable", sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--c); vertical-align: 2px; }
+.dot-line.you { color: #9cc7ea; } .dot-line.neb { color: #e9f6ff; }
+.dot-live { margin: 2px 0 0; font-size: 12px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: var(--c); animation: dot-blink 1.6s ease-in-out infinite; }
+.dot-err { margin: 0; font-size: 13px; color: #ff8a80; }
+.dot-ask { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.dot-btn { height: 32px; padding: 0 16px; font-weight: 700; font-size: 14px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; color: #d6edff;
+  background: rgba(63, 169, 255, 0.08); border: 1px solid rgba(63, 169, 255, 0.4); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.dot-btn.ok { color: #1a1200; background: #ffb547; border-color: #ffb547; }
+.dot-calls { display: flex; justify-content: center; gap: 48px; margin-top: 14px; }
+.dot-round { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; background: none; border: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #9cc7ea; }
+.dot-round svg { box-sizing: content-box; padding: 17px; border-radius: 50%; color: #fff; background: rgba(63, 169, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(63, 169, 255, 0.55), 0 0 18px -4px rgba(63, 169, 255, 0.6); transition: transform 0.15s, filter 0.15s; }
+.dot-round:hover svg { transform: scale(1.07); filter: brightness(1.2); }
+.dot-round.off svg { color: #ff8a80; background: rgba(255, 95, 95, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 95, 95, 0.5); }
+.dot-round.end svg { background: #e5484d; box-shadow: 0 0 22px -4px #e5484d; }
+.dot-round.answer svg { background: #23b47e; box-shadow: 0 0 22px -4px #3ce0a0; }
+.jdot.ringing .dot-round.answer svg { animation: dot-pulse 1.2s ease-out infinite; }
+@keyframes dot-pulse { 0% { box-shadow: 0 0 0 0 rgba(60, 224, 160, 0.7); } 100% { box-shadow: 0 0 0 16px rgba(60, 224, 160, 0); } }
+.dot-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-right: 8px; }
+.dot-foot .dot-round span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.dot-foot .dot-round svg { padding: 12px; }
+.dot-box { flex: 1; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 4px 0 12px; background: rgba(2, 14, 32, 0.92); border: 1px solid rgba(63, 169, 255, 0.35);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+.dot-box:focus-within { border-color: #3fa9ff; box-shadow: inset 0 0 16px rgba(63, 169, 255, 0.25); }
+.dot-box input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: 600 16px/1 "Rajdhani", sans-serif; letter-spacing: 0.02em; color: #e9f6ff; -webkit-user-select: text; user-select: text; }
+.dot-box input::placeholder { color: #5f8fb8; }
+.jdot :focus-visible { outline: 2px solid #a6dcff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .jdot *, .jdot *::after { animation: none !important; }
+  .dot-core.listening .w, .dot-core.speaking .w, .dot-core.ringing .w { opacity: 0.4; transform: scale(1.3); }
+}

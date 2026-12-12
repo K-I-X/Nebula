@@ -456,7 +456,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const [, tick] = useState(0);
   useEffect(() => { if (!sw.at) return; const i = setInterval(() => tick((n) => n + 1), 100); return () => clearInterval(i); }, [sw.at]);
   const media = (key: string) => invoke("media_key", { key }).catch(err);
-  const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
+  const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean } | null>(null);
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
   const [tab, setTab] = useState<Tab>("routines");
   const [routines, setRoutines] = useState<Routine[]>([]);
@@ -485,7 +485,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     }).catch(() => {});
     poll();
     const p = setInterval(poll, 2000);
-    invoke<{ jarvis: boolean; hud: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud })).catch(err);
+    invoke<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud, dot: c.dot, dotCalls: c.dotCalls })).catch(err);
     invoke<"ready" | "missing">("voice_state").then(setVoice).catch(() => {});
     invoke<Routine[]>("get_routines").then(setRoutines).catch(() => {});
     invoke<string[]>("get_memory").then(setMemory).catch(() => {});
@@ -579,10 +579,11 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     const r = e.currentTarget.getBoundingClientRect(), id = ++rippleId.current;
     setRipples((rs) => [...rs.slice(-4), { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
   };
-  const setConfKey = (key: "jarvis" | "hud", v: boolean) => {
+  const setConfKey = (key: "jarvis" | "hud" | "dot" | "dotCalls", v: boolean) => {
     if (!conf) return;
     setConf({ ...conf, [key]: v });
-    const done = key === "hud" ? invoke("hud_show", { on: v }) : invoke("set_setting", { key, value: v }).then(() => onJarvis(v));
+    const done = key === "hud" ? invoke("hud_show", { on: v }) : key === "dot" ? invoke("dot_show", { on: v }) : key === "dotCalls" ? invoke("set_setting", { key, value: v })
+      : invoke("set_setting", { key, value: v }).then(() => onJarvis(v));
     done.catch((e) => { setConf(conf); err(e); });
   };
   const hear = () => { setVoice("loading"); say(S.jarvis.sample).then(() => setVoice("ready")).catch((e) => { setVoice("ready"); err(e); }); };
@@ -800,6 +801,10 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <p className="jv-note">{T.jarvisHint}</p>
           <label className="jv-toggle"><span>{T.hud}</span><Switch label={T.hud} on={conf.hud} onChange={(v) => setConfKey("hud", v)} /></label>
           <p className="jv-note">{T.hudHint}</p>
+          <label className="jv-toggle"><span>{T.dot}</span><Switch label={T.dot} on={conf.dot} onChange={(v) => setConfKey("dot", v)} /></label>
+          <p className="jv-note">{T.dotHint}</p>
+          <label className="jv-toggle"><span>{T.dotCalls}</span><Switch label={T.dotCalls} on={conf.dotCalls} disabled={!conf.dot} onChange={(v) => setConfKey("dotCalls", v)} /></label>
+          <p className="jv-note">{T.dotCallsHint}</p>
         </>}
         <p className="jv-note">{voice === "missing" ? T.voiceDownload : T.voiceHint}</p>
         <p className="jv-note">{T.wakeHint}</p>

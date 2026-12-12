@@ -2,6 +2,7 @@ import { Component, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { Hud } from "./ui/Hud";
+import { Dot } from "./ui/Dot";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { S } from "./strings";
 import "@fontsource-variable/manrope";
@@ -25,6 +26,6 @@ class Guard extends Component<{ children: ReactNode }, { err: string }> {
   }
 }
 
-// the same page serves the main window and the HUD window (label "hud")
-const isHud = (() => { try { return getCurrentWindow().label === "hud"; } catch { return false; } })();
-createRoot(document.getElementById("root")!).render(<Guard>{isHud ? <Hud /> : <App />}</Guard>);
+// the same page serves the main window, the HUD window (label "hud") and the Jarvis Dot (label "dot")
+const label = (() => { try { return getCurrentWindow().label; } catch { return "main"; } })();
+createRoot(document.getElementById("root")!).render(<Guard>{label === "hud" ? <Hud /> : label === "dot" ? <Dot /> : <App />}</Guard>);

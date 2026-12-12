@@ -82,6 +82,12 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 - **It listens on your PC.** Nebula uses Windows' own offline speech recognizer (System.Speech). It doesn't record or send audio, and it ignores what it hears while it's speaking, so it doesn't answer itself.
 - **It talks back.** When a task finishes or needs your reply, Nebula reads the answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC). When it needs your approval, it says what for. It calls you "sir" and keeps it short.
 
+### The Jarvis Dot
+
+A glowing orb that floats on top of every window (bottom right; drag it anywhere). Click it to open a small card with a task box, or **call** Nebula: press the green phone button or **Ctrl+Alt+J** from anywhere. On a call the microphone is open and every reply is spoken, the orb ripples while it listens and pulses while it talks, and a call timer runs. Say "hang up" (or press End call) to finish.
+
+Nebula calls you too. When a task finishes, needs your OK or fails, or a timer, reminder or alarm goes off while you're away from Nebula's window, the Dot rings with Answer and Decline. Answer and Nebula tells you, for example reading the reply or asking "Say yes or no" for an approval, then keeps listening. An unanswered call becomes a missed call (a red badge) after 30 seconds. Switch the Dot or its calls off in Jarvis > Voice.
+
 ### The HUD
 
 | Panel | What it shows |
@@ -126,6 +132,7 @@ Timers, reminders and alarms last until you close Nebula. Anything else you say 
 | **S** | Sounds on / off |
 | **F11** / **Esc** | Full screen / leave it |
 | **Ctrl+Alt+Space** | Mute / unmute, from anywhere |
+| **Ctrl+Alt+J** | Call Nebula through the Jarvis Dot (answers a ringing call, or hangs up), from anywhere |
 | **Ctrl+Alt+Esc** | Stop the task, from anywhere |
 
 ### The voice download
