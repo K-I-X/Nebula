@@ -78,7 +78,7 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 
 ### Talk to it
 
-- **Unmute and talk.** Press **Unmute** (on the Jarvis screen, its dock, next to the task box, in the HUD window, **M** on the Jarvis screen, or **Ctrl+Alt+Space** from anywhere). Each sentence Nebula hears becomes a command, as if you'd typed it. "Hey Nebula" in front is optional; "stop" stops the task. **Mute** when you're talking to someone else. It starts muted.
+- **Unmute and talk.** Press **Unmute** (on the Jarvis screen, its dock, next to the task box, in the HUD window, **M** on the Jarvis screen, or **Ctrl+Alt+Space** from anywhere). Each sentence Nebula hears becomes a command, as if you'd typed it. "Hey Nebula" or "Hey Jarvis" in front is optional (Nebula knows both names), it waits for a real pause before it takes the sentence, and if the microphone trips over the audio device it starts again by itself; "stop" stops the task. **Mute** when you're talking to someone else. It starts muted.
 - **It listens on your PC.** Nebula uses Windows' own offline speech recognizer (System.Speech). It doesn't record or send audio, and it ignores what it hears while it's speaking, so it doesn't answer itself.
 - **It talks back.** When a task finishes or needs your reply, Nebula reads the answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC). When it needs your approval, it says what for. It calls you "sir" and keeps it short.
 

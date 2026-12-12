@@ -14,9 +14,13 @@ use tauri::Emitter;
 
 static CHILD: Mutex<Option<Child>> = Mutex::new(None);
 static ERROR: Mutex<String> = Mutex::new(String::new());
+/// When the listener last restarted itself: at most 3 a minute, then it stays off and says why.
+static RESTARTS: Mutex<Vec<std::time::Instant>> = Mutex::new(Vec::new());
 
-/// An English recognizer with free dictation plus the wake phrases; a line on stdout for each
-/// confident result: WAKE for a bare "Hey Nebula", HEARD <text> for anything else.
+/// An English recognizer with free dictation plus Nebula's and Jarvis's names (dictation alone
+/// hears "Jarvis" as "job as"); a line on stdout for each confident result: WAKE for a bare
+/// "Hey Nebula" / "Hey Jarvis", HEARD <text> for anything else. A failed listen is retried, so one
+/// hiccup from the audio device doesn't close the microphone.
 const SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 try {
@@ -25,20 +29,37 @@ $info = [System.Speech.Recognition.SpeechRecognitionEngine]::InstalledRecognizer
 if (-not $info) { [Console]::Out.WriteLine('NORECOGNIZER'); exit 2 }
 $r = New-Object System.Speech.Recognition.SpeechRecognitionEngine($info)
 $r.SetInputToDefaultAudioDevice()
-$c = New-Object System.Speech.Recognition.Choices
-$c.Add([string[]]@('hey nebula', 'okay nebula', 'ok nebula'))
-$gb = New-Object System.Speech.Recognition.GrammarBuilder
-$gb.Culture = $info.Culture
-$gb.Append($c)
-$g = New-Object System.Speech.Recognition.Grammar($gb)
-$g.Name = 'wake'
-$r.LoadGrammar($g)
+# wait for a real pause before ending a sentence, not the default split second
+$r.EndSilenceTimeout = [TimeSpan]::FromMilliseconds(700)
+$r.EndSilenceTimeoutAmbiguous = [TimeSpan]::FromMilliseconds(1000)
+function Phrases([string]$name, [string[]]$words, [bool]$dictation) {
+  $c = New-Object System.Speech.Recognition.Choices
+  $c.Add($words)
+  $gb = New-Object System.Speech.Recognition.GrammarBuilder
+  $gb.Culture = $info.Culture
+  $gb.Append($c)
+  if ($dictation) { $gb.AppendDictation() }
+  $g = New-Object System.Speech.Recognition.Grammar($gb)
+  $g.Name = $name
+  $r.LoadGrammar($g)
+}
+Phrases 'wake' @('hey nebula', 'okay nebula', 'ok nebula', 'hey jarvis', 'okay jarvis', 'ok jarvis', 'jarvis') $false
+Phrases 'say' @('hey jarvis', 'okay jarvis', 'ok jarvis', 'hello jarvis', 'hi jarvis', 'jarvis', 'hey nebula', 'okay nebula', 'ok nebula', 'hello nebula', 'nebula') $true
+Phrases 'say' @('hello jarvis', 'hi jarvis', 'good morning jarvis', 'good evening jarvis', 'thank you jarvis', 'thanks jarvis', 'hello nebula', 'thank you nebula') $false
 $d = New-Object System.Speech.Recognition.DictationGrammar
 $d.Name = 'say'
 $r.LoadGrammar($d)
 [Console]::Out.WriteLine('READY'); [Console]::Out.Flush()
+$fails = 0
 while ($true) {
-  $res = $r.Recognize([TimeSpan]::FromSeconds(30))
+  try { $res = $r.Recognize([TimeSpan]::FromSeconds(30)); $fails = 0 }
+  catch {
+    $fails++
+    if ($fails -ge 5) { throw }
+    Start-Sleep -Milliseconds 600
+    try { $r.SetInputToDefaultAudioDevice() } catch {}
+    continue
+  }
   if (-not $res) { continue }
   if ($res.Grammar.Name -eq 'wake') { if ($res.Confidence -ge 0.7) { [Console]::Out.WriteLine('WAKE') } }
   elseif ($res.Confidence -ge 0.4) { [Console]::Out.WriteLine('HEARD ' + ($res.Text -replace '\s+', ' ')) }
@@ -96,11 +117,22 @@ fn spawn() -> Result<(), String> {
                 _ => {}
             }
         }
-        // the listener ended: by Stop (nothing to do), or on its own (say so, unless it already did)
+        // the listener ended: by Stop (nothing to do), or on its own: start it again (it can trip
+        // over the audio device), unless it keeps failing; then say why
         let mine = CHILD.lock().unwrap().as_ref().is_some_and(|c| c.id() == pid);
         if mine {
             *CHILD.lock().unwrap() = None;
-            if ERROR.lock().unwrap().is_empty() { set_error(crate::strings::WAKE_STOPPED); }
+            let again = config::get().wake && ERROR.lock().unwrap().as_str() != crate::strings::WAKE_NO_RECOGNIZER && {
+                let mut r = RESTARTS.lock().unwrap();
+                r.retain(|t| t.elapsed() < std::time::Duration::from_secs(60));
+                r.push(std::time::Instant::now());
+                r.len() <= 3
+            };
+            if again {
+                std::thread::sleep(std::time::Duration::from_millis(800));
+                // still wanted, and nobody (Mute, Unmute) started or stopped one meanwhile
+                if config::get().wake && CHILD.lock().unwrap().is_none() { if let Err(e) = spawn() { set_error(&e); } }
+            } else if ERROR.lock().unwrap().is_empty() { set_error(crate::strings::WAKE_STOPPED); }
         }
     }).map_err(|e| e.to_string())?;
     Ok(())
@@ -114,13 +146,19 @@ fn state() -> Value {
     json!({ "on": config::get().wake, "listening": CHILD.lock().unwrap().is_some(), "error": ERROR.lock().unwrap().clone() })
 }
 
-/// A heard sentence as a command: "Hey Nebula" / "Nebula" in front dropped, trailing punctuation
-/// too. Fewer than two words is noise the recognizer guessed at, except a few answers ("stop", "yes", "no").
+/// What plain dictation makes of "Jarvis" (it doesn't know the word), after a greeting.
+const MISHEARD: [&str; 7] = ["job as", "jar vis", "jarvis's", "jervis", "javis", "travis", "jobless"];
+
+/// A heard sentence as a command: "Hey Nebula" / "Hey Jarvis" / "Nebula" in front dropped,
+/// trailing punctuation too, "hello job as" read as "hello Jarvis". Fewer than two words is noise
+/// the recognizer guessed at, except a few answers ("stop", "yes", "no").
 pub fn command(heard: &str) -> Option<String> {
     let t = heard.trim().trim_end_matches(|c: char| c.is_ascii_punctuation());
+    let fixed = jarvis(t);
+    let t = fixed.as_str();
     let low = t.to_ascii_lowercase(); // same byte length as t, so its prefix lengths index t
     let mut rest = t;
-    for p in ["hey nebula", "okay nebula", "ok nebula", "nebula"] {
+    for p in ["hey nebula", "okay nebula", "ok nebula", "nebula", "hey jarvis", "okay jarvis", "ok jarvis", "jarvis"] {
         if low.starts_with(p) && !low[p.len()..].starts_with(|c: char| c.is_alphanumeric()) {
             rest = t[p.len()..].trim_start_matches(|c: char| c == ',' || c.is_whitespace());
             break;
@@ -129,6 +167,19 @@ pub fn command(heard: &str) -> Option<String> {
     // single words: the ones that answer something (stop a task, yes / no to an approval, hang up)
     const WORDS: [&str; 9] = ["stop", "yes", "yeah", "yep", "no", "nope", "approve", "deny", "goodbye"];
     (rest.split_whitespace().count() >= 2 || WORDS.iter().any(|w| rest.eq_ignore_ascii_case(w))).then(|| rest.to_string())
+}
+
+/// "Jarvis" spelt right: the grammar gives it lower-case, dictation mishears it after a greeting.
+fn jarvis(t: &str) -> String {
+    let low = t.to_ascii_lowercase();
+    let mut out = t.to_string();
+    for g in ["hello ", "hi ", "hey ", "okay ", "ok ", "thanks ", "thank you ", "good morning ", "good evening "] {
+        if let Some(m) = MISHEARD.iter().find(|m| low.starts_with(&format!("{g}{m}")) && !low[g.len() + m.len()..].starts_with(|c: char| c.is_alphanumeric())) {
+            out = format!("{}Jarvis{}", &t[..g.len()], &t[g.len() + m.len()..]);
+            break;
+        }
+    }
+    out.split(' ').map(|w| if w.eq_ignore_ascii_case("jarvis") { "Jarvis" } else { w }).collect::<Vec<_>>().join(" ")
 }
 
 /// Ctrl+Alt+Space: mute or unmute.
@@ -176,5 +227,13 @@ mod tests {
         assert_eq!(command("Hey Nebula"), None);
         assert_eq!(command("nebulas are clouds of gas"), Some("nebulas are clouds of gas".into()));
         assert_eq!(command("é ö"), Some("é ö".into()));
+        assert_eq!(command("hello job as"), Some("hello Jarvis".into()));
+        assert_eq!(command("Hello job as, what's the time?"), Some("Hello Jarvis, what's the time".into()));
+        assert_eq!(command("hey jarvis open notepad"), Some("open notepad".into()));
+        assert_eq!(command("jarvis what's the weather"), Some("what's the weather".into()));
+        assert_eq!(command("hello jarvis"), Some("hello Jarvis".into()));
+        assert_eq!(command("thank you jervis"), Some("thank you Jarvis".into()));
+        assert_eq!(command("open the job aside"), Some("open the job aside".into()));
+        assert_eq!(command("Hey Jarvis"), None);
     }
 }
