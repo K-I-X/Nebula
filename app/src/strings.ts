@@ -130,7 +130,7 @@ export const S = {
     keys: (talk: string, stop: string) => `M or ${talk}: mute · /: type · S: sounds · ${stop}: stop · F11: full screen`,
     coreTip: "Drag the core to spin it; tap it to mute or unmute",
     quick: "Quick commands",
-    suggest: ["Set a timer for 5 minutes", "What's on my screen?", "Open Notepad", "Tidy my Downloads folder", "Read me today's headlines"],
+    suggest: ["Status report", "Set a timer for 5 minutes", "Remind me in 20 minutes to stretch", "Next song", "What's on my screen?", "Open Notepad", "Tidy my Downloads folder", "Read me today's headlines"],
     fold: "Fold this panel",
     unfold: "Show this panel",
     ring: "NEBULA VOICE INTERFACE · NEURAL CORE ONLINE · AGENT LINK STABLE · SCREEN CONTROL ARMED · ",
@@ -177,6 +177,20 @@ export const S = {
     sounds: "Sounds",
     soundsOff: "Sounds off",
     ticker: "Telemetry",
+    dayDone: "Day",
+    weekDone: "Week",
+    yearDone: "Year",
+    media: "Media and volume",
+    wheel: "Media keys for any player. Scroll here to change the volume.",
+    lock: "Lock the PC",
+    report: "Report",
+    colour: "HUD colour",
+    hues: { blue: "Blue", crimson: "Crimson", gold: "Gold", emerald: "Emerald", violet: "Violet", ice: "Ice" } as Record<string, string>,
+    swStart: "Start the stopwatch",
+    swPause: "Pause the stopwatch",
+    swLap: "Lap",
+    swReset: "Reset the stopwatch",
+    lap: (n: number) => `Lap ${n}`,
   },
 
   /** Timers ("set a timer for 5 minutes"), timed by Nebula itself, not the agent. */
@@ -196,6 +210,25 @@ export const S = {
     start: "Start",
     cancel: (label: string) => `Cancel the ${label || "timer"}`,
     unnamed: "Timer",
+  },
+
+  /** Things Nebula does itself (local.ts): reminders, alarms, media keys, the status report. */
+  local: {
+    set: (kind: "timer" | "reminder" | "alarm", sec: number, label: string) =>
+      kind === "timer" ? S.timers.set(sec, label) : kind === "alarm" ? `Alarm set for ${label} (in ${S.timers.span(Math.ceil(sec / 60) * 60)})` : `I'll remind you in ${S.timers.span(sec)}: ${label}`,
+    setSay: (kind: "timer" | "reminder" | "alarm", sec: number, label: string) =>
+      kind === "timer" ? S.timers.setSay(sec, label) : kind === "alarm" ? `Alarm set for ${label}, sir.` : `Very good, sir. I'll remind you in ${S.timers.span(sec)}.`,
+    done: (kind: "timer" | "reminder" | "alarm", label: string) => (kind === "timer" ? S.timers.done(label) : kind === "alarm" ? `Alarm: ${label}` : `Reminder: ${label}`),
+    doneSay: (kind: "timer" | "reminder" | "alarm", label: string) =>
+      kind === "timer" ? S.timers.doneSay(label) : kind === "alarm" ? `Sir, it's ${label}. Time to get up.` : `Sir, a reminder: ${label}.`,
+    media: { play: "Play / pause", next: "Next track", prev: "Previous track", up: "Volume up", down: "Volume down", mute: "Sound muted / unmuted" } as Record<string, string>,
+    report: (r: { time: string; cpu: number | null; mem: number | null; bat: { pct: number; charging: boolean } | null; timers: number; next: number; queue: number }) => [
+      `It's ${r.time}, sir.`,
+      r.cpu != null && r.mem != null ? `Processor at ${r.cpu} percent, memory at ${r.mem} percent.` : "",
+      r.bat ? `Battery at ${r.bat.pct} percent${r.bat.charging ? " and charging" : r.bat.pct <= 20 ? ". I'd plug in soon" : ""}.` : "Running on mains power.",
+      r.timers ? `${r.timers === 1 ? "One timer" : `${r.timers} timers`} running; the next ends in ${r.next} minute${r.next === 1 ? "" : "s"}.` : "",
+      r.queue ? `${r.queue === 1 ? "One task" : `${r.queue} tasks`} waiting in the queue.` : "All systems nominal.",
+    ].filter(Boolean).join(" "),
   },
 
   /** The small always-on-top HUD window. */

@@ -11,7 +11,7 @@ import "./jarvis.css";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { AppWindow, ArrowDown, ArrowUp, ChevronDown, FolderPlus, House, ListEnd, LoaderCircle, Maximize, Mic, MicOff, Minimize, Play, Plug, Settings as Gear, Square, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { AlarmClock, AppWindow, ArrowDown, ArrowUp, Bell, ChevronDown, Flag, FolderPlus, House, ListEnd, LoaderCircle, Lock, Maximize, Mic, MicOff, Minimize, Pause, Play, Plug, RotateCcw, Settings as Gear, SkipBack, SkipForward, Square, Timer as TimerIcon, Volume1, Volume2, VolumeX, X, Zap, Activity } from "lucide-react";
 import { describe, live, type Brain, type Item, type Step, type View } from "../model";
 import { Menu, Switch } from "./primitives";
 import { agentItems, type Agent } from "./options";
@@ -33,6 +33,10 @@ type Stats = {
 type Tab = "routines" | "timers" | "memory" | "knowledge" | "phone" | "voice";
 type Fit = { z: number; layout: "wide" | "std" | "compact" };
 const HIST = 24;
+/** HUD colours: the whole HUD turned round the colour wheel from its blue. */
+const HUES = [["blue", 0], ["crimson", 150], ["gold", 195], ["emerald", -70], ["violet", 60], ["ice", -18]] as const;
+type Hue = (typeof HUES)[number][0];
+const savedHue = (): Hue => { try { const h = localStorage.getItem("nebula.hue"); return (HUES.find(([n]) => n === h)?.[0] ?? "blue"); } catch { return "blue"; } };
 /** Lines of hex running up the screen's edges, made once. */
 const STREAM = Array.from({ length: 60 }, () => Array.from({ length: 4 }, () => Math.floor(Math.random() * 65536).toString(16).toUpperCase().padStart(4, "0")).join(" ")).join("\n");
 
@@ -169,6 +173,7 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
         </svg>
         <div className={`jv-core ${mode}`}>
           <div className="jv-sweep" />
+          <span key={mode} className="jv-shock" />
           <svg viewBox="0 0 400 400">
             <defs><path id="jv-ring-path" d="M200,200 m-178,0 a178,178 0 1,1 356,0 a178,178 0 1,1 -356,0" /></defs>
             <g className="ring-text"><text><textPath href="#jv-ring-path" textLength="1110" lengthAdjust="spacing">{J.ring}</textPath></text></g>
@@ -188,6 +193,9 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
     </div>
   );
 }
+
+/** 83456 ms → "01:23.4" (minutes past an hour keep counting). */
+const fmtSw = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
 
 /** A battery cell: ten segments, lit up to the charge, a bolt while charging. */
 function Cell({ bat }: { bat: Stats["bat"] }) {
@@ -253,9 +261,9 @@ function DockButton({ icon: Ic, label, on, onClick, disabled, kind = "" }: { ico
   );
 }
 
-export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, onFull, onNav, onStop, onAgent, onJarvis, onError }: {
+export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, onFull, onNav, onStop, onAgent, onJarvis, onError, onLocal }: {
   agent: Agent; brain: Brain; view: View; queue: string[]; mic: MicState; full: boolean; inputRef: RefObject<HTMLInputElement | null>;
-  onMic: () => void; onFull: () => void; onNav: (s: "home" | "settings") => void; onStop: () => void; onAgent: (a: Agent) => void; onJarvis: (on: boolean) => void; onError: (t: string) => void;
+  onMic: () => void; onFull: () => void; onNav: (s: "home" | "settings") => void; onStop: () => void; onAgent: (a: Agent) => void; onJarvis: (on: boolean) => void; onError: (t: string) => void; onLocal: (text: string) => Promise<boolean>;
 }) {
   const root = useRef<HTMLElement>(null);
   const [size, setSize] = useState<Fit>({ z: 1, layout: "std" });
@@ -266,6 +274,14 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const [sounds, setSounds] = useState(sfxOn());
   const [timerText, setTimerText] = useState("");
   const timers = useTimers();
+  const [hue, setHue] = useState<Hue>(savedHue);
+  const pickHue = (h: Hue) => { setHue(h); try { localStorage.setItem("nebula.hue", h); } catch { /* private mode */ } };
+  // the stopwatch: started at (ms), time banked before it, laps
+  const [sw, setSw] = useState<{ at: number | null; banked: number; laps: number[] }>({ at: null, banked: 0, laps: [] });
+  const swNow = () => sw.banked + (sw.at ? performance.now() - sw.at : 0);
+  const [, tick] = useState(0);
+  useEffect(() => { if (!sw.at) return; const i = setInterval(() => tick((n) => n + 1), 100); return () => clearInterval(i); }, [sw.at]);
+  const media = (key: string) => invoke("media_key", { key }).catch(err);
   const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean } | null>(null);
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
   const [tab, setTab] = useState<Tab>("routines");
@@ -330,7 +346,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   async function send(quick?: string) {
     const t = (quick ?? text).trim();
     if (!t) return;
-    if (timer(t)) { if (quick === undefined) setText(""); return; }
+    if (await onLocal(t)) { if (quick === undefined) setText(""); return; }
     try {
       if (view.state === "waiting") await invoke("send_message", { text: t });
       else await invoke<string>("queue_task", { text: t });
@@ -397,6 +413,8 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const saveRoutine = () => invoke("save_routine", { name: draft.name, task: draft.task, at: draft.at }).then(() => setDraft({ name: "", task: "", at: "" })).catch(err);
   const addFact = () => { const f = fact.trim(); if (f) invoke("add_memory", { fact: f }).then(() => setFact("")).catch(err); };
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const midnight = new Date(now).setHours(0, 0, 0, 0), y0 = new Date(now.getFullYear(), 0, 1).getTime(), y1 = new Date(now.getFullYear() + 1, 0, 1).getTime();
+  const dayPct = ((now.getTime() - midnight) / 864e5) * 100, weekPct = ((((now.getDay() + 6) % 7) + (now.getTime() - midnight) / 864e5) / 7) * 100, yearPct = ((now.getTime() - y0) / (y1 - y0)) * 100;
   const up = stats.up ?? 0;
 
   // ---- the blocks; the layout at the end decides which column each goes in ----
@@ -410,6 +428,9 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <p className="jv-date">{now.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}</p>
         </div>
       </div>
+      <div className="jv-progress">{([[J.dayDone, dayPct], [J.weekDone, weekPct], [J.yearDone, yearPct]] as const).map(([l, v]) => (
+        <p key={l}><span>{l}</span><i><b style={{ width: `${v}%` }} /></i><em>{Math.floor(v)}%</em></p>
+      ))}</div>
     </Panel>
   );
   const gauges = (
@@ -472,6 +493,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
         const left = (t.end - now.getTime()) / 1000;
         return (
           <div key={t.id} className={`jv-timer ${left <= 10 ? "hot" : ""}`} style={{ "--p": Math.max(0, left * 1000 / t.total) } as CSSProperties}>
+            {t.kind === "alarm" ? <AlarmClock size={14} aria-hidden /> : t.kind === "reminder" ? <Bell size={14} aria-hidden /> : <TimerIcon size={14} aria-hidden />}
             <span>{t.label || S.timers.unnamed}</span><b>{clock(left)}</b>
             <button type="button" className="jv-icon" aria-label={S.timers.cancel(t.label)} onClick={() => cancelTimer(t.id)}><X size={12} aria-hidden /></button>
           </div>
@@ -500,6 +522,17 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           {running && <button type="button" className="jv-btn danger" onClick={onStop}><Square size={12} fill="currentColor" aria-hidden />{S.run.stop}</button>}
         </div>
       )}
+      <div className="jv-media" aria-label={J.media} onWheel={(e) => media(e.deltaY < 0 ? "up" : "down")} title={J.wheel}>
+        <button type="button" onClick={() => media("prev")} aria-label={S.local.media.prev} title={S.local.media.prev}><SkipBack size={15} aria-hidden /></button>
+        <button type="button" className="big" onClick={() => media("play")} aria-label={S.local.media.play} title={S.local.media.play}><Play size={14} aria-hidden /><Pause size={14} aria-hidden /></button>
+        <button type="button" onClick={() => media("next")} aria-label={S.local.media.next} title={S.local.media.next}><SkipForward size={15} aria-hidden /></button>
+        <span className="sep" aria-hidden />
+        <button type="button" onClick={() => media("down")} aria-label={S.local.media.down} title={S.local.media.down}><Volume1 size={15} aria-hidden /></button>
+        <button type="button" onClick={() => media("mute")} aria-label={S.local.media.mute} title={S.local.media.mute}><VolumeX size={15} aria-hidden /></button>
+        <button type="button" onClick={() => media("up")} aria-label={S.local.media.up} title={S.local.media.up}><Volume2 size={15} aria-hidden /></button>
+        <span className="sep" aria-hidden />
+        <button type="button" onClick={() => invoke("lock_pc").catch(err)} aria-label={J.lock} title={J.lock}><Lock size={14} aria-hidden /></button>
+      </div>
       <p className={`jv-hint ${mic.error ? "warn" : ""}`}>{mic.error || (mic.on ? J.micOnHint : J.micOffHint)}</p>
     </div>
   );
@@ -513,7 +546,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
       <div className="jv-command">
         <span className="jv-prompt" aria-hidden>›</span>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") send(); else if (e.key === "Escape") e.currentTarget.blur(); }}
-          placeholder={view.state === "waiting" ? J.replyPlaceholder : running ? J.nextPlaceholder : J.placeholder} aria-label={J.placeholder} disabled={!ready} />
+          placeholder={view.state === "waiting" ? J.replyPlaceholder : running ? J.nextPlaceholder : J.placeholder} aria-label={J.placeholder} disabled={!ready} title={J.keys(S.jarvis.talkKeys, S.hotkey)} />
         <button type="button" className="jv-icon" aria-label={S.composer.send} disabled={!text.trim() || !ready} onClick={() => send()}><ArrowUp size={16} aria-hidden /></button>
       </div>
       <p className="jv-hint">{J.keys(S.jarvis.talkKeys, S.hotkey)}</p>
@@ -541,6 +574,14 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
         </div>
       </div>}
       {tab === "timers" && <div className="jv-tab" role="tabpanel">
+        <div className="jv-sw">
+          <b className={sw.at ? "run" : ""}>{fmtSw(swNow())}</b>
+          <button type="button" className="jv-icon" aria-label={sw.at ? J.swPause : J.swStart} title={sw.at ? J.swPause : J.swStart}
+            onClick={() => setSw(sw.at ? { ...sw, at: null, banked: swNow() } : { ...sw, at: performance.now() })}>{sw.at ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}</button>
+          <button type="button" className="jv-icon" aria-label={J.swLap} title={J.swLap} disabled={!sw.at} onClick={() => setSw({ ...sw, laps: [swNow(), ...sw.laps].slice(0, 20) })}><Flag size={14} aria-hidden /></button>
+          <button type="button" className="jv-icon" aria-label={J.swReset} title={J.swReset} disabled={!sw.at && !sw.banked} onClick={() => setSw({ at: null, banked: 0, laps: [] })}><RotateCcw size={14} aria-hidden /></button>
+        </div>
+        {sw.laps.length > 0 && <ol className="jv-laps">{sw.laps.map((l, i) => <li key={i}><span>{J.lap(sw.laps.length - i)}</span><b>{fmtSw(l)}</b></li>)}</ol>}
         <div className="jv-presets">{[1, 3, 5, 10, 15, 25, 45, 60].map((m) => <button key={m} type="button" className="jv-chip" onClick={() => { addTimer(m * 60); sfx.mode("done"); }}>{m < 60 ? `${m}m` : "1h"}</button>)}</div>
         <div className="jv-form one">
           <input value={timerText} onChange={(e) => setTimerText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") customTimer(); }} placeholder={S.timers.custom} aria-label={S.timers.custom} maxLength={60} />
@@ -601,7 +642,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     : [[center], [convo, when, gauges], [system, power, modules, upNext]];
 
   return (
-    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} aria-label={J.title} onPointerDown={ripple} onPointerMove={aim}>
+    <main ref={root} className={`jv ${size.layout}`} data-mode={mode} data-hue={hue} style={{ "--hue": `${HUES.find(([n]) => n === hue)![1]}deg` } as CSSProperties} aria-label={J.title} onPointerDown={ripple} onPointerMove={aim}>
       <Dust />
       <div className="jv-alert" aria-hidden />
       <div className="jv-reticle" aria-hidden><i className="h" /><i className="v" /><span className="ring" /><b /></div>
@@ -621,9 +662,14 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <DockButton icon={voice === "loading" ? LoaderCircle : Volume2} label={T.hearIt} onClick={hear} disabled={voice === "loading" || !conf?.jarvis} />
           <DockButton icon={AppWindow} label={T.hud} on={!!conf?.hud} onClick={() => setConfKey("hud", !conf?.hud)} disabled={!conf} />
           <DockButton icon={full ? Minimize : Maximize} label={full ? J.exitFull : J.full} on={full} onClick={onFull} />
+          <DockButton icon={Activity} label={J.report} onClick={() => onLocal("status report")} />
           <DockButton icon={sounds ? Volume2 : VolumeX} label={sounds ? J.sounds : J.soundsOff} on={sounds} onClick={toggleSounds} />
           <DockButton icon={House} label={J.tasks} onClick={() => onNav("home")} />
           <DockButton icon={Gear} label={T.title} onClick={() => onNav("settings")} />
+          <div className="jv-hues" role="radiogroup" aria-label={J.colour}>
+            {HUES.map(([n, d]) => <button key={n} type="button" role="radio" aria-checked={hue === n} aria-label={J.hues[n]} title={J.hues[n]} className={hue === n ? "on" : ""} style={{ "--h": `${d}deg` } as CSSProperties} onClick={() => pickHue(n)} />)}
+            <small>{J.colour}</small>
+          </div>
         </nav>
       </div>
     </main>

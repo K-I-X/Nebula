@@ -12,6 +12,8 @@
 - The Jarvis screen shows your **battery** (a ten-segment cell that pulses while charging and turns red at 20%, charging or on battery, time left, battery saver), live **download and upload** speeds with a turning globe and history, and how many processes are running; battery and network also sit beside the core and in a new telemetry ticker along the top.
 - **Timers**: say or type "set a timer for ten minutes" (or "ten minute timer for the pasta", "timer 1h 30m"), or use Modules > Timers. Running timers sit above the core; when one ends Nebula rings and says so.
 - More HUD: a targeting reticle that follows the pointer, side columns that lean toward it, satellites orbiting the core, hex streams up the edges, a light sweeping across the panels, an amber edge pulse while Nebula needs your approval and a red flash when a task fails, and soft synthesized sounds (Sounds in the dock, or S).
+- **Nebula does more by itself**, at once and without the agent: reminders ("remind me in 20 minutes to stretch", "remind me to call mum at 5:30 pm"), alarms ("wake me up at 6:45"), media keys ("next song", "pause the music"), volume ("volume up", "mute the sound"), a spoken **status report** ("status report", or Report in the dock) and "lock my computer". Media, volume and Lock buttons also sit under the core (scroll over them for volume).
+- Jarvis screen: six **HUD colours** (Blue, Crimson, Gold, Emerald, Violet, Ice) in the dock, a **stopwatch** with laps in Modules > Timers, day / week / year progress under the clock, and a shockwave from the core whenever Nebula's mode changes.
 
 Nebula is Reach 0.3.0 by Carbon, renamed and extended.
 

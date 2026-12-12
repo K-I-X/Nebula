@@ -137,7 +137,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             brain::check_brain, brain::start_task, brain::send_message, brain::stop_task, brain::take_over, brain::resume, brain::get_speed, brain::set_speed, brain::list_runs, brain::load_run, brain::rename_run, brain::delete_run, brain::open_run_folder, brain::answer_approval, brain::get_brain, brain::set_brain,
             desk::app_icon, desk::list_screens, desk::screen_thumb,
-            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::system_stats, voice::speak, voice::hush, voice::voice_state,
+            settings::get_settings, settings::set_setting, settings::open_home, settings::set_titlebar, settings::system_stats, settings::media_key, settings::lock_pc, voice::speak, voice::hush, voice::voice_state,
             memory::get_memory, memory::add_memory, memory::delete_memory,
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,

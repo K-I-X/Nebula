@@ -19,7 +19,7 @@ windows = { version = "0.62", features = [
   "Win32_System_Diagnostics_ToolHelp", "Win32_Graphics_Dwm",
   "Win32_System_SystemInformation", "Win32_System_Environment", "Win32_System_Com_StructuredStorage",
   "Win32_Devices_Display", "Win32_Security_WinTrust", "Win32_UI_Shell_PropertiesSystem",
-  "Win32_Storage_EnhancedStorage", "Win32_Storage_Packaging_Appx", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis",
+  "Win32_Storage_EnhancedStorage", "Win32_Storage_Packaging_Appx", "Win32_Storage_FileSystem", "Win32_System_Power", "Win32_System_Shutdown", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis",
 ] }
 
 [profile.release]

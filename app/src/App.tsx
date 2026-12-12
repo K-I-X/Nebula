@@ -19,7 +19,8 @@ import { taskTitle } from "./title";
 import { activeRun } from "./runstate";
 import { S } from "./strings";
 import { hush, say } from "./jarvis";
-import { addTimer, onTimerDone, parseTimer } from "./timers";
+import { onTimerDone } from "./timers";
+import { runLocal } from "./local";
 import { sfx } from "./ui/sfx";
 import markDark from "./assets/brand/nebula-mark-dark.svg";
 
@@ -135,7 +136,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     invoke<string>("get_speed").then((v) => v && setSpeed(v)).catch(() => {});
     invoke<{ jarvis?: boolean }>("get_settings").then((c) => setJarvis(!!c.jarvis)).catch(() => {});
     invoke<string[]>("get_queue").then(setQueue).catch(() => {});
-    onTimerDone((t) => { sfx.alarm(); flash(S.timers.done(t.label)); if (jarvisRef.current) say(S.timers.doneSay(t.label)).catch(() => {}); });
+    onTimerDone((t) => { sfx.alarm(); flash(S.local.done(t.kind, t.label)); if (jarvisRef.current) say(S.local.doneSay(t.kind, t.label)).catch(() => {}); });
     const un1 = listen<Ev>("run-event", ({ payload: e }) => {
       if (e.type === "start") { viewId.current = e.id; setPick(null); setScreen((s) => (s === "jarvis" ? s : "run")); stick.current = true; lastText.current = ""; }
       if (e.type === "start" || e.run === viewId.current) {
@@ -224,19 +225,19 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   async function heard(text: string) {
     if (/^(stop|cancel|stop it|stop that)$/i.test(text.trim())) { if (live(view.state)) stop(); return; }
     hush();
-    if (startTimer(text)) return;
+    if (await local(text)) return;
     try {
       if (view.state === "waiting") await invoke("send_message", { text });
       else if ((await invoke<string>("queue_task", { text })) === "queued") flash(S.queue.added);
     } catch (e) { flash(String(e)); }
   }
-  /** "Set a timer for 5 minutes": Nebula times it itself instead of giving it to the agent. */
-  function startTimer(text: string) {
-    const t = parseTimer(text);
-    if (!t) return false;
-    addTimer(t.sec, t.label);
-    flash(S.timers.set(t.sec, t.label));
-    if (jarvisRef.current) say(S.timers.setSay(t.sec, t.label)).catch(() => {});
+  /** Timers, reminders, media keys, the status report, locking: Nebula does these itself, not the agent. True if it did. */
+  async function local(text: string) {
+    try {
+      const m = await runLocal(text, { voice: jarvisRef.current, queue: queue.length });
+      if (m === null) return false;
+      if (m) flash(m);
+    } catch (e) { flash(String(e)); }
     return true;
   }
   const heardRef = useRef(heard);
@@ -400,7 +401,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
         onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} />
       {screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
-        : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} mic={mic} full={full} inputRef={jarvisInput} onMic={toggleMic} onFull={() => fullScreen(!full)} onNav={(s) => (s === "home" ? newTask() : setScreen(s))} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} />
+        : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} mic={mic} full={full} inputRef={jarvisInput} onMic={toggleMic} onFull={() => fullScreen(!full)} onNav={(s) => (s === "home" ? newTask() : setScreen(s))} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} onLocal={local} />
         : screen === "run" && view.id ? runScreen : home}
       {zoom && (
         <div className="zoom" role="dialog" aria-modal="true" aria-label={S.zoom.label} onClick={() => setZoom(null)}>

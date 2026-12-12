@@ -88,6 +88,34 @@ pub fn system_stats() -> Value {
     json!({ "cpu": cpu, "mem": mem, "disk": disk, "up": up, "net": net(), "bat": battery(), "procs": processes() })
 }
 
+/// Presses a media or volume key for the Jarvis screen's media controls and voice commands
+/// ("next song", "volume up"): the same keys as on a media keyboard, so they work with any player.
+#[tauri::command]
+pub fn media_key(key: String) -> Result<(), String> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::*;
+    let (vk, times) = match key.as_str() {
+        "play" => (VK_MEDIA_PLAY_PAUSE, 1),
+        "next" => (VK_MEDIA_NEXT_TRACK, 1),
+        "prev" => (VK_MEDIA_PREV_TRACK, 1),
+        "stop" => (VK_MEDIA_STOP, 1),
+        "up" => (VK_VOLUME_UP, 5), // each press is 2%
+        "down" => (VK_VOLUME_DOWN, 5),
+        "mute" => (VK_VOLUME_MUTE, 1),
+        _ => return Err(format!("Unknown media key: {key}")),
+    };
+    let ki = |up: bool| INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT {
+        wVk: vk, wScan: 0, dwFlags: if up { KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP } else { KEYEVENTF_EXTENDEDKEY }, time: 0, dwExtraInfo: 0 } } };
+    let inputs: Vec<INPUT> = (0..times).flat_map(|_| [ki(false), ki(true)]).collect();
+    if unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) } as usize != inputs.len() { return Err("Windows didn't take the key press.".into()); }
+    Ok(())
+}
+
+/// Locks the PC (like Windows+L), for "lock my computer".
+#[tauri::command]
+pub fn lock_pc() -> Result<(), String> {
+    unsafe { windows::Win32::System::Shutdown::LockWorkStation() }.map_err(|e| e.to_string())
+}
+
 /// Bytes per second down and up across the physical network adapters, since the last call.
 fn net() -> Value {
     use windows::Win32::NetworkManagement::IpHelper::{FreeMibTable, GetIfTable2, MIB_IF_TABLE2};

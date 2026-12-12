@@ -19,7 +19,10 @@
 | 🗣️ **A voice of its own** | Replies in **Alan**, a British Piper voice that runs on your PC. |
 | 🖥️ **Jarvis HUD** | A full-screen holographic dashboard: live CPU, RAM, disk, **battery**, **network**, timers, the agent's work, scaling up to 5120 × 1440. |
 | 🧠 **Remembers you** | "Remember that my sister is called Mia" sticks for every later task. |
-| ⏱️ **Timers** | "Set a timer for ten minutes for the pasta": Nebula rings and tells you when it's done. |
+| ⏱️ **Timers, reminders, alarms** | "Remind me in 20 minutes to stretch", "wake me up at 6:45": Nebula rings and tells you. Plus a stopwatch. |
+| 🎵 **Media and PC control** | "Next song", "volume up", "lock my computer", or the buttons under the core. Works with any player. |
+| 📊 **Status report** | "Status report": the time, CPU, memory, battery, timers and queue, read out loud. |
+| 🎨 **Six HUD colours** | Blue, Crimson, Gold, Emerald, Violet or Ice, one click in the dock. |
 | 📱 **Phone remote** | Send tasks, approve and stop from your phone on the same Wi-Fi. |
 | 🔒 **Safe by default** | Approval cards before sending, paying, deleting or signing in, plus an engine check that catches what the model forgets. |
 
@@ -83,22 +86,34 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 
 | Panel | What it shows |
 |---|---|
-| **Time** | A date ring with a ticking second hand, the clock and the date; the month's days run along the top. |
+| **Time** | A date ring with a ticking second hand, the clock, the date, and how far through the day, week and year you are; the month's days run along the top. |
 | **System** | Round CPU, RAM and disk gauges, memory and drive bars, uptime. |
 | **Power** | Your **battery** as a ten-segment cell (pulses while charging, turns red at 20%), charging or on battery, time left, battery saver; on a desktop, "Mains power". Below it a turning globe with live **download and upload** speeds and their history. |
-| **Core** | The arc reactor and neural sphere, coloured by what Nebula is doing (standing by, listening, working, speaking, needs you, failed), with CPU and memory history wings, CPU / RAM / battery / network readouts, orbiting satellites and a hologram projector. |
+| **Core** | The arc reactor and neural sphere, coloured by what Nebula is doing (standing by, listening, working, speaking, needs you, failed), with CPU and memory history wings, CPU / RAM / battery / network readouts, orbiting satellites and a hologram projector. A shockwave rings out whenever the mode changes. Underneath: media keys (previous, play/pause, next), volume down/mute/up (or scroll over them) and Lock. |
 | **Conversation** | You and Nebula as HUD chat bubbles, the agent's steps as a log, quick-command chips (your routines and suggestions) and a command bar. |
 | **Agent link** | Online or not, the agent (Claude, ChatGPT or Local), the voice, the microphone, how many processes are running. |
-| **Modules** | Tabs for routines, **timers**, memory, knowledge folders, the phone dashboard and voice settings. |
+| **Modules** | Tabs for routines, **timers** (and a stopwatch with laps), memory, knowledge folders, the phone dashboard and voice settings. |
 | **Up next** | Tasks waiting their turn. |
 
-A telemetry ticker scrolls along the top (hover to pause it), and a dock of round buttons runs along the bottom: Mute, Stop, Run next, Hear it, HUD window, Full screen, Sounds, Tasks, Settings.
+A telemetry ticker scrolls along the top (hover to pause it), and a dock of round buttons runs along the bottom: Mute, Stop, Run next, Hear it, HUD window, Full screen, **Report**, Sounds, Tasks, Settings, and the **HUD colour** swatches (Blue, Crimson, Gold, Emerald, Violet, Ice; warnings stay red and amber in every colour).
 
 **It's hands-on.** Drag the core to spin it; tap it to mute or unmute. Click a panel's title to fold it. A targeting reticle follows your pointer, the side columns lean toward it, and clicks send a ripple across the glass. Soft synthesized sounds mark button presses, mode changes and the mic opening (**S** or the Sounds button turns them off). The whole edge pulses amber when Nebula needs your approval and flashes red when a task fails.
 
 **Any screen size.** The HUD scales to fill the window, from a laptop to a 5120 × 1440 super-wide (which gets four columns). **Full screen** (dock button or **F11**; **Esc** leaves) hides the sidebar and covers the monitor.
 
-**Timers.** Say or type "set a timer for 5 minutes", "ten minute timer for the pasta" or "timer 1h 30m", or use Modules > Timers (one-click 1 to 60 minutes, or type "3m for tea"). Running timers sit above the core with a draining bar; when one ends Nebula rings and says so. Nebula times them itself; the agent isn't involved. They last until you close Nebula.
+**Things Nebula does itself.** These happen at once, on your PC, without Claude or ChatGPT. Say them with the mic unmuted, or type them in the command bar:
+
+| Say or type | What happens |
+|---|---|
+| "Set a timer for 5 minutes", "ten minute timer for the pasta", "timer 1h 30m" | A timer above the core; it rings and Nebula says so when it ends. Modules > Timers has one-click 1 to 60 minutes and a stopwatch. |
+| "Remind me in 20 minutes to stretch", "remind me to call mum at 5:30 pm" | A reminder: "Sir, a reminder: call mum." |
+| "Set an alarm for 7 am", "wake me up at 6:45" | An alarm at that time (tomorrow if it's already past). |
+| "Play", "pause the music", "next song", "previous track" | The media keys, for whichever player is playing. |
+| "Volume up", "turn it down", "mute the sound" | System volume, 10% a step. |
+| "Status report", "how's my battery?" | Nebula reads out the time, CPU, memory, battery, timers and queue. |
+| "Lock my computer" | Locks Windows, like Windows+L. |
+
+Timers, reminders and alarms last until you close Nebula. Anything else you say goes to the agent as a task.
 
 | Key | On the Jarvis screen |
 |---|---|
