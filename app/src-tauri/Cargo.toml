@@ -18,6 +18,8 @@ serde_json.workspace = true
 windows.workspace = true
 serde.workspace = true
 ureq = { version = "2.12", default-features = false, features = ["native-tls"] }
+# Gemini's voice comes back as base64 PCM
+base64 = "0.22"
 native-tls = "0.2"
 sha2 = "0.10"
 # Twilio's request signatures (iPhone calls)

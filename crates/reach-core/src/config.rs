@@ -63,6 +63,18 @@ pub struct Config {
     pub local_model: String,
     /// The Jarvis Dot (app only): a floating orb, always on top, that you can call
     pub dot: bool,
+    /// Nebula's own Jarvis sound on the offline voice (app only); off = plain Piper Alan
+    pub voice_fx: bool,
+    /// Which voice speaks (app only): "alan" (Piper, offline) or "gemini" (Google's Gemini voices, online)
+    pub voice: String,
+    /// The user's Gemini API key (kept in this file on this PC only) and the Gemini voice, e.g. "Charon"
+    pub gemini_key: String,
+    pub gemini_voice: String,
+    /// Settings > Personalize (app only): what the user wants the agent to know about them, how to
+    /// answer, and a personality ("default" | "cynic" | "robot" | "listener" | "nerd")
+    pub about_me: String,
+    pub answer_style: String,
+    pub personality: String,
     /// Nebula may ring you through the Dot when a task ends, needs you or a timer goes off
     pub dot_calls: bool,
     /// iPhone calls through Twilio (app only): Nebula rings your phone, and you can ring it
@@ -104,6 +116,13 @@ impl Default for Config {
             wake: false,
             local_model: "gpt-oss:20b".into(),
             dot: true,
+            voice_fx: true,
+            voice: "alan".into(),
+            gemini_key: String::new(),
+            gemini_voice: "Charon".into(),
+            about_me: String::new(),
+            answer_style: String::new(),
+            personality: "default".into(),
             dot_calls: true,
             tel: false,
             tel_sid: String::new(),

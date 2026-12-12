@@ -16,6 +16,10 @@ To turn it off, clear **Settings > Updates > Check for updates automatically**. 
 
 With Jarvis mode on, the first time Nebula speaks it downloads the Piper speech engine from Piper's GitHub release (`github.com/rhasspy/piper`) and the "Alan" voice from Piper's Hugging Face page (`huggingface.co/rhasspy/piper-voices`): three HTTPS requests, about 85 MB. The files are checked against fixed SHA-256 hashes and kept in `voice` in Nebula's folder. After that, speech is made on your PC and nothing is sent. Listening uses Windows' offline speech recognizer on your PC (see "The microphone" below); Nebula doesn't record or send audio.
 
+## The Gemini voice
+
+Only if you pick Voice > Gemini. Each sentence Nebula speaks is sent to Google (`generativelanguage.googleapis.com`) with your API key, and the spoken audio comes back. Google's terms for the Gemini API apply (on the free tier Google may use what you send to improve its products). Your key is kept only in `config.json` and is never shown again in the app. Switch back to Alan and nothing is sent.
+
 ## The phone dashboard
 
 Off until you switch it on in Jarvis > Phone. Then Nebula listens on port 7431 on your PC's network and answers only addresses on private networks (home and office ranges). A phone gets in with the 6-digit code shown in Settings (new each time you switch it on) and then sees the open task's messages, the queue and any approval waiting. The page and its traffic are plain HTTP on your local network.
@@ -60,6 +64,8 @@ Facts you or the agent save are kept in `memory.json` in Nebula's folder and add
 | Text read from apps | When the agent reads controls (`ui find`, `inspect`, `read`) | Control names and values, such as a document's text, a form's fields or a list's items. |
 | Window list | When the agent lists windows (`apps list`) | Titles, app names and positions of open windows. Titles can contain file names, email subjects or page titles. |
 | Results of actions | After each action | Short text such as "clicked e7" or "typed 12 characters". |
+| Attached files and pictures | Tasks you attach them to, and every task in a project with files | Readable files' text (up to 40,000 characters each) and the pictures themselves. |
+| Personalize and project instructions | Every task (project ones in that project) | Your personality choice, what you wrote about yourself and how to answer, and the project's instructions. |
 | Approval cards | When an approval is asked for | What the agent wrote on the card. Your answer goes back as text (Approved, Denied, or your edited content). The card's screenshot stays on your PC. |
 
 What each company keeps, for how long and whether it trains on it depends on your plan and settings with them. See Anthropic's and OpenAI's privacy policies. The CLIs may also send their own usage data. Claude Code and Codex document how to turn that off.
@@ -69,6 +75,8 @@ What each company keeps, for how long and whether it trains on it depends on you
 - **Run logs** in `<Nebula home>\runs\<id>\`: every step, message and approval with timestamps (`ui.jsonl`), the agent's raw output (`events.jsonl`), the prompt used (`system.md`), and step and approval screenshots. Delete a folder to delete that run.
 - **Settings**: `config.json` (Speed, port, update settings, skipped versions and the last check time), `brain.txt` (Claude or ChatGPT), `update-cache.json` (GitHub's last answer and its ETag).
 - **The control-server tokens**: `mcp.json` (the app's token, new on every launch) and `token` (the `reach` command-line server's token, kept until you delete it). Neither is sent anywhere.
+- **Projects**: `projects.json` (names, instructions and file paths). **Pasted pictures**: `attachments\`. **Personalize** and the Gemini key: `config.json`.
+- **Temporary chats** are deleted from `runs\` when you start another task or restart Nebula, and are never written to memory.
 - **Your sign-ins**: Nebula never sees your Anthropic or OpenAI password or tokens. The CLIs store them in their own folders.
 
 `<Nebula home>` is `%LOCALAPPDATA%\Nebula` for the app and `%USERPROFILE%\.reach` for the `reach` command-line tool, unless `REACH_HOME` is set.

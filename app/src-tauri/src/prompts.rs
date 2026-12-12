@@ -110,7 +110,8 @@ fn installed(exe: &str) -> bool {
 
 /// The filled system prompt for one run. Open apps are listed by app name only
 /// (no window titles), so private titles don't leave the machine in the prompt.
-pub fn system_for(p: &Prompts, agent: &str) -> String {
+/// `temp`: a temporary chat, so no memory; `project`: the project's block, or "".
+pub fn system_for(p: &Prompts, agent: &str, temp: bool, project: &str) -> String {
     let ds = dpi::displays();
     let screens = ds.iter().map(|d| format!("{}x{}{}", d.bounds.w, d.bounds.h, if d.primary { " primary" } else { "" })).collect::<Vec<_>>().join(", ");
     let scales = ds.iter().map(|d| format!("{}%", d.dpi * 100 / 96)).collect::<Vec<_>>().join(", ");
@@ -127,8 +128,11 @@ pub fn system_for(p: &Prompts, agent: &str) -> String {
     let speed = match config::get().motion.as_str() { "instant" => "Instant", "smooth" => "Human", _ => "Fast" };
     let mut system = p.system.clone();
     if config::get().jarvis { system = format!("{system}\n\n{}", strings::JARVIS_PERSONA); }
-    let memory = crate::memory::prompt_block();
-    if !memory.is_empty() { system = format!("{system}\n\n{memory}"); }
+    let c = config::get();
+    for block in [strings::personality(&c.personality).to_string(), strings::about_me(c.about_me.trim()), strings::answer_style(c.answer_style.trim()),
+                  if temp { strings::TEMP_PROMPT.to_string() } else { crate::memory::prompt_block() }, project.to_string()] {
+        if !block.is_empty() { system = format!("{system}\n\n{block}"); }
+    }
     fill(&system, &[
         ("agent_name", agent.to_string()),
         ("datetime", now_local()),
@@ -141,8 +145,8 @@ pub fn system_for(p: &Prompts, agent: &str) -> String {
     ])
 }
 
-pub fn task_for(p: &Prompts, user_text: &str) -> String {
-    fill(&p.wrapper, &[("user_text", user_text.trim().to_string()), ("attachments", String::new())])
+pub fn task_for(p: &Prompts, user_text: &str, attachments: &str) -> String {
+    fill(&p.wrapper, &[("user_text", user_text.trim().to_string()), ("attachments", attachments.to_string())])
 }
 
 #[cfg(test)]
@@ -158,8 +162,10 @@ mod tests {
         assert_eq!(p.messages["Stopped"], "Stopped. Nothing was sent or deleted after this point.");
         assert!(p.messages["Not signed in"].starts_with("Claude isn't signed in"));
         assert_eq!(p.messages.len(), 5);
-        let t = task_for(&p, "open Notepad");
+        let t = task_for(&p, "open Notepad", "");
         assert!(t.contains("<task>\nopen Notepad\n</task>") && !t.contains("{{") && !t.contains("Attached"));
-        assert!(!system_for(&p, "Claude").contains("{{"));
+        let t = task_for(&p, "sum it", "<file name=\"a.csv\">\n1,2\n</file>\n");
+        assert!(t.contains("Attached files") && t.contains("<file name=\"a.csv\">") && !t.contains("{{"));
+        assert!(!system_for(&p, "Claude", false, "").contains("{{"));
     }
 }

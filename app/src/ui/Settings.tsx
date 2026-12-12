@@ -13,7 +13,7 @@ import { applySkin } from "../skin";
 const T = S.settings;
 type Tel = { on: boolean; status: string; error: string; call: boolean };
 type TelKey = "telSid" | "telToken" | "telFrom" | "telTo" | "telPin";
-type Conf = { tel: boolean; telSid: string; telFrom: string; telTo: string; telTokenSet: boolean; telPinSet: boolean; speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean; localModel: string };
+type Conf = { tel: boolean; telSid: string; telFrom: string; telTo: string; telTokenSet: boolean; telPinSet: boolean; speed: string; pauseOnUser: boolean; pauseIdleMs: number; agentCursor: boolean; cursorRipple: boolean; maxDim: number; theme: string; home: string; version: string; updateAuto: boolean; updateBeta: boolean; jarvis: boolean; hud: boolean; localModel: string; aboutMe: string; answerStyle: string; personality: string };
 
 function Row({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
@@ -32,6 +32,13 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
   const [model, setModel] = useState("");
   const [tel, setTel] = useState<Tel | null>(null);
   const [draft, setDraft] = useState<Partial<Record<TelKey, string>>>({});
+  const [mine, setMine] = useState<{ aboutMe?: string; answerStyle?: string }>({});
+  /** About you / How to respond: saved on Save (checked for length by the app). */
+  const saveMine = (k: "aboutMe" | "answerStyle") => {
+    const v = mine[k];
+    if (v === undefined || !s) return;
+    invoke("set_setting", { key: k, value: v }).then(() => { setMine(({ [k]: _, ...rest }) => rest); setS({ ...s, [k]: v.trim() }); }).catch((e) => onError(String(e)));
+  };
   useEffect(() => {
     invoke<Tel>("tel_state").then(setTel).catch(() => {});
     const un = listen<Tel>("tel", ({ payload }) => setTel(payload));
@@ -70,6 +77,20 @@ export function Settings({ agent, brain, busy, update, onAgent, onSpeed, onOpenJ
                 <Menu label={T.theme} value={s.theme} up={false} items={(["dark", "space", "light", "system"] as const).map((value) => ({ value, label: T.themes[value] }))} onPick={(v) => set("theme", v)} />
               </Row>
 
+            </section>
+            <section className="set-group" aria-labelledby="gp"><h2 id="gp">{T.groupPersonal}</h2>
+              <Row title={T.personality} hint={T.personalityHints[s.personality] ?? T.personalityHints.default}>
+                <Menu label={T.personality} value={s.personality} up={false} items={Object.keys(T.personalities).map((value) => ({ value, label: T.personalities[value], hint: T.personalityHints[value] }))} onPick={(v) => set("personality", v)} />
+              </Row>
+              {(["aboutMe", "answerStyle"] as const).map((k) => (
+                <div key={k} className="set-row set-long">
+                  <label className="set-text" htmlFor={`pers-${k}`}><span className="set-title">{T[k]}</span><span className="set-hint">{T[`${k}Hint`]}</span></label>
+                  <textarea id={`pers-${k}`} className="set-area" rows={3} maxLength={1500} value={mine[k] ?? s[k]} placeholder={T[`${k}Placeholder`]}
+                    onChange={(e) => setMine({ ...mine, [k]: e.target.value })} />
+                  <div className="set-area-foot"><span className="dim">{(mine[k] ?? s[k]).length} / 1500</span>
+                    <Button size="sm" disabled={mine[k] === undefined || mine[k] === s[k]} onClick={() => saveMine(k)}>{T.telSave}</Button></div>
+                </div>
+              ))}
             </section>
             <section className="set-group" aria-labelledby="gj"><h2 id="gj">{T.groupJarvis}</h2>
               <Row title={T.groupJarvis} hint={T.jarvisMoved}>

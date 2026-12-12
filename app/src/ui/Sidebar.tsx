@@ -1,6 +1,6 @@
 // Left column: new task, search, tasks with a status line, the PC's screens, settings.
 // Collapses to an icon rail (Ctrl+B, and on its own in a narrow window).
-import { Check, Copy, Ellipsis, FolderOpen, Hand, LoaderCircle, MessageCircle, Orbit, PanelLeft, Pencil, Plus, Search, Settings, Square, SquareTerminal, Trash2, X, type LucideIcon } from "lucide-react";
+import { Check, Copy, Ellipsis, FolderClosed, FolderOpen, FolderPlus, Hand, LoaderCircle, MessageCircle, Orbit, PanelLeft, Pencil, Plus, Search, Settings, Square, SquareTerminal, Trash2, X, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { clip, fmtDay, idDate, type RunMeta } from "../model";
@@ -8,6 +8,7 @@ import { taskTitle } from "../title";
 import { active } from "../runstate";
 import { Button, IconButton } from "./primitives";
 import { Mark } from "./Mark";
+import type { Project } from "./ProjectEditor";
 import { S } from "../strings";
 
 const T = S.sidebar;
@@ -40,11 +41,15 @@ function group(id: string): keyof typeof T.groups {
 }
 const typingIn = (t: EventTarget | null) => !!(t as HTMLElement)?.closest?.("textarea, input, [role=menu], [role=alertdialog]");
 
-export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpen, onSettings, settingsOn, onJarvis, jarvisOn, onCode, codeOn, updateDot = false, onStop, onRefresh, onDeleted, onToast }: {
+export function Sidebar({ runs: allRuns, current, live, collapsed, onToggle, onNew, onOpen, onSettings, settingsOn, onJarvis, jarvisOn, onCode, codeOn, updateDot = false, onStop, onRefresh, onDeleted, onToast,
+  projects, project, onProject, onNewProject }: {
+  projects: Project[]; project: string; onProject: (id: string) => void; onNewProject: () => void;
   runs: RunMeta[] | null; current: string; live: Live | null; collapsed: boolean; onToggle: () => void; onNew: () => void; onOpen: (id: string) => void; onSettings: () => void; settingsOn: boolean;
   onJarvis: () => void; jarvisOn: boolean; onCode: () => void; codeOn: boolean; updateDot?: boolean;
   onStop: () => void; onRefresh: () => void; onDeleted: (id: string) => void; onToast: (t: string) => void;
 }) {
+  // in a project, the list shows its tasks only
+  const runs = useMemo(() => (project && allRuns ? allRuns.filter((r) => r.project === project) : allRuns), [allRuns, project]);
   const [find, setFind] = useState("");
   const [filt, setFilt] = useState<Filter>("all");
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
@@ -107,6 +112,12 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
         </label>
       )}
       <div className="side-scroll" hidden={collapsed}>
+        <h3 className="side-h side-h-row">{S.projects.title}<IconButton icon={FolderPlus} label={S.projects.create} tip="bottom" size={15} onClick={onNewProject} /></h3>
+        {projects.length > 0 && <ul className="side-projects">{projects.map((p) => (
+          <li key={p.id}><button type="button" className={`side-project ${p.id === project ? "sel" : ""}`} aria-pressed={p.id === project} onClick={() => onProject(p.id === project ? "" : p.id)}
+            title={p.instructions || p.name}>{p.id === project ? <FolderOpen size={15} aria-hidden /> : <FolderClosed size={15} aria-hidden />}<span>{p.name}</span>
+            <b>{allRuns?.filter((r) => r.project === p.id).length || ""}</b></button></li>
+        ))}</ul>}
         <h3 className="side-h">{T.tasks}{!!runs?.length && <span className="side-count">{runs.length}</span>}</h3>
         {!!runs?.length && <div className="side-filters" role="radiogroup" aria-label={T.filter}>
           {(Object.keys(FILTERS) as Filter[]).map((f) => {

@@ -8,7 +8,7 @@ export type Win = { h: number; key: string; app: string; screen: number; box: [n
 export type Step = { n: number; tool: string; action: string; args: Record<string, unknown>; ok: boolean; text: string; ms: number; src?: string; ptr?: [number, number, number]; win?: Win };
 export type Approval = { id: number; by: "agent" | "engine"; action: string; where: string; content: string; why: string; undo: string; wait: number; t: number; src?: string; box?: [number, number, number, number]; decision?: string; text?: string };
 export type Item = { k: "msg"; role: Role; text: string } | ({ k: "step" } & Step) | ({ k: "approval" } & Approval);
-export type RunMeta = { id: string; task: string; title?: string; state: string; steps: number; started: string; ended?: string; app?: string; appKey?: string };
+export type RunMeta = { id: string; task: string; title?: string; state: string; steps: number; started: string; ended?: string; app?: string; appKey?: string; project?: string; temp?: boolean };
 export type View = { id: string; task: string; state: string; items: Item[]; paused: boolean; held: boolean; names: Record<string, string> };
 export type Ev = Record<string, any> & { type: string; run?: string };
 

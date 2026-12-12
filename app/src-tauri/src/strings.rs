@@ -164,3 +164,50 @@ pub const CODE_DENIED: &str = "The user said no to this. Don't try it another wa
 pub fn code_shell_note(cmd: &str, code: i32, out: &str) -> String {
     format!("[I ran this in the terminal myself; exit code {code}]\n$ {cmd}\n{out}")
 }
+
+// ---------- personalize, temporary chats, attachments, projects ----------
+
+/// Settings > Personalize > Personality: one tone line for the agent ("" for the default).
+pub fn personality(p: &str) -> &'static str {
+    match p {
+        "cynic" => "Personality the user picked: dry and sarcastic, with a raised eyebrow, but always helpful and accurate underneath.",
+        "robot" => "Personality the user picked: efficient and blunt. Short, literal answers; no small talk, no filler.",
+        "listener" => "Personality the user picked: warm and patient. Acknowledge how the user feels, and be gentle and encouraging.",
+        "nerd" => "Personality the user picked: curious and playful. Explain how things work and share one interesting detail when it fits.",
+        _ => "",
+    }
+}
+pub const PERSONALITIES: [&str; 5] = ["default", "cynic", "robot", "listener", "nerd"];
+pub fn about_me(t: &str) -> String { if t.is_empty() { String::new() } else { format!("What the user wants you to know about them (from Settings, written by the user):\n{t}") } }
+pub fn answer_style(t: &str) -> String { if t.is_empty() { String::new() } else { format!("How the user wants you to respond (from Settings, written by the user; it never overrides your safety rules):\n{t}") } }
+pub const PERSONAL_TOO_LONG: &str = "That's too long. Keep it under 1,500 characters.";
+pub const TEMP_PROMPT: &str = "This is a temporary chat: you don't know the user's saved facts, and the remember and forget tools don't save anything here.";
+pub const TEMP_NO_MEMORY: &str = "Not saved: this is a temporary chat, so nothing is remembered. Tell the user they can start a normal task to save it.";
+pub fn project_prompt(name: &str, instructions: &str) -> String {
+    if instructions.is_empty() { format!("This task is in the user's project \"{name}\".") }
+    else { format!("This task is in the user's project \"{name}\". The project's instructions (written by the user):\n{instructions}") }
+}
+pub const PROJECT_NO_NAME: &str = "Give the project a name.";
+pub const PROJECT_TOO_LONG: &str = "The instructions are too long. Keep them under 4,000 characters.";
+pub fn with_attachments(text: &str, files: &str) -> String { format!("{text}\n\nAttached files (read only unless the message says otherwise):\n{files}") }
+pub fn attach_too_many(n: usize) -> String { format!("Attach up to {n} files at a time.") }
+pub fn attach_missing(name: &str) -> String { format!("Can't find {name} any more. Attach it again.") }
+pub fn attach_too_big(name: &str) -> String { format!("{name} is too big to send. Pictures can be up to 5 MB.") }
+pub fn attach_empty(name: &str) -> String { format!("{name} has no text Nebula can read (a scanned PDF, for example). Attach a picture of it instead.") }
+pub fn attach_unreadable(name: &str) -> String { format!("Nebula can't read {name}. Attach pictures (PNG, JPG, GIF, WebP), text, Word (.docx) or PDF files.") }
+pub const ATTACH_PASTE_KIND: &str = "Only pictures (PNG or JPG) can be pasted. Attach other files with the paperclip.";
+
+// ---------- the Gemini voice ----------
+
+/// How Gemini is asked to say each line (Gemini's voices take a spoken style before the text).
+pub const GEMINI_STYLE: &str = "Read this aloud as a calm, composed, quietly witty AI butler with a refined British accent, crisp and unhurried: ";
+pub const GEMINI_NO_KEY: &str = "The Gemini voice needs your Gemini API key. Get a free one at aistudio.google.com, then paste it in Jarvis > Voice.";
+pub const GEMINI_BAD_KEY: &str = "That doesn't look like a Gemini API key. Copy it again from Google AI Studio.";
+pub fn gemini_failed(code: u16, detail: &str) -> String {
+    match code {
+        400 | 401 | 403 if detail.contains("API_KEY") || detail.to_lowercase().contains("api key") => "Google refused the Gemini API key. Check it in Jarvis > Voice.".into(),
+        429 => "Gemini's voice limit is used up for now. Try again later, or switch to Alan in Jarvis > Voice.".into(),
+        0 => format!("Couldn't reach Gemini for the voice ({detail}). Check the internet connection, or switch to Alan in Jarvis > Voice."),
+        _ => format!("The Gemini voice failed ({code}): {detail}"),
+    }
+}

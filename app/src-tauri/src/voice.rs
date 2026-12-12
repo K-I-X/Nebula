@@ -118,6 +118,8 @@ fn synth(text: &str) -> Result<Vec<u8>, String> {
     let _ = std::fs::remove_file(&wav);
     let mut child = Command::new(exe()).current_dir(dir()).creation_flags(NO_WINDOW)
         .args(["--model", MODEL, "--espeak_data", r"piper\espeak-ng-data", "--output_file", "say.wav"])
+        // the Jarvis voice speaks a little slower, with longer pauses between sentences
+        .args(if config::get().voice_fx { &["--length_scale", "1.1", "--sentence_silence", "0.35"][..] } else { &[] })
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn().map_err(|e| format!("{}{e}", strings::VOICE_START_FAILED))?;
     let mut input = child.stdin.take().ok_or("no stdin")?;
     input.write_all(format!("{text}\n").as_bytes()).map_err(|e| e.to_string())?;
@@ -184,13 +186,139 @@ fn ring_wav() -> Vec<u8> {
             if let Some(p) = pcm.get_mut(s0 + i) { *p += env * ((std::f64::consts::TAU * f * t).sin() + 0.3 * (std::f64::consts::TAU * f * 2.0 * t).sin()); }
         }
     }
-    let data: Vec<u8> = pcm.iter().map(|v| ((v * 0.35).clamp(-1.0, 1.0) * i16::MAX as f64) as i16).flat_map(i16::to_le_bytes).collect();
-    let mut w = Vec::with_capacity(44 + data.len());
-    w.extend_from_slice(b"RIFF"); w.extend_from_slice(&(36 + data.len() as u32).to_le_bytes()); w.extend_from_slice(b"WAVEfmt ");
+    wav(&pcm.iter().map(|v| ((v * 0.35).clamp(-1.0, 1.0) * i16::MAX as f64) as i16).flat_map(i16::to_le_bytes).collect::<Vec<u8>>(), RATE)
+}
+
+/// 16-bit mono PCM to a WAV file.
+fn wav(pcm: &[u8], rate: u32) -> Vec<u8> {
+    let mut w = Vec::with_capacity(44 + pcm.len());
+    w.extend_from_slice(b"RIFF"); w.extend_from_slice(&(36 + pcm.len() as u32).to_le_bytes()); w.extend_from_slice(b"WAVEfmt ");
     w.extend_from_slice(&16u32.to_le_bytes()); w.extend_from_slice(&1u16.to_le_bytes()); w.extend_from_slice(&1u16.to_le_bytes());
-    w.extend_from_slice(&RATE.to_le_bytes()); w.extend_from_slice(&(RATE * 2).to_le_bytes()); w.extend_from_slice(&2u16.to_le_bytes()); w.extend_from_slice(&16u16.to_le_bytes());
-    w.extend_from_slice(b"data"); w.extend_from_slice(&(data.len() as u32).to_le_bytes()); w.extend_from_slice(&data);
+    w.extend_from_slice(&rate.to_le_bytes()); w.extend_from_slice(&(rate * 2).to_le_bytes()); w.extend_from_slice(&2u16.to_le_bytes()); w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data"); w.extend_from_slice(&(pcm.len() as u32).to_le_bytes()); w.extend_from_slice(pcm);
     w
+}
+
+/// The Gemini voices Nebula offers; Charon is the default, the voice FatihMakes's Mark-LVIII uses.
+pub const GEMINI_VOICES: [&str; 5] = ["Charon", "Fenrir", "Puck", "Kore", "Aoede"];
+/// Newest first: an account or region without the newer model gets 404 and falls back.
+const GEMINI_MODELS: [&str; 2] = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+
+pub fn valid_gemini_key(k: &str) -> bool { (20..=100).contains(&k.len()) && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') }
+
+/// The PCM in a Gemini audio reply, as a WAV (its mimeType names the rate, e.g. audio/L16;codec=pcm;rate=24000).
+pub fn gemini_wav(reply: &serde_json::Value) -> Option<Vec<u8>> {
+    use base64::Engine;
+    let part = reply["candidates"][0]["content"]["parts"].as_array()?.iter().find(|p| p["inlineData"]["data"].is_string())?;
+    let rate = part["inlineData"]["mimeType"].as_str().and_then(|m| m.split("rate=").nth(1)).and_then(|r| r.split(';').next()?.trim().parse().ok()).unwrap_or(24_000);
+    let pcm = base64::engine::general_purpose::STANDARD.decode(part["inlineData"]["data"].as_str()?).ok()?;
+    (!pcm.is_empty()).then(|| wav(&pcm, rate))
+}
+
+/// `text` in a Gemini voice, through the user's own key.
+fn gemini(text: &str, key: &str, voice: &str) -> Result<Vec<u8>, String> {
+    let body = serde_json::json!({
+        "contents": [{ "parts": [{ "text": format!("{}{text}", strings::GEMINI_STYLE) }] }],
+        "generationConfig": { "responseModalities": ["AUDIO"], "speechConfig": { "voiceConfig": { "prebuiltVoiceConfig": { "voiceName": voice } } } },
+    }).to_string();
+    let mut last = String::new();
+    for m in GEMINI_MODELS {
+        let r = ureq::post(&format!("https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"))
+            .set("x-goog-api-key", key).set("Content-Type", "application/json")
+            .timeout(std::time::Duration::from_secs(40)).send_string(&body);
+        match r {
+            Ok(resp) => {
+                let v: serde_json::Value = serde_json::from_str(&resp.into_string().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                return gemini_wav(&v).ok_or_else(|| strings::gemini_failed(200, "no audio in the reply"));
+            }
+            Err(ureq::Error::Status(404, resp)) => { last = resp.into_string().unwrap_or_default(); }
+            Err(ureq::Error::Status(code, resp)) => {
+                let t = resp.into_string().unwrap_or_default();
+                let msg: serde_json::Value = serde_json::from_str(&t).unwrap_or_default();
+                return Err(strings::gemini_failed(code, msg["error"]["message"].as_str().map(String::from).unwrap_or_else(|| reach_core::util::clip(&t, 200)).as_str()));
+            }
+            Err(e) => return Err(strings::gemini_failed(0, &e.to_string())),
+        }
+    }
+    Err(strings::gemini_failed(404, &reach_core::util::clip(&last, 200)))
+}
+
+/// Nebula's own Jarvis voice: Piper's Alan, slowed a touch, through a small effects chain that gives it
+/// the sound of an AI system speaking through good speakers in a room. Rumble out (high-pass 110 Hz),
+/// clarity up (+4 dB at 3.2 kHz), hiss down (low-pass 7.5 kHz), a slowly moving 7 ms echo plus a
+/// 1.6 ms comb for a faint synthetic shimmer, a short room reverb, then gently compressed. Takes and
+/// returns a 16-bit mono WAV; anything else comes back unchanged.
+pub fn jarvis_fx(wav: &[u8]) -> Vec<u8> {
+    let u16_at = |i: usize| wav.get(i..i + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let u32_at = |i: usize| wav.get(i..i + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    if wav.get(..4) != Some(b"RIFF") || wav.get(8..12) != Some(b"WAVE") { return wav.to_vec(); }
+    let (mut i, mut fmt, mut data) = (12, None, None);
+    while let (Some(id), Some(len)) = (wav.get(i..i + 4), u32_at(i + 4)) {
+        let body = i + 8;
+        if id == b"fmt " { fmt = Some((u16_at(body), u16_at(body + 2), u32_at(body + 4), u16_at(body + 14))); }
+        if id == b"data" { data = Some(&wav[body..(body + len as usize).min(wav.len())]); break; }
+        i = body + len as usize + (len as usize & 1);
+    }
+    let (Some((Some(1), Some(1), Some(rate), Some(16))), Some(data)) = (fmt, data) else { return wav.to_vec(); };
+    let sr = rate as f32;
+    let tail = (sr * 0.45) as usize;
+    let mut x: Vec<f32> = data.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+    x.resize(x.len() + tail, 0.0);
+
+    // RBJ biquads: (b0, b1, b2, a1, a2), normalised
+    let biquad = |x: &mut [f32], (b0, b1, b2, a1, a2): (f32, f32, f32, f32, f32)| {
+        let (mut x1, mut x2, mut y1, mut y2) = (0.0, 0.0, 0.0, 0.0);
+        for v in x.iter_mut() { let y = b0 * *v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = *v; y2 = y1; y1 = y; *v = y; }
+    };
+    let w = |f: f32| std::f32::consts::TAU * f / sr;
+    let pass = |f: f32, high: bool| {
+        let (c, al) = (w(f).cos(), w(f).sin() / (2.0 * std::f32::consts::FRAC_1_SQRT_2));
+        let a0 = 1.0 + al;
+        let (b0, b1) = if high { ((1.0 + c) / 2.0, -(1.0 + c)) } else { ((1.0 - c) / 2.0, 1.0 - c) };
+        (b0 / a0, b1 / a0, b0 / a0, -2.0 * c / a0, (1.0 - al) / a0)
+    };
+    let peak = |f: f32, db: f32, q: f32| {
+        let (a, c, al) = (10f32.powf(db / 40.0), w(f).cos(), w(f).sin() / (2.0 * q));
+        let a0 = 1.0 + al / a;
+        ((1.0 + al * a) / a0, -2.0 * c / a0, (1.0 - al * a) / a0, -2.0 * c / a0, (1.0 - al / a) / a0)
+    };
+    biquad(&mut x, pass(110.0, true));
+    biquad(&mut x, peak(3200.0, 4.0, 1.0));
+    biquad(&mut x, pass(7500.0, false));
+
+    // shimmer: a 7 ms echo that drifts ±1.2 ms at 0.35 Hz, and a fixed 1.6 ms comb
+    let dry = x.clone();
+    let at = |n: f32| { let i = n.floor(); let f = n - i; let i = i as isize; let g = |k: isize| if k >= 0 { dry.get(k as usize).copied().unwrap_or(0.0) } else { 0.0 }; g(i) * (1.0 - f) + g(i + 1) * f };
+    let comb = (0.0016 * sr) as usize;
+    for (n, v) in x.iter_mut().enumerate() {
+        let d = (0.007 + 0.0012 * (std::f32::consts::TAU * 0.35 * n as f32 / sr).sin()) * sr;
+        *v += 0.22 * at(n as f32 - d) + if n >= comb { 0.12 * dry[n - comb] } else { 0.0 };
+    }
+
+    // room: four damped combs into two all-passes (Schroeder), mixed in quietly
+    let mut wet = vec![0f32; x.len()];
+    for ms in [29.7f32, 37.1, 41.1, 43.7] {
+        let d = (ms / 1000.0 * sr) as usize;
+        let (mut buf, mut lp) = (vec![0f32; d], 0f32);
+        for (n, o) in wet.iter_mut().enumerate() {
+            let y = buf[n % d];
+            lp = y * 0.6 + lp * 0.4;
+            buf[n % d] = x[n] + lp * 0.72;
+            *o += y * 0.25;
+        }
+    }
+    for ms in [5.0f32, 1.7] {
+        let d = (ms / 1000.0 * sr) as usize;
+        let mut buf = vec![0f32; d];
+        for (n, v) in wet.iter_mut().enumerate() { let b = buf[n % d]; let y = b - 0.7 * *v; buf[n % d] = *v + 0.7 * y; *v = y; }
+    }
+    for (v, r) in x.iter_mut().zip(&wet) { *v += 0.14 * r; }
+
+    // every voice to the same loudness (-15 dBFS RMS), with soft saturation as a gentle compressor for the peaks
+    let rms = (x.iter().map(|v| v * v).sum::<f32>() / x.len().max(1) as f32).sqrt().max(1e-6);
+    let g = 0.178 / rms;
+    let pcm: Vec<u8> = x.iter().map(|v| ((v * g).tanh() * 0.97 * 32767.0) as i16).flat_map(i16::to_le_bytes).collect();
+    crate::voice::wav(&pcm, rate) // `wav` is this function's input here
 }
 
 /// Say `text` in the Jarvis voice (downloads it the first time). Cuts off what was playing.
@@ -201,10 +329,17 @@ pub async fn speak(text: String) -> Result<(), String> {
     if crate::tel::say(&text) { return Ok(()); } // on an iPhone call, Nebula talks down the phone instead
     tauri::async_runtime::spawn_blocking(move || {
         let _one = BUSY.lock().unwrap_or_else(|e| e.into_inner());
+        let c = config::get();
+        if c.voice == "gemini" {
+            if c.gemini_key.is_empty() { return Err(strings::GEMINI_NO_KEY.to_string()); }
+            let wav = gemini(&text, &c.gemini_key, &c.gemini_voice).map_err(|e| { config::log(&format!("gemini voice: {e}")); e })?;
+            play(wav); // as Gemini made it, like Mark-LVIII
+            return Ok(());
+        }
         if !ready() { install().map_err(|e| { config::log(&format!("voice install: {e}")); e })?; }
         runtime().map_err(|e| { config::log(&format!("voice runtime: {e}")); e })?;
         let wav = synth(&text).map_err(|e| { config::log(&format!("voice: {e}")); e })?;
-        play(wav);
+        play(if c.voice_fx { jarvis_fx(&wav) } else { wav });
         Ok(())
     }).await.map_err(|e| e.to_string())?
 }
@@ -214,10 +349,29 @@ pub fn hush() { stop(); }
 
 /// "ready" once the voice is on this PC, else "missing" (the first speak downloads it).
 #[tauri::command]
-pub fn voice_state() -> &'static str { if ready() { "ready" } else { "missing" } }
+pub fn voice_state() -> &'static str { if ready() || config::get().voice == "gemini" { "ready" } else { "missing" } }
 
 #[cfg(test)]
 mod ring_tests {
+    #[test]
+    fn gemini_audio_becomes_a_wav() {
+        let reply = serde_json::json!({ "candidates": [{ "content": { "parts": [{ "inlineData": { "mimeType": "audio/L16;codec=pcm;rate=24000", "data": "AAABAAIA" } }] } }] });
+        let w = super::gemini_wav(&reply).unwrap();
+        assert_eq!(&w[..4], b"RIFF");
+        assert_eq!(u32::from_le_bytes([w[24], w[25], w[26], w[27]]), 24_000);
+        assert_eq!(&w[44..], &[0, 0, 1, 0, 2, 0]);
+        assert!(super::gemini_wav(&serde_json::json!({ "candidates": [] })).is_none());
+        assert!(super::valid_gemini_key("AIzaSyA-1234567890abcdefghijklmno_pq") && !super::valid_gemini_key("short") && !super::valid_gemini_key("AIza key with spaces 1234567890"));
+    }
+    #[test]
+    fn jarvis_fx_keeps_the_format_and_adds_a_tail() {
+        let w = super::ring_wav();
+        let fx = super::jarvis_fx(&w);
+        assert_eq!(fx[..44].iter().enumerate().filter(|(i, _)| !(4..8).contains(i) && !(40..44).contains(i)).map(|(_, b)| *b).collect::<Vec<_>>(),
+                   w[..44].iter().enumerate().filter(|(i, _)| !(4..8).contains(i) && !(40..44).contains(i)).map(|(_, b)| *b).collect::<Vec<_>>());
+        assert!((super::wav_secs(&fx) - 2.85).abs() < 0.01);
+        assert_eq!(super::jarvis_fx(b"not a wav"), b"not a wav".to_vec());
+    }
     #[test]
     fn ringtone_is_a_plain_wav_of_the_right_length() {
         let w = super::ring_wav();

@@ -304,6 +304,41 @@ export const S = {
     answered: { allow: "Allowed", always: "Allowed for this session", deny: "Denied" } as Record<string, string>,
   },
 
+  /** Attaching files to a message (paperclip, drag and drop, paste). */
+  attach: {
+    button: "Attach files or pictures",
+    list: (n: number) => `${n} attached file${n === 1 ? "" : "s"}`,
+    remove: (name: string) => `Remove ${name}`,
+    dropped: (n: number) => `Attached ${n} file${n === 1 ? "" : "s"}`,
+  },
+
+  /** Temporary chats: no memory in or out, and not kept in the task list. */
+  temp: {
+    button: "Temporary chat",
+    on: "Temporary chat is on",
+    note: "Temporary chat: Nebula won't use or save memories, and this task won't stay in your task list once you start another.",
+  },
+
+  /** Projects: tasks grouped with their own instructions and files. */
+  projects: {
+    title: "Projects",
+    create: "New project",
+    edit: "Edit project",
+    name: "Name",
+    namePlaceholder: "Trip to Lisbon",
+    instructions: "Instructions",
+    instructionsPlaceholder: "What every task in this project should know or do. For example: \"Budget is 1,200 euros. Prefer trains. Keep a running list in Notepad.\"",
+    files: "Files",
+    noFiles: "Files here are attached to every task in the project.",
+    addFiles: "Add files",
+    save: "Save",
+    delete: "Delete project",
+    deleteSure: "Yes, delete it (tasks stay)",
+    inProject: (n: string) => `In ${n}`,
+    leave: "Leave the project",
+    saved: (n: string) => `Saved ${n}`,
+  },
+
   /** The Jarvis Dot: the floating orb you can call, and that calls you. */
   dot: {
     orb: "Jarvis Dot: click to open, drag to move",
@@ -523,6 +558,16 @@ export const S = {
     voiceDownload: "Alan, a British voice from Piper (open source). The first time Nebula speaks it downloads the voice once (about 85 MB), then it works offline.",
     voiceLoading: "Getting the voice ready. The first time takes a minute while it downloads.",
     hearIt: "Hear it",
+    voicePick: "Voice",
+    voices: { alan: "Alan (offline)", gemini: "Gemini (online)" } as Record<string, string>,
+    voiceHints: { alan: "Free, on this PC, no account", gemini: "Google's voices with your own Gemini key; Charon is the voice FatihMakes's Mark-LVIII uses" } as Record<string, string>,
+    geminiVoice: "Gemini voice",
+    geminiVoiceHints: { Charon: "Deep, calm, informative (Mark-LVIII's voice)", Fenrir: "Lively", Puck: "Upbeat", Kore: "Firm (female)", Aoede: "Breezy (female)" } as Record<string, string>,
+    geminiKey: "Gemini API key",
+    geminiKeySaved: "Saved. Paste a new one to change",
+    geminiHint: "Get a free key at aistudio.google.com (Get API key). Each sentence Nebula says is sent to Google to be spoken. The key stays on this PC. Press Hear it to try.",
+    voiceFx: "Nebula's Jarvis sound",
+    voiceFxHint: "Nebula's own voice: Alan, a touch slower, with a clear speaker sound, a faint synthetic shimmer and a small room. Off for the plain voice. Press Hear it to try.",
     hud: "HUD window",
     hudHint: "A small always-on-top window with Nebula's status, a task box and a mute button.",
     dot: "Jarvis Dot",
@@ -533,6 +578,16 @@ export const S = {
     localModel: "Local model",
     localModelSave: "Save",
     groupTel: "iPhone calls",
+    groupPersonal: "Personalize",
+    personality: "Personality",
+    personalities: { default: "Default", cynic: "Cynic", robot: "Robot", listener: "Listener", nerd: "Nerd" } as Record<string, string>,
+    personalityHints: { default: "Nebula's own manner (the Jarvis butler while Jarvis mode is on).", cynic: "Dry and sarcastic, but helpful underneath.", robot: "Short, literal answers. No small talk.", listener: "Warm and patient; encouraging.", nerd: "Curious and playful; explains how things work." } as Record<string, string>,
+    aboutMe: "What should Nebula know about you?",
+    aboutMeHint: "Every task starts with this. Your work, where you live, how you like things done.",
+    aboutMePlaceholder: "I'm a teacher in Leeds. I use Outlook for email and keep invoices in Documents\\Invoices.",
+    answerStyle: "How should Nebula respond?",
+    answerStyleHint: "Tone, length, format. It never overrides the safety rules or approvals.",
+    answerStylePlaceholder: "Keep replies short. Use bullet points for lists. Call me Sam.",
     tel: "Call my phone",
     telHint: "Nebula rings your real phone (through your Twilio account) instead of the Dot when a task finishes, needs your OK, fails or a timer goes off, and you can call your Twilio number to talk to Nebula. Calls only work while this PC is on with Nebula running.",
     telSid: "Twilio Account SID",

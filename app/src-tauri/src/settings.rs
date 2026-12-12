@@ -10,7 +10,8 @@ pub fn get_settings() -> Value {
         "speed": c.motion, "pauseOnUser": c.pause_on_user, "pauseIdleMs": c.user_pause_idle_ms,
         "agentCursor": c.agent_cursor, "cursorRipple": c.cursor_ripple, "maxDim": c.max_dim, "theme": c.theme,
         "updateAuto": c.update_auto, "updateBeta": c.update_beta, "jarvis": c.jarvis, "hud": c.hud, "localModel": c.local_model,
-        "dot": c.dot, "dotCalls": c.dot_calls,
+        "dot": c.dot, "dotCalls": c.dot_calls, "voiceFx": c.voice_fx, "voice": c.voice, "geminiVoice": c.gemini_voice, "geminiKeySet": !c.gemini_key.is_empty(),
+        "aboutMe": c.about_me, "answerStyle": c.answer_style, "personality": c.personality,
         // the auth token and PIN never go back to the window, only whether they're set
         "tel": c.tel, "telSid": c.tel_sid, "telFrom": c.tel_from, "telTo": c.tel_to, "telTokenSet": !c.tel_token.is_empty(), "telPinSet": !c.tel_pin.is_empty(),
         "home": config::path("").display().to_string(), "version": env!("CARGO_PKG_VERSION"),
@@ -27,6 +28,23 @@ pub fn set_setting(window: tauri::WebviewWindow, key: String, value: Value) -> R
         "cursorRipple" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.cursor_ripple = v) }
         "updateAuto" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.update_auto = v) }
         "jarvis" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.jarvis = v) }
+        "aboutMe" | "answerStyle" => {
+            let v = value.as_str().ok_or_else(bad)?.trim().to_string();
+            if v.chars().count() > 1500 { return Err(strings::PERSONAL_TOO_LONG.into()); }
+            config::update(|c| if key == "aboutMe" { c.about_me = v } else { c.answer_style = v })
+        }
+        "personality" => {
+            let v = value.as_str().filter(|v| strings::PERSONALITIES.contains(v)).ok_or_else(bad)?.to_string();
+            config::update(|c| c.personality = v)
+        }
+        "voice" => { let v = value.as_str().filter(|v| ["alan", "gemini"].contains(v)).ok_or_else(bad)?.to_string(); config::update(|c| c.voice = v) }
+        "geminiVoice" => { let v = value.as_str().filter(|v| crate::voice::GEMINI_VOICES.contains(v)).ok_or_else(bad)?.to_string(); config::update(|c| c.gemini_voice = v) }
+        "geminiKey" => {
+            let v = value.as_str().ok_or_else(bad)?.trim().to_string();
+            if !v.is_empty() && !crate::voice::valid_gemini_key(&v) { return Err(strings::GEMINI_BAD_KEY.into()); }
+            config::update(|c| c.gemini_key = v)
+        }
+        "voiceFx" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.voice_fx = v) }
         "dotCalls" => { let v = value.as_bool().ok_or_else(bad)?; config::update(|c| c.dot_calls = v) }
         "tel" => {
             let v = value.as_bool().ok_or_else(bad)?;

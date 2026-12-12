@@ -7,6 +7,8 @@ mod code;
 mod desk;
 mod dot;
 mod knowledge;
+mod attach;
+mod projects;
 mod memory;
 mod phone;
 mod queue;
@@ -117,6 +119,7 @@ fn main() {
         .and_then(|l| server::start(engine, l, server::Opts { token: Some(token.clone()), hook: Some(Arc::new(brain::gate)), extra_tools: [vec![brain::approval_tool(), code::permission_tool()], memory::tools(), knowledge::tools()].concat(), after: Some(Arc::new(brain::flag_injection)) }))
         .unwrap_or_else(|e| { config::log(&format!("app server: {e}")); 0 });
     let _ = brain::write_mcp_config(port, &token);
+    brain::drop_temp_runs(); // temporary chats from the last session
     let _ = MCP.set((port, token));
     config::log(&format!("app started, MCP on 127.0.0.1:{port}"));
 
@@ -155,7 +158,7 @@ fn main() {
             dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline, tel::tel_state, tel::tel_test,
             code::code_send, code::code_stop, code::code_clear, code::code_answer, code::code_shell, code::code_terminal,
             routines::get_routines, routines::save_routine, routines::delete_routine,
-            knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
+            knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder, attach::save_paste, attach::pick_files, projects::list_projects, projects::save_project, projects::delete_project,
             wake::wake_state, wake::set_wake,
             update::update_state, update::update_check, update::update_install, update::update_cancel, update::update_run, update::update_skip, update::update_later, update::update_open
         ])

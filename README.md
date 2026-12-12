@@ -82,6 +82,15 @@ Jarvis has its own screen: **Jarvis** at the bottom of the sidebar, or **Ctrl+J*
 - **It listens on your PC.** Nebula uses Windows' own offline speech recognizer (System.Speech). It doesn't record or send audio, and it ignores what it hears while it's speaking, so it doesn't answer itself.
 - **It talks back.** When a task finishes or needs your reply, Nebula reads the answer aloud in **Alan**, a British voice from [Piper](https://github.com/rhasspy/piper) (open source, runs on your PC). When it needs your approval, it says what for. It calls you "sir" and keeps it short.
 
+### The voice
+
+Pick it in Jarvis > Voice > **Voice**:
+
+- **Alan (offline)**, the default: Piper's British voice, run on your PC. With **Jarvis sound** on (the default) Nebula slows it a touch and gives it a polished AI-assistant sound (a little shimmer and room). Switch Jarvis sound off for the plain voice.
+- **Gemini (online)**: Google's Gemini speech voices, read as a calm British butler. **Charon** (the default) is the deep, composed voice many Jarvis-style projects use; Fenrir, Puck, Kore and Aoede are there too. It needs your own free API key from [Google AI Studio](https://aistudio.google.com) (Get API key): paste it under the voice and press Save. Every sentence Nebula says is sent to Google to be spoken, so it needs the internet, and Google's free-tier limits apply. If Gemini fails, Nebula says why.
+
+Nebula doesn't copy any actor's voice.
+
 ### The Jarvis Dot
 
 A glowing orb that floats on top of every window (bottom right; drag it anywhere). Click it to open a small card with a task box, or **call** Nebula: press the green phone button or **Ctrl+Alt+J** from anywhere. On a call the microphone is open and every reply is spoken, the orb ripples while it listens and pulses while it talks, and a call timer runs. Say "hang up" (or press End call) to finish.
@@ -162,6 +171,13 @@ Timers, reminders and alarms last until you close Nebula. Anything else you say 
 ### The voice download
 
 The voice downloads once, the first time Nebula speaks: about 85 MB, the Piper engine from its GitHub release and the voice from Piper's Hugging Face page, each checked against a fixed SHA-256 before it's used. It goes into `%LOCALAPPDATA%\Nebula\voice`, and after that Nebula speaks offline. Piper needs Microsoft's Visual C++ runtime, so Nebula carries those three files (msvcp140, vcruntime140, vcruntime140_1) and puts them next to the engine; you don't have to install anything. **Hear it** in the dock plays a sample.
+
+## Make it yours
+
+- **Personalize** (Settings > Personalize): pick a **personality** (Default, Cynic, Robot, Listener or Nerd), tell Nebula about yourself ("I'm a teacher in Leeds, I use Outlook") and how it should answer ("keep it short, call me Sam"). Every task starts with these. They never override the safety rules or approvals.
+- **Attach files and pictures**: the paperclip next to the task box, drag files onto the window, or paste a picture (Ctrl+V). Up to 10 files. Text, Word, PDF and other readable files go to the agent as text (up to 40,000 characters each); pictures (PNG, JPEG, GIF, WebP, up to 5 MB) go as images. Pasted pictures are saved in `attachments` in Nebula's folder.
+- **Projects**: the folder button next to Projects in the sidebar. A project has a name, instructions ("Budget is 1,200 euros, prefer trains") and up to 10 files. Open a project and every task you start in it gets its instructions and files, and the sidebar shows only its tasks. The bar above the task box shows which project you're in; × leaves it.
+- **Temporary chat**: the dashed bubble next to the task box. That task doesn't read or save memories, and it leaves your task list (its folder is deleted) when you start another task or restart Nebula.
 
 ## Memory, background tasks, phone and HUD
 

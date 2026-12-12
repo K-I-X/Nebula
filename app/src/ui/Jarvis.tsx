@@ -456,7 +456,8 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const [, tick] = useState(0);
   useEffect(() => { if (!sw.at) return; const i = setInterval(() => tick((n) => n + 1), 100); return () => clearInterval(i); }, [sw.at]);
   const media = (key: string) => invoke("media_key", { key }).catch(err);
-  const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean } | null>(null);
+  const [conf, setConf] = useState<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean; voiceFx: boolean; voice: string; geminiVoice: string; geminiKeySet: boolean } | null>(null);
+  const [gemKey, setGemKey] = useState("");
   const [voice, setVoice] = useState<"ready" | "missing" | "loading">("ready");
   const [tab, setTab] = useState<Tab>("routines");
   const [routines, setRoutines] = useState<Routine[]>([]);
@@ -485,7 +486,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     }).catch(() => {});
     poll();
     const p = setInterval(poll, 2000);
-    invoke<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud, dot: c.dot, dotCalls: c.dotCalls })).catch(err);
+    invoke<{ jarvis: boolean; hud: boolean; dot: boolean; dotCalls: boolean; voiceFx: boolean; voice: string; geminiVoice: string; geminiKeySet: boolean }>("get_settings").then((c) => setConf({ jarvis: c.jarvis, hud: c.hud, dot: c.dot, dotCalls: c.dotCalls, voiceFx: c.voiceFx ?? true, voice: c.voice ?? "alan", geminiVoice: c.geminiVoice ?? "Charon", geminiKeySet: !!c.geminiKeySet })).catch(err);
     invoke<"ready" | "missing">("voice_state").then(setVoice).catch(() => {});
     invoke<Routine[]>("get_routines").then(setRoutines).catch(() => {});
     invoke<string[]>("get_memory").then(setMemory).catch(() => {});
@@ -579,12 +580,19 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
     const r = e.currentTarget.getBoundingClientRect(), id = ++rippleId.current;
     setRipples((rs) => [...rs.slice(-4), { id, x: e.clientX - r.left, y: e.clientY - r.top }]);
   };
-  const setConfKey = (key: "jarvis" | "hud" | "dot" | "dotCalls", v: boolean) => {
+  const setConfKey = (key: "jarvis" | "hud" | "dot" | "dotCalls" | "voiceFx", v: boolean) => {
     if (!conf) return;
     setConf({ ...conf, [key]: v });
-    const done = key === "hud" ? invoke("hud_show", { on: v }) : key === "dot" ? invoke("dot_show", { on: v }) : key === "dotCalls" ? invoke("set_setting", { key, value: v })
+    const done = key === "hud" ? invoke("hud_show", { on: v }) : key === "dot" ? invoke("dot_show", { on: v }) : key === "dotCalls" || key === "voiceFx" ? invoke("set_setting", { key, value: v })
       : invoke("set_setting", { key, value: v }).then(() => onJarvis(v));
     done.catch((e) => { setConf(conf); err(e); });
+  };
+  /** Voice, Gemini voice and Gemini key: plain settings, put back if the app refuses them. */
+  const setVoiceKey = (key: "voice" | "geminiVoice" | "geminiKey", v: string) => {
+    if (!conf) return;
+    const before = conf;
+    setConf({ ...conf, ...(key === "geminiKey" ? { geminiKeySet: !!v.trim() } : { [key]: v }) });
+    invoke("set_setting", { key, value: v }).then(() => { if (key === "geminiKey") setGemKey(""); }).catch((e) => { setConf(before); err(e); });
   };
   const hear = () => { setVoice("loading"); say(S.jarvis.sample).then(() => setVoice("ready")).catch((e) => { setVoice("ready"); err(e); }); };
   const saveRoutine = () => invoke("save_routine", { name: draft.name, task: draft.task, at: draft.at }).then(() => setDraft({ name: "", task: "", at: "" })).catch(err);
@@ -799,6 +807,17 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
         {conf && <>
           <label className="jv-toggle"><span>{T.jarvis}</span><Switch label={T.jarvis} on={conf.jarvis} onChange={(v) => setConfKey("jarvis", v)} /></label>
           <p className="jv-note">{T.jarvisHint}</p>
+          <label className="jv-toggle"><span>{T.voicePick}</span><Menu label={T.voicePick} value={conf.voice} up={false} items={Object.keys(T.voices).map((value) => ({ value, label: T.voices[value], hint: T.voiceHints[value] }))} onPick={(v) => setVoiceKey("voice", v)} /></label>
+          {conf.voice === "gemini" ? <>
+            <label className="jv-toggle"><span>{T.geminiVoice}</span><Menu label={T.geminiVoice} value={conf.geminiVoice} up={false} items={["Charon", "Fenrir", "Puck", "Kore", "Aoede"].map((value) => ({ value, label: value, hint: T.geminiVoiceHints[value] }))} onPick={(v) => setVoiceKey("geminiVoice", v)} /></label>
+            <div className="jv-form one"><input type="password" value={gemKey} onChange={(e) => setGemKey(e.target.value)} placeholder={conf.geminiKeySet ? T.geminiKeySaved : T.geminiKey} aria-label={T.geminiKey} autoComplete="off" spellCheck={false}
+              onKeyDown={(e) => { if (e.key === "Enter" && gemKey.trim()) setVoiceKey("geminiKey", gemKey); }} />
+              <button type="button" className="jv-btn" disabled={!gemKey.trim()} onClick={() => setVoiceKey("geminiKey", gemKey)}>{T.localModelSave}</button></div>
+            <p className="jv-note">{T.geminiHint}</p>
+          </> : <>
+            <label className="jv-toggle"><span>{T.voiceFx}</span><Switch label={T.voiceFx} on={conf.voiceFx} onChange={(v) => setConfKey("voiceFx", v)} /></label>
+            <p className="jv-note">{T.voiceFxHint}</p>
+          </>}
           <label className="jv-toggle"><span>{T.hud}</span><Switch label={T.hud} on={conf.hud} onChange={(v) => setConfKey("hud", v)} /></label>
           <p className="jv-note">{T.hudHint}</p>
           <label className="jv-toggle"><span>{T.dot}</span><Switch label={T.dot} on={conf.dot} onChange={(v) => setConfKey("dot", v)} /></label>
@@ -806,7 +825,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
           <label className="jv-toggle"><span>{T.dotCalls}</span><Switch label={T.dotCalls} on={conf.dotCalls} disabled={!conf.dot} onChange={(v) => setConfKey("dotCalls", v)} /></label>
           <p className="jv-note">{T.dotCallsHint}</p>
         </>}
-        <p className="jv-note">{voice === "missing" ? T.voiceDownload : T.voiceHint}</p>
+        {conf?.voice !== "gemini" && <p className="jv-note">{voice === "missing" ? T.voiceDownload : T.voiceHint}</p>}
         <p className="jv-note">{T.wakeHint}</p>
       </div>}
     </Panel>

@@ -33,7 +33,7 @@ fn save(f: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn readable(p: &Path) -> bool {
+pub fn readable(p: &Path) -> bool {
     let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     TEXT.contains(&ext.as_str()) || ext == "docx" || ext == "pdf"
 }
@@ -79,6 +79,7 @@ fn strip_tags(s: &str) -> String {
 }
 
 /// A file's text (cached by modified time). Empty when it can't be read.
+pub fn text_of(p: &Path) -> String { text(p) }
 fn text(p: &Path) -> String {
     let mtime = std::fs::metadata(p).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
     if let Some((t, s)) = CACHE.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).get(p) {

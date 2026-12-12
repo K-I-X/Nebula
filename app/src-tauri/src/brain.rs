@@ -16,8 +16,21 @@ use tauri::Emitter;
 
 const NO_WINDOW: u32 = 0x0800_0000;
 
+/// How a task starts (ChatGPT-style): a temporary chat (no memory, not kept in the list), in a
+/// project (its instructions and files), with files attached.
+#[derive(serde::Serialize, serde::Deserialize, Clone, Default, PartialEq, Debug)]
+pub struct Opts {
+    #[serde(default)] pub temp: bool,
+    #[serde(default)] pub project: String,
+    #[serde(default)] pub files: Vec<String>,
+}
+
 struct Run {
     id: String,
+    /// A temporary chat: no memory in or out, and its folder goes once a newer task starts.
+    temp: bool,
+    /// The project's id, or "".
+    project: String,
     /// "claude" | "codex" | "local" (Codex on a model running in Ollama on this PC)
     brain: String,
     /// Codex thread id, for `codex exec resume` on a follow-up.
@@ -85,7 +98,7 @@ fn ui_current(v: Value) {
 }
 
 fn save_meta(r: &Run) {
-    let m = json!({ "id": r.id, "task": r.task, "agent": r.agent, "started": r.started, "ended": util::now_iso(), "state": r.state, "steps": r.steps, "brain": r.brain, "app": r.app.0, "appKey": r.app.1 });
+    let m = json!({ "id": r.id, "temp": r.temp, "project": r.project, "task": r.task, "agent": r.agent, "started": r.started, "ended": util::now_iso(), "state": r.state, "steps": r.steps, "brain": r.brain, "app": r.app.0, "appKey": r.app.1 });
     let _ = std::fs::write(r.dir.join("run.json"), serde_json::to_string_pretty(&m).unwrap_or_default());
 }
 
@@ -257,6 +270,7 @@ pub fn gate(tool: &str, args: &mut Map<String, Value>) -> Option<ActResult> {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     if tool == "request_approval" { return Some(request_approval(args)); }
+    if matches!(tool, "remember" | "forget") && temp_now() { return Some(ActResult::say(strings::TEMP_NO_MEMORY)); }
     if let Some(r) = crate::memory::tool(tool, args) { return Some(r); }
     if let Some(r) = crate::knowledge::tool(tool, args) { return Some(r); }
     if let Some(msg) = admin_block(tool, args) { return Some(ActResult::fail(msg)); }
@@ -365,16 +379,35 @@ fn snap(dir: &PathBuf, file: &str, target: Option<isize>) -> Option<(String, rea
 
 // ---------- runs ----------
 
-fn user_line(text: &str) -> String {
-    json!({ "type": "user", "message": { "role": "user", "content": text } }).to_string()
+fn user_line(text: &str, images: &[PathBuf]) -> String {
+    json!({ "type": "user", "message": { "role": "user", "content": crate::attach::claude_content(text, images) } }).to_string()
 }
+
+/// The system prompt's extras for a run: no memory in a temporary chat, and the project's instructions.
+fn ctx(temp: bool, project: &str) -> (bool, String) {
+    (temp, crate::projects::get(project).map(|p| crate::projects::prompt_block(&p)).unwrap_or_default())
+}
+
+/// Temporary chats are deleted once they aren't the open task (and at app start).
+pub fn drop_temp_runs() {
+    let cur = RUN.lock().unwrap().as_ref().map(|r| r.id.clone()).unwrap_or_default();
+    for e in std::fs::read_dir(home_runs()).into_iter().flatten().flatten() {
+        let temp = std::fs::read_to_string(e.path().join("run.json")).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).is_some_and(|m| m["temp"] == true);
+        if temp && e.file_name().to_string_lossy() != cur { let _ = std::fs::remove_dir_all(e.path()); }
+    }
+}
+
+/// The open task is a temporary chat.
+fn temp_now() -> bool { RUN.lock().unwrap().as_ref().is_some_and(|r| r.temp) }
 
 #[tauri::command]
 pub async fn start_task(text: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || start(text)).await.map_err(|e| e.to_string())?
 }
 
-pub fn start(text: String) -> Result<String, String> {
+pub fn start(text: String) -> Result<String, String> { start_with(text, Opts::default()) }
+
+pub fn start_with(text: String, opts: Opts) -> Result<String, String> {
     if text.trim().is_empty() { return Err(strings::EMPTY_TASK.into()); }
     {
         let g = RUN.lock().unwrap();
@@ -387,17 +420,22 @@ pub fn start(text: String) -> Result<String, String> {
     let brain = get_brain();
     let exe = if codexish(&brain) { find_codex() } else { find_claude() }.ok_or_else(|| brain_msg(&p, &brain, "Not installed"))?;
     let agent = agent_name(&brain).to_string();
+    let project = crate::projects::get(&opts.project);
+    let files: Vec<String> = opts.files.iter().chain(project.iter().flat_map(|p| p.files.iter())).cloned().collect();
+    let (attached, images) = crate::attach::read(&files)?;
+    let project = project.map(|p| p.id).unwrap_or_default();
     let id = util::now_iso().replace([':', '-'], "").replace('T', "-");
     let dir = home_runs().join(&id);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let work = config::home().join("work");
     let _ = std::fs::create_dir_all(&work);
 
-    let (child, stdin) = spawn_brain(&brain, &exe, &dir, &prompts::task_for(&p, &text))?;
-    let run = Run { id: id.clone(), brain: brain.clone(), thread: None, dir: dir.clone(), pid: child.id(), stdin, agent: agent.clone(), task: text.trim().into(), started: util::now_iso(),
+    let (child, stdin) = spawn_brain(&brain, &exe, &dir, &prompts::task_for(&p, &text, &attached), &images, &ctx(opts.temp, &project))?;
+    let run = Run { id: id.clone(), temp: opts.temp, project, brain: brain.clone(), thread: None, dir: dir.clone(), pid: child.id(), stdin, agent: agent.clone(), task: text.trim().into(), started: util::now_iso(),
                     state: "running".into(), steps: 0, stopped_at: None, acted_after_stop: false, app: Default::default() };
     save_meta(&run);
     *RUN.lock().unwrap() = Some(run);
+    drop_temp_runs(); // the temporary chat before this one, if that's what it was
     reach_core::overlay::status(agent_name(&brain), "thinking", "", 0); // the pill knows the run is on, and the agent's name
     WARNED.lock().unwrap().clear();
     config::update(|c| c.paused = false);
@@ -410,11 +448,11 @@ pub fn start(text: String) -> Result<String, String> {
 
 /// Starts a brain on a run folder with its first message: the system prompt goes in the folder, Codex gets
 /// the message on stdin and runs one turn, Claude keeps stdin open for follow-ups.
-fn spawn_brain(brain: &str, exe: &PathBuf, dir: &PathBuf, task: &str) -> Result<(std::process::Child, Option<ChildStdin>), String> {
+fn spawn_brain(brain: &str, exe: &PathBuf, dir: &PathBuf, task: &str, images: &[PathBuf], (temp, project): &(bool, String)) -> Result<(std::process::Child, Option<ChildStdin>), String> {
     let p = prompts::load();
-    std::fs::write(dir.join("system.md"), prompts::system_for(&p, agent_name(brain))).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("system.md"), prompts::system_for(&p, agent_name(brain), *temp, project)).map_err(|e| e.to_string())?;
     let (port, token) = crate::MCP.get().cloned().ok_or(strings::SERVER_DOWN)?;
-    let mut child = if codexish(brain) { codex_cmd(exe, dir, None, brain == "local").spawn().map_err(strings::codex_start_failed)? } else {
+    let mut child = if codexish(brain) { codex_cmd(exe, dir, None, brain == "local", images).spawn().map_err(strings::codex_start_failed)? } else {
     let mcp = write_mcp_config(port, &token).map_err(|e| e.to_string())?;
     Command::new(exe)
         .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
@@ -431,7 +469,7 @@ fn spawn_brain(brain: &str, exe: &PathBuf, dir: &PathBuf, task: &str) -> Result<
     let mut stdin = child.stdin.take();
     if codexish(brain) {
         if let Some(mut s) = stdin.take() { let _ = s.write_all(task.as_bytes()); }
-    } else if let Some(s) = stdin.as_mut() { let _ = writeln!(s, "{}", user_line(task)); let _ = s.flush(); }
+    } else if let Some(s) = stdin.as_mut() { let _ = writeln!(s, "{}", user_line(task, images)); let _ = s.flush(); }
     Ok((child, stdin))
 }
 
@@ -463,11 +501,14 @@ fn read_output(mut child: std::process::Child, dir: PathBuf, id: String, brain: 
 /// `codex exec` with only Nebula's MCP server: Codex's own shell, computer-use, browser, web
 /// search, plugins and user config are off, so every action goes through Nebula's gate.
 /// The prompt comes on stdin. `resume` = Codex thread id of a follow-up.
-fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>, local: bool) -> Command {
+fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>, local: bool, images: &[PathBuf]) -> Command {
     let (port, token) = crate::MCP.get().cloned().unwrap_or_default();
     let work = config::home().join("work");
     let mut c = Command::new(exe);
-    c.args(["exec", "--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-s", "read-only"])
+    c.arg("exec");
+    // pictures: `exec --image` takes several values, so they go before the next flag; `exec resume` has its own --image
+    if resume.is_none() { for i in images { c.arg("--image").arg(i); } }
+    c.args(["--json", "--skip-git-repo-check", "--ignore-user-config", "--ignore-rules", "-s", "read-only"])
         .arg("-C").arg(&work)
         // Bare values, no quotes: codex.cmd is a batch shim, and Codex reads a value that isn't valid TOML as a plain string.
         .args(["-c", "approval_policy=never", "-c", "web_search=disabled"])
@@ -480,7 +521,7 @@ fn codex_cmd(exe: &PathBuf, dir: &PathBuf, resume: Option<&str>, local: bool) ->
               "image_generation", "multi_agent", "goals", "memories", "skill_mcp_dependency_install", "tool_suggest"] {
         c.args(["--disable", f]);
     }
-    if let Some(t) = resume { c.args(["resume", t]); }
+    if let Some(t) = resume { c.args(["resume", t]); for i in images { c.arg("--image").arg(i); } }
     c.arg("-").env("REACH_MCP_TOKEN", token).current_dir(&work)
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(NO_WINDOW);
     c
@@ -824,7 +865,9 @@ pub async fn stop_task() {
 
 /// Follow-up message in the same run (e.g. the answer to the agent's question).
 #[tauri::command]
-pub fn send_message(text: String) -> Result<(), String> {
+pub fn send_message(text: String, files: Option<Vec<String>>) -> Result<(), String> {
+    let (attached, images) = crate::attach::read(&files.unwrap_or_default())?;
+    let msg = if attached.is_empty() { text.trim().to_string() } else { strings::with_attachments(text.trim(), &attached) };
     let mut g = RUN.lock().unwrap();
     let r = g.as_mut().filter(|r| r.state == "waiting" && (r.stdin.is_some() || r.thread.is_some())).ok_or(strings::NOTHING_WAITING)?;
     let mut codex = None;
@@ -841,7 +884,7 @@ pub fn send_message(text: String) -> Result<(), String> {
                 _ => None,
             }).collect::<Vec<_>>().join("\n\n");
         let (old, old_agent) = (r.pid, r.agent.clone());
-        let (child, stdin) = spawn_brain(&now, &exe, &r.dir, &prompts::task_for(&prompts::load(), &strings::switched_thread(&old_agent, &thread, text.trim())))?;
+        let (child, stdin) = spawn_brain(&now, &exe, &r.dir, &prompts::task_for(&prompts::load(), &strings::switched_thread(&old_agent, &thread, &msg), ""), &images, &ctx(r.temp, &r.project))?;
         r.stdin = stdin; // dropping the old stdin lets Claude exit; the kill makes sure
         r.pid = child.id();
         r.thread = None;
@@ -853,13 +896,13 @@ pub fn send_message(text: String) -> Result<(), String> {
         codex = Some((child, r.id.clone(), now));
     } else if codexish(&r.brain) {
         let exe = find_codex().ok_or_else(|| brain_msg(&prompts::load(), &r.brain, "Not installed"))?;
-        let mut child = codex_cmd(&exe, &r.dir, r.thread.as_deref(), r.brain == "local").spawn().map_err(strings::codex_start_failed)?;
-        if let Some(mut s) = child.stdin.take() { let _ = s.write_all(text.trim().as_bytes()); }
+        let mut child = codex_cmd(&exe, &r.dir, r.thread.as_deref(), r.brain == "local", &images).spawn().map_err(strings::codex_start_failed)?;
+        if let Some(mut s) = child.stdin.take() { let _ = s.write_all(msg.as_bytes()); }
         r.pid = child.id();
         codex = Some((child, r.id.clone(), r.brain.clone()));
     } else {
         let s = r.stdin.as_mut().unwrap();
-        writeln!(s, "{}", user_line(text.trim())).and_then(|_| s.flush()).map_err(|e| e.to_string())?;
+        writeln!(s, "{}", user_line(&msg, &images)).and_then(|_| s.flush()).map_err(|e| e.to_string())?;
     }
     let dir = r.dir.clone();
     drop(g);
@@ -881,6 +924,7 @@ pub fn list_runs() -> Vec<Value> {
         if let Some(t) = t.filter(|t| !t.trim().is_empty()) { r["title"] = json!(t.trim()); }
     }
     let cur = RUN.lock().unwrap().as_ref().map(|r| r.id.clone()).unwrap_or_default();
+    v.retain(|r| r["temp"] != true || r["id"] == cur.as_str()); // a temporary chat shows only while it's open
     for r in v.iter_mut().filter(|r| r["id"] != cur.as_str()) {
         let s = settled(r["state"].as_str().unwrap_or("")).to_string();
         r["state"] = json!(s);

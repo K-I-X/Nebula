@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { listen } from "@tauri-apps/api/event";
-import { Hand, ListPlus, LoaderCircle, Mic, MicOff, PanelRight, Play, Square, TriangleAlert, X } from "lucide-react";
+import { FolderOpen, Hand, ListPlus, LoaderCircle, MessageCircleDashed, Mic, MicOff, PanelRight, Paperclip, Pencil, Play, Square, TriangleAlert, X } from "lucide-react";
 import { describe, empty, fmtDur, idDate, live, reduce, rich, type Brain, type Ev, type Item, type RunMeta, type Step, type View } from "./model";
 import { Composer } from "./ui/Composer";
 import { Message, StepGroup } from "./ui/Message";
@@ -12,6 +13,7 @@ import { Sidebar } from "./ui/Sidebar";
 import { Settings } from "./ui/Settings";
 import { Jarvis } from "./ui/Jarvis";
 import { Code } from "./ui/Code";
+import { ProjectEditor, type Project } from "./ui/ProjectEditor";
 import { UpdateCard, showUpdate, useUpdate } from "./ui/UpdateCard";
 import { Button, IconButton, Menu, Toast } from "./ui/primitives";
 import { agentItems, IDEA_APPS, SPEEDS, type Agent } from "./ui/options";
@@ -72,6 +74,11 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const [view, setView] = useState<View>(empty);
   const [screen, setScreen] = useState<Screen>(initial);
   const [input, setInput] = useState("");
+  const [files, setFiles] = useState<string[]>([]);
+  const [temp, setTemp] = useState(false);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [project, setProject] = useState("");
+  const [editing, setEditing] = useState<Project | null>(null);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [zoom, setZoom] = useState<string | null>(null);
@@ -104,6 +111,21 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   const [full, setFull] = useState(false);
   viewId.current = view.id;
   useTitlebar();
+  useEffect(() => {
+    invoke<Project[]>("list_projects").then((p) => setProjects(p ?? [])).catch(() => {});
+    const un = listen<Project[]>("projects", ({ payload }) => setProjects(payload));
+    return () => { un.then((f) => f()); };
+  }, []);
+  // files dropped on the window are attached to the next message
+  useEffect(() => {
+    let un: Promise<() => void> | null = null;
+    try {
+      un = getCurrentWebview().onDragDropEvent(({ payload }) => {
+        if (payload.type === "drop" && payload.paths.length) { addFiles(payload.paths); flash(S.attach.dropped(payload.paths.length)); }
+      });
+    } catch { /* no webview (the browser preview) */ }
+    return () => { un?.then((f) => f()).catch(() => {}); };
+  }, []);
   const update = useUpdate();
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(""), 3000); };
@@ -268,16 +290,20 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
     getCurrentWindow().setFullscreen(on).then(() => setFull(on)).catch((e) => flash(String(e)));
   }
 
+  const addFiles = (paths: string[]) => setFiles((f) => [...f, ...paths.filter((p) => !f.includes(p))].slice(0, 10));
+  const attach = () => invoke<string[]>("pick_files").then(addFiles).catch((e) => flash(String(e)));
+  const pastePicture = (b: Blob) => b.arrayBuffer().then((buf) => invoke<string>("save_paste", new Uint8Array(buf))).then((p) => addFiles([p])).catch((e) => flash(String(e)));
   async function submit() {
     const text = input.trim();
     if (!text) return;
     hush();
     setError("");
     try {
-      if (waiting && screen === "run") await invoke("send_message", { text });
+      if (waiting && screen === "run") await invoke("send_message", { text, files });
       // a new task starts now, or waits in the queue while another one runs (background tasks)
-      else if ((await invoke<string>("queue_task", { text })) === "queued") flash(S.queue.added);
+      else if ((await invoke<string>("queue_task", { text, opts: { temp, project, files } })) === "queued") flash(S.queue.added);
       setInput("");
+      setFiles([]);
     } catch (e) { setError(String(e)); }
   }
   async function stop() { try { await invoke("stop_task"); flash(S.banners.stopped); } catch (e) { flash(String(e)); } }
@@ -298,6 +324,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
 
   const controls = (
     <>
+      <IconButton icon={Paperclip} label={S.attach.button} tip="top" size={16} onClick={attach} disabled={files.length >= 10} />
+      {(screen !== "run" || !waiting) && <IconButton icon={MessageCircleDashed} label={temp ? S.temp.on : S.temp.button} tip="top" size={16} onClick={() => setTemp(!temp)} aria-pressed={temp} className={temp ? "temp-on" : ""} />}
       <IconButton icon={mic.on ? Mic : MicOff} label={mic.on ? S.jarvis.muteTip : S.jarvis.unmuteTip} tip="top" size={16} onClick={toggleMic} aria-pressed={mic.on} className={mic.on ? "mic-on" : ""} />
       <Menu label={S.controls.agent} value={agent} disabled={!!liveRun} title={liveRun ? S.controls.agentBusy : undefined}
         lead={brain.state === "checking" ? <LoaderCircle size={14} className="spin" aria-hidden /> : <span className={`dot ${ready ? "ok" : "bad"}`} aria-hidden />}
@@ -328,7 +356,14 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
         )}
         {errorNote}
         {update && showUpdate(update) && !liveRun && <UpdateCard u={update} busy={false} onError={flash} />}
+        {project && projects.some((p) => p.id === project) && (() => { const p = projects.find((x) => x.id === project)!; return (
+          <div className="proj-bar"><FolderOpen size={15} aria-hidden /><b>{S.projects.inProject(p.name)}</b>{p.instructions && <span title={p.instructions}>{p.instructions}</span>}
+            <IconButton icon={Pencil} label={S.projects.edit} tip="top" size={14} onClick={() => setEditing(p)} />
+            <IconButton icon={X} label={S.projects.leave} tip="top" size={14} onClick={() => setProject("")} /></div>
+        ); })()}
+        {temp && <p className="temp-note"><MessageCircleDashed size={14} aria-hidden />{S.temp.note}</p>}
         <Composer value={input} onChange={setInput} onSubmit={submit} inputRef={inputRef} label={S.home.composerLabel}
+          files={files} onRemoveFile={(i) => setFiles((f) => f.filter((_, j) => j !== i))} onPastePicture={pastePicture}
           placeholder={S.home.placeholder} disabled={brain.state === "checking" ? false : !ready}
           canSend={ready && !!input.trim()} sendTitle={liveRun ? S.queue.add : !ready ? brain.text : S.home.start} controls={controls} />
         {queue.length > 0 && (
@@ -376,6 +411,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
         {errorNote}
         {openAsk && <ApprovalCard key={`a${openAsk.id}`} a={openAsk} agent={agent} live={isLive} now={now} onZoom={setZoom} onError={flash} region={lastWin?.box} />}
         <Composer value={input} onChange={setInput} onSubmit={submit} onStop={stop} inputRef={inputRef} running={running}
+          files={files} onRemoveFile={(i) => setFiles((f) => f.filter((_, j) => j !== i))} onPastePicture={pastePicture}
           label={waiting ? S.composer.replyLabel : S.composer.newLabel}
           placeholder={waiting ? S.composer.replyPlaceholder : isLive && view.held ? S.composer.heldPlaceholder : running && view.paused ? S.composer.pausedPlaceholder : running ? S.composer.workingPlaceholder : S.composer.newPlaceholder}
           disabled={!ready || running} canSend={ready && !!input.trim() && (waiting || !liveRun)}
@@ -420,7 +456,8 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
-        onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} onCode={() => setScreen("code")} codeOn={screen === "code"} />
+        onJarvis={() => setScreen("jarvis")} jarvisOn={screen === "jarvis"} onCode={() => setScreen("code")} codeOn={screen === "code"}
+        projects={projects} project={project} onProject={(id) => { setProject(id); if (id) newTask(); }} onNewProject={() => setEditing({ id: "", name: "", instructions: "", files: [] })} />
       {screen === "code" ? <Code onError={flash} />
         : screen === "settings" ? <Settings agent={agent} brain={brain} busy={!!liveRun} update={update} onAgent={pickAgent} onSpeed={pickSpeed} onOpenJarvis={() => setScreen("jarvis")} onError={flash} />
         : screen === "jarvis" ? <Jarvis agent={agent} brain={brain} view={view} queue={queue} mic={mic} full={full} inputRef={jarvisInput} onMic={toggleMic} onFull={() => fullScreen(!full)} onNav={(s) => (s === "home" ? newTask() : setScreen(s))} onStop={stop} onAgent={pickAgent} onJarvis={setJarvis} onError={flash} onLocal={local} />
@@ -431,6 +468,9 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
           <IconButton className="zoom-close" icon={X} label={S.zoom.close} tip="none" onClick={() => setZoom(null)} autoFocus />
         </div>
       )}
+      {editing && <ProjectEditor p={editing} onError={flash} onClose={() => setEditing(null)}
+        onSaved={(p) => { setEditing(null); setProject(p.id); flash(S.projects.saved(p.name)); if (screen !== "home") newTask(); }}
+        onDeleted={(id) => { setEditing(null); if (project === id) setProject(""); }} />}
       {toast && <Toast text={toast} />}
     </div>
   );

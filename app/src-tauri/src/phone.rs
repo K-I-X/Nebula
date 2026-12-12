@@ -114,7 +114,7 @@ async fn api(ConnectInfo(from): ConnectInfo<SocketAddr>, h: HeaderMap, axum::ext
     let r: Result<Value, String> = match what.as_str() {
         "state" => Ok(blocking(state).await),
         "task" => blocking(move || queue::add(&text)).await.map(|r| json!({ "result": r })),
-        "reply" => blocking(move || brain::send_message(text)).await.map(|_| json!({})),
+        "reply" => blocking(move || brain::send_message(text, None)).await.map(|_| json!({})),
         "stop" => { blocking(|| brain::stop("phone")).await; Ok(json!({})) }
         "approve" => {
             let (id, d) = (b["id"].as_u64().unwrap_or(0) as u32, b["decision"].as_str().unwrap_or("deny").to_string());
