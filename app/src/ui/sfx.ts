@@ -6,7 +6,8 @@ export const sfxOn = () => on;
 export function setSfx(v: boolean) { on = v; try { localStorage.setItem("nebula.sfx", v ? "on" : "off"); } catch { /* private mode */ } }
 
 function tone(freq: number, at: number, len: number, vol = 0.05, type: OscillatorType = "sine", to?: number) {
-  if (!on) return;
+  // browsers only allow sound after the first click or key press
+  if (!on || (!ctx && !navigator.userActivation?.hasBeenActive)) return;
   try {
     ctx ??= new AudioContext();
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();

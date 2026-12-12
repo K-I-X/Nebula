@@ -99,6 +99,8 @@ A telemetry ticker scrolls along the top (hover to pause it), and a dock of roun
 
 **It's hands-on.** Drag the core to spin it; tap it to mute or unmute. Click a panel's title to fold it. A targeting reticle follows your pointer, the side columns lean toward it, and clicks send a ripple across the glass. Soft synthesized sounds mark button presses, mode changes and the mic opening (**S** or the Sounds button turns them off). The whole edge pulses amber when Nebula needs your approval and flashes red when a task fails.
 
+**The sidebar joins in.** On the Jarvis screen the task list turns into a HUD column in the same colour as the HUD: cut corners, a scan line, glowing status tiles. Everywhere, tasks are grouped by Today, Yesterday, This week and Older, with filters for All, Working, Done and Failed, and a running task shows a moving bar.
+
 **Any screen size.** The HUD scales to fill the window, from a laptop to a 5120 × 1440 super-wide (which gets four columns). **Full screen** (dock button or **F11**; **Esc** leaves) hides the sidebar and covers the monitor.
 
 **Things Nebula does itself.** These happen at once, on your PC, without Claude or ChatGPT. Say them with the mic unmuted, or type them in the command bar:

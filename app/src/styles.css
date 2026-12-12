@@ -765,3 +765,25 @@ h1, h2, h3, .side-brand, .greeting, .run-title h2, .page h1, .live-head h2, .set
 .convo-end::after { background: linear-gradient(270deg, transparent, var(--panel-line)); }
 .composer { border-radius: 22px; }
 @media (prefers-reduced-motion: reduce) { .side-jarvis::after, .side-jarvis .side-icon::after, .avatar.neb::after { animation: none; } }
+
+/* ---------- the task list: filters, day groups, livelier rows ---------- */
+.side-filters { display: flex; gap: 4px; padding: 0 6px 6px; flex-wrap: wrap; }
+.side-filter { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: var(--text-3);
+  border: 1px solid var(--panel-line); background: transparent; transition: color var(--fast), background var(--fast), border-color var(--fast); }
+.side-filter b { font: 600 10px/1 var(--mono); opacity: 0.8; }
+.side-filter:hover:not(:disabled) { color: var(--text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.side-filter.on { color: var(--on-accent, #fff); background: var(--grad); border-color: transparent; box-shadow: 0 4px 14px -6px var(--glow); }
+.side-filter.failed.on { background: var(--danger); }
+.side-filter:disabled { opacity: 0.4; }
+.side-group { padding: 10px 10px 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--text-3); list-style: none; opacity: 0.8; }
+.side-li.running .side-run { overflow: hidden; }
+.side-li.running .side-run::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-text), transparent) no-repeat; background-size: 40% 100%; animation: side-load 1.6s linear infinite; }
+@keyframes side-load { from { background-position: -60% 0; } to { background-position: 160% 0; } }
+.side-run { position: relative; transition: background var(--fast) var(--ease), border-color var(--fast), transform var(--fast) var(--ease); }
+.side-run:hover { transform: translateX(2px); }
+.side-run:hover .side-run-ico { transform: scale(1.08); }
+.side-run-ico { transition: transform var(--fast) var(--ease); }
+@media (prefers-reduced-motion: reduce) { .side-li.running .side-run::after { animation: none; } .side-run:hover { transform: none; } }
+.side-filters { flex-wrap: nowrap; overflow: hidden; }
+.side-filter { flex: none; }

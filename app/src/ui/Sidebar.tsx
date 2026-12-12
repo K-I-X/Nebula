@@ -30,6 +30,14 @@ function status(r: RunMeta, live: Live | null) {
 }
 
 const runName = (r: RunMeta) => r.title || taskTitle(r.task);
+type Filter = "all" | "active" | "done" | "failed";
+const FILTERS: Record<Filter, (r: RunMeta) => boolean> = { all: () => true, active: (r) => active(r.state), done: (r) => r.state === "done" || r.state === "waiting", failed: (r) => r.state === "failed" };
+/** Which day group a task goes under: today, yesterday, this week, or older. */
+function group(id: string): keyof typeof T.groups {
+  const d = idDate(id);
+  const days = d ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5) : 99;
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : days < 7 ? "week" : "older";
+}
 const typingIn = (t: EventTarget | null) => !!(t as HTMLElement)?.closest?.("textarea, input, [role=menu], [role=alertdialog]");
 
 export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpen, onSettings, settingsOn, onJarvis, jarvisOn, updateDot = false, onStop, onRefresh, onDeleted, onToast }: {
@@ -38,12 +46,13 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
   onStop: () => void; onRefresh: () => void; onDeleted: (id: string) => void; onToast: (t: string) => void;
 }) {
   const [find, setFind] = useState("");
+  const [filt, setFilt] = useState<Filter>("all");
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [editing, setEditing] = useState("");
   const [asking, setAsking] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
   const q = find.toLowerCase();
-  const shown = useMemo(() => (runs ?? []).filter((r) => !q || (r.title ?? "").toLowerCase().includes(q) || r.task.toLowerCase().includes(q)), [runs, q]);
+  const shown = useMemo(() => (runs ?? []).filter((r) => FILTERS[filt](r) && (!q || (r.title ?? "").toLowerCase().includes(q) || r.task.toLowerCase().includes(q))), [runs, q, filt]);
   const byId = (id: string) => runs?.find((r) => r.id === id);
   const rowBtn = (id: string) => document.querySelector<HTMLElement>(`[data-run="${id}"]`);
   const refocus = (id: string) => setTimeout(() => rowBtn(id)?.focus(), 0);
@@ -99,18 +108,25 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
       )}
       <div className="side-scroll" hidden={collapsed}>
         <h3 className="side-h">{T.tasks}{!!runs?.length && <span className="side-count">{runs.length}</span>}</h3>
+        {!!runs?.length && <div className="side-filters" role="radiogroup" aria-label={T.filter}>
+          {(Object.keys(FILTERS) as Filter[]).map((f) => {
+            const n = f === "all" ? runs.length : runs.filter(FILTERS[f]).length;
+            return <button key={f} type="button" role="radio" aria-checked={filt === f} className={`side-filter ${f} ${filt === f ? "on" : ""}`} onClick={() => setFilt(f)} disabled={f !== "all" && !n}>{T.filters[f]}<b>{n}</b></button>;
+          })}
+        </div>}
         {runs === null && <div className="side-skel" aria-label={T.loading}><i /><i /><i /><i /></div>}
         {runs?.length === 0 && <p className="side-empty">{T.empty}</p>}
-        {runs && runs.length > 0 && shown.length === 0 && <p className="side-empty">{T.noMatch(clip(find, 30))}</p>}
+        {runs && runs.length > 0 && shown.length === 0 && <p className="side-empty">{q ? T.noMatch(clip(find, 30)) : T.noneHere}</p>}
         <nav aria-label={T.history}>
           <ul>
-            {shown.map((r) => {
+            {shown.map((r, i) => {
+              const g = group(r.id), head = (i === 0 || group(shown[i - 1].id) !== g) && <li key={`g-${g}`} className="side-group" role="presentation">{T.groups[g]}</li>;
               const st = live?.id === r.id && live.asking ? "asking" : r.state;
               const line = status(r, live);
               const Ic = ICON[st] ?? Check;
               const ico = <span className={`side-run-ico ${st}`} aria-hidden><Ic size={14} strokeWidth={2.2} className={st === "running" ? "spin" : undefined} /></span>;
               const lineEl = <span className={`side-run-line ${DOT[st] ?? ""}`}>{DOT[st] && <span className={`dot ${DOT[st]}`} aria-hidden />}<span>{line}</span></span>;
-              if (editing === r.id) return (
+              if (editing === r.id) return [head,
                 <li key={r.id} className="side-li">
                   <div className={`side-run ${r.id === current ? "sel" : ""}`}>
                     {ico}<span className="side-run-tx"><input className="side-rename" defaultValue={runName(r)} aria-label={T.renameLabel} autoFocus maxLength={80} onFocus={(e) => { renamed.current = ""; e.currentTarget.select(); }}
@@ -118,10 +134,9 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
                       onBlur={(e) => rename(r.id, e.currentTarget.value)} />
                     {lineEl}</span>
                   </div>
-                </li>
-              );
-              return (
-                <li key={r.id} className={`side-li ${menu?.id === r.id ? "menu-on" : ""}`}>
+                </li>];
+              return [head,
+                <li key={r.id} className={`side-li ${st} ${menu?.id === r.id ? "menu-on" : ""}`}>
                   <button type="button" data-run={r.id} className={`side-run ${r.id === current ? "sel" : ""}`} onClick={() => onOpen(r.id)} aria-current={r.id === current || undefined}
                     aria-label={`${runName(r)}. ${line}`} title={T.runTitle(r.task, st === "asking" ? T.needsYou(live!.app) : S.state[st] ?? st, r.steps)}
                     onContextMenu={(e) => { e.preventDefault(); const b = e.currentTarget.getBoundingClientRect(); setMenu({ id: r.id, x: e.clientX || b.left + 24, y: e.clientY || b.bottom }); }}
@@ -132,8 +147,7 @@ export function Sidebar({ runs, current, live, collapsed, onToggle, onNew, onOpe
                   <IconButton className="side-more" icon={Ellipsis} label={T.more(runName(r))} tip="none" size={16} aria-haspopup="menu" aria-expanded={menu?.id === r.id}
                     onMouseDown={(e) => menu?.id === r.id && e.stopPropagation()}
                     onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setMenu(menu?.id === r.id ? null : { id: r.id, x: b.left, y: b.bottom + 4 }); }} />
-                </li>
-              );
+                </li>];
             })}
           </ul>
         </nav>

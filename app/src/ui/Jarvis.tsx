@@ -194,6 +194,28 @@ function Hub({ mode, now, hist, stats, onTap }: { mode: string; now: Date; hist:
   );
 }
 
+/** The wordmark decodes out of random characters as the HUD powers up, then glitches now and then. */
+function Wordmark() {
+  const word = "NEBULA";
+  const [t, setT] = useState(word);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const G = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&@";
+    let f = 0, iv = 0;
+    const go = window.setTimeout(() => {
+      setBusy(true);
+      iv = window.setInterval(() => {
+        f++;
+        setT(word.split("").map((c, k) => (k < f / 3 ? c : G[Math.floor(Math.random() * G.length)])).join(""));
+        if (f >= word.length * 3) { clearInterval(iv); setT(word); setBusy(false); }
+      }, 45);
+    }, 1150);
+    return () => { clearTimeout(go); clearInterval(iv); };
+  }, []);
+  return <h1 className={`jv-word ${busy ? "decoding" : ""}`} data-text={word} aria-label={word}><span aria-hidden>{t}</span></h1>;
+}
+
 /** 83456 ms → "01:23.4" (minutes past an hour keep counting). */
 const fmtSw = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, "0")}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}.${Math.floor((ms % 1000) / 100)}`;
 
@@ -275,6 +297,13 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   const [timerText, setTimerText] = useState("");
   const timers = useTimers();
   const [hue, setHue] = useState<Hue>(savedHue);
+  // the sidebar wears the HUD's colour too while this screen is open
+  useEffect(() => {
+    const app = root.current?.closest<HTMLElement>(".app");
+    if (!app) return;
+    app.style.setProperty("--hue", `${HUES.find(([n]) => n === hue)![1]}deg`); app.dataset.hue = hue;
+    return () => { app.style.removeProperty("--hue"); delete app.dataset.hue; };
+  }, [hue]);
   const pickHue = (h: Hue) => { setHue(h); try { localStorage.setItem("nebula.hue", h); } catch { /* private mode */ } };
   // the stopwatch: started at (ms), time banked before it, laps
   const [sw, setSw] = useState<{ at: number | null; banked: number; laps: number[] }>({ at: null, banked: 0, laps: [] });
@@ -488,7 +517,7 @@ export function Jarvis({ agent, brain, view, queue, mic, full, inputRef, onMic, 
   ].join("   ◆   ");
   const center = (
     <div key="center" className="jv-center">
-      <div className="jv-title"><h1 className="jv-word" data-text="NEBULA">NEBULA</h1><p>{J.tagline}</p></div>
+      <div className="jv-title"><Wordmark /><p>{J.tagline}</p></div>
       {timers.length > 0 && <div className="jv-timers" aria-label={S.timers.title}>{timers.map((t) => {
         const left = (t.end - now.getTime()) / 1000;
         return (

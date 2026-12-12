@@ -395,7 +395,7 @@ export default function App({ initial = "home" as Screen }: { initial?: Screen }
   );
 
   return (
-    <div className={`app ${sideOpen ? "" : "side-closed"} ${full && screen === "jarvis" ? "full" : ""}`}>
+    <div className={`app ${sideOpen ? "" : "side-closed"} ${full && screen === "jarvis" ? "full" : ""} ${screen === "jarvis" ? "jv-on" : ""}`}>
       <Sidebar runs={runs} current={screen === "run" ? view.id : ""} live={sideLive} collapsed={!sideOpen} onToggle={toggleSide} onNew={newTask} onOpen={open}
         onStop={stop} onRefresh={refreshRuns} onToast={flash} onDeleted={(id) => { refreshRuns(); if (id === view.id) { setView(empty); setScreen((s) => (s === "run" ? "home" : s)); } }}
         onSettings={() => setScreen("settings")} settingsOn={screen === "settings"} updateDot={showUpdate(update)}
