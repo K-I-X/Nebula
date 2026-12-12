@@ -153,7 +153,7 @@ fn main() {
             queue::queue_task, queue::get_queue, queue::remove_queued, queue::run_next,
             phone::phone_state, phone::set_phone, hud_show, show_main,
             dot::dot_show, dot::dot_expand, dot::call_state, dot::call_start, dot::call_end, dot::call_ring, dot::call_answer, dot::call_decline, tel::tel_state, tel::tel_test,
-            code::code_send, code::code_stop, code::code_clear, code::code_answer, code::code_shell,
+            code::code_send, code::code_stop, code::code_clear, code::code_answer, code::code_shell, code::code_terminal,
             routines::get_routines, routines::save_routine, routines::delete_routine,
             knowledge::get_knowledge, knowledge::add_knowledge, knowledge::remove_knowledge, knowledge::pick_folder,
             wake::wake_state, wake::set_wake,

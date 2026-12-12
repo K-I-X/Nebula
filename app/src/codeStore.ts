@@ -47,12 +47,14 @@ function on(e: Ev) {
     case "init": if (e.model) set((s) => ({ ...s, model: String(e.model) })); break;
     case "busy": setBusy(!!e.busy); break;
     case "text": add({ k: "text", text: String(e.text ?? "") }); break;
-    case "tool": add({ k: "tool", id: String(e.id), name: String(e.name), input: (e.input ?? {}) as Input }); break;
+    // the same id again (Codex: an item that started and is now updated) changes the line in place
+    case "tool": if (st.entries.some((x) => x.k === "tool" && x.id === String(e.id))) patch((x): x is Extract<Entry, { k: "tool" }> => x.k === "tool" && x.id === String(e.id), (x) => ({ ...x, input: (e.input ?? {}) as Input }));
+      else add({ k: "tool", id: String(e.id), name: String(e.name), input: (e.input ?? {}) as Input }); break;
     case "result": patch((x): x is Extract<Entry, { k: "tool" }> => x.k === "tool" && x.id === e.id, (x) => ({ ...x, result: String(e.text ?? ""), error: !!e.error })); break;
     case "permission": add({ k: "perm", id: Number(e.id), tool: String(e.tool), input: (e.input ?? {}) as Input }); break;
     case "permission-answer": patch((x): x is Extract<Entry, { k: "perm" }> => x.k === "perm" && x.id === e.id, (x) => ({ ...x, decision: String(e.decision) })); break;
     case "done": add({ k: "done", ms: Number(e.ms ?? 0), cost: typeof e.cost === "number" ? e.cost : null, error: !!e.error, text: e.text ? String(e.text) : undefined }); break;
-    case "exit": if (Number(e.code) !== 0 && st.busy) add({ k: "note", text: `exit ${e.code}`, error: true }); break;
+    case "exit": if (Number(e.code) !== 0 && st.busy) add({ k: "note", text: e.text ? String(e.text) : `exit ${e.code}`, error: true }); break;
     case "shell-start": set((s) => ({ ...s, shell: true, entries: [...s.entries, { k: "shell", command: String(e.command), lines: [] }] })); break;
     case "shell-line": patch((x): x is Extract<Entry, { k: "shell" }> => x.k === "shell" && x.code === undefined, (x) => ({ ...x, lines: [...x.lines.slice(-1999), { t: String(e.text ?? ""), e: !!e.error }] })); break;
     case "shell-end": set((s) => ({ ...s, shell: false })); patch((x): x is Extract<Entry, { k: "shell" }> => x.k === "shell" && x.code === undefined, (x) => ({ ...x, code: Number(e.code) })); break;

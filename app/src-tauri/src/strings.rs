@@ -155,6 +155,8 @@ pub const TEL_NUMBER_NOT_FOUND: &str = "That Twilio number isn't in this Twilio 
 
 pub const CODE_NO_CLAUDE: &str = "Nebula Code runs Claude Code. Install it from claude.com/claude-code and run `claude` once to sign in, then try again.";
 pub const CODE_NO_FOLDER: &str = "That folder doesn't exist any more. Pick a project folder first.";
+pub const CODE_NO_CODEX: &str = "Nebula Code needs Codex for this. Install it (npm install -g @openai/codex) and run `codex login` once, then try again.";
+pub const CODE_CODEX_LOGIN: &str = "Codex isn't signed in on this PC. Open a terminal, run `codex login`, then send the message again.";
 pub const CODE_BUSY: &str = "Still working. Wait for it to finish, or press Esc to stop.";
 pub const CODE_LOST: &str = "Lost the connection to Claude Code. Send the message again to restart it.";
 pub const CODE_DENIED: &str = "The user said no to this. Don't try it another way; ask what they'd like instead.";

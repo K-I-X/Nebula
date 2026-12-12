@@ -105,9 +105,11 @@ A coding terminal in the sidebar (**Nebula Code**, or **Ctrl+Shift+K**), in the 
 
 - **Permissions.** By default it asks before every edit or command: **1** Yes, **2** Yes and don't ask again (for that command or tool, until you clear), **3** No. **Shift+Tab** switches to auto-accepting edits, or plan mode (it only plans and changes nothing).
 - **Terminal.** Start a line with `!` to run it yourself in the folder (PowerShell): the output shows in the window, and the agent sees it with your next message.
-- **Commands:** `/clear` (start over), `/folder` (pick another folder), `/model`, `/mode`, `/plan`, `/help`. **Esc** stops, the arrow keys bring back earlier messages.
+- **Claude or Codex.** Pick the agent at the top right (or `/model codex`). Claude asks as above. Codex can't stop to ask from inside Nebula, so it works in its own sandbox instead: it edits files and runs commands inside the project folder without asking, or, in plan mode (Shift+Tab), only reads.
+- **Open in terminal** (the terminal button, or `/terminal`) opens a real terminal window in the folder with the full Claude Code or Codex terminal app, carrying on the same conversation.
+- **Commands:** `/clear` (start over), `/folder` (pick another folder), `/model`, `/mode`, `/plan`, `/terminal`, `/help`. **Esc** stops, the arrow keys bring back earlier messages.
 
-Nebula Code runs [Claude Code](https://claude.com/claude-code), which has to be installed and signed in on the PC (run `claude` once). It uses your Claude plan or key, not Nebula's agent setting. The conversation lasts until you clear it or close Nebula.
+Nebula Code runs [Claude Code](https://claude.com/claude-code) or OpenAI's [Codex CLI](https://github.com/openai/codex), which has to be installed and signed in on the PC (run `claude`, or `codex login`, once). It uses your own Claude or ChatGPT plan, not Nebula's agent setting. The conversation lasts until you clear it or close Nebula.
 
 ### The HUD
 

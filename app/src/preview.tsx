@@ -145,7 +145,7 @@ function Cursors() {
 
 // ?s=start-menu: the task menu open on the first task; ?s=start-delete: its delete confirm
 if (s.startsWith("code")) {
-  try { localStorage.setItem("nebula.code", JSON.stringify({ cwd: "C:\\Users\\you\\projects\\weather-app", model: "default", mode: s === "code-edits" ? "acceptEdits" : "default" })); } catch { /* private mode */ }
+  try { localStorage.setItem("nebula.code", JSON.stringify({ cwd: "C:\\Users\\you\\projects\\weather-app", model: s === "code-codex" ? "codex" : "default", mode: s === "code-edits" ? "acceptEdits" : "default" })); } catch { /* private mode */ }
   const cwd = "C:\\Users\\you\\projects\\weather-app";
   const ev: Record<string, unknown>[] = [
     { type: "busy", busy: true }, { type: "init", model: "claude-sonnet", cwd },
@@ -165,6 +165,18 @@ if (s.startsWith("code")) {
     await emit("code", { type: "shell-start", command: "git status --short" });
     for (const t of [" M src/format.ts", "?? notes.md"]) await emit("code", { type: "shell-line", text: t });
     await emit("code", { type: "shell-end", code: 0 });
+    if (s === "code-codex") {
+      for (const e of [{ type: "busy", busy: true }, { type: "init", model: "codex" },
+        { type: "tool", id: "c1", name: "Bash", input: { command: "rg -n toFixed src" } },
+        { type: "result", id: "c1", text: "src/format.ts:12:  return (c * 9 / 5 + 32).toFixed(0);", error: false },
+        { type: "tool", id: "td", name: "TodoWrite", input: { todos: [{ content: "Fix toF() rounding", status: "pending" }, { content: "Add a test", status: "pending" }] } }, { type: "result", id: "td", text: "" },
+        { type: "tool", id: "td", name: "TodoWrite", input: { todos: [{ content: "Fix toF() rounding", status: "completed" }, { content: "Add a test", status: "pending" }] } },
+        { type: "tool", id: "p:0", name: "Patch", input: { file_path: cwd + "\\src\\format.ts", kind: "update" } }, { type: "result", id: "p:0", text: "" },
+        { type: "tool", id: "p:1", name: "Patch", input: { file_path: cwd + "\\src\\format.test.ts", kind: "add" } }, { type: "result", id: "p:1", text: "" },
+        { type: "tool", id: "c2", name: "Bash", input: { command: "npm test" } },
+        { type: "text", text: "Fixed `toF()` to round with `Math.round` and added a test for 21.5 °C." }, { type: "done", ms: 31000, cost: null, error: false }, { type: "busy", busy: false }]) await emit("code", e);
+      return;
+    }
     for (const e of ev) await emit("code", e);
     if (s === "code-done") {
       for (const e of [{ type: "permission-answer", id: 1, decision: "allow" }, { type: "result", id: "t5", text: "> weather-app@1.0.0 test\n> vitest run\n\n ✓ src/format.test.ts (6 tests) 4ms\n\n Test Files  1 passed (1)\n      Tests  6 passed (6)\n   Duration  412ms" },

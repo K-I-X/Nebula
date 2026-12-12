@@ -32,7 +32,7 @@ Switching iPhone calls off stops the tunnel.
 
 ## Nebula Code
 
-Nebula Code starts the Claude Code program installed on your PC, in the folder you pick, signed in with your own Claude account. Claude Code sends your messages and the files, search results and command output it looks at in that folder to Anthropic, under your Claude account's terms. Nebula keeps the folder path and your model and mode choice on the PC (in the app's local storage) and keeps the conversation in memory only. Commands you start with `!` run on your PC in that folder; their output goes to the agent with your next message.
+Nebula Code starts the Claude Code or Codex program installed on your PC, in the folder you pick, signed in with your own account. It sends your messages and the files, search results and command output it looks at in that folder to Anthropic (Claude Code) or OpenAI (Codex), under that account's terms. **Open in terminal** starts the same program in a terminal window. Nebula keeps the folder path and your model and mode choice on the PC (in the app's local storage) and keeps the conversation in memory only. Commands you start with `!` run on your PC in that folder; their output goes to the agent with your next message.
 
 ## The microphone
 

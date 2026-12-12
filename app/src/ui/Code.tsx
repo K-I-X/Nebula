@@ -1,9 +1,9 @@
-// Nebula Code: Claude Code in a project folder, shown as a terminal. The agent's tool calls appear
+// Nebula Code: Claude Code (or Codex) in a project folder, shown as a terminal. The agent's tool calls appear
 // as "● Tool(argument)" lines with their results folded under them, edits as red/green diffs, and
 // permission prompts as numbered choices (1 / 2 / 3). "!" runs a command in the folder.
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { FolderOpen, RotateCcw, SquareTerminal } from "lucide-react";
+import { FolderOpen, RotateCcw, SquareTerminal, TerminalSquare } from "lucide-react";
 import { Menu } from "./primitives";
 import { md } from "../model";
 import { clearCode, say, setBusy, useCode, type Entry } from "../codeStore";
@@ -13,6 +13,8 @@ import "./code.css";
 const C = S.code;
 type Mode = "default" | "acceptEdits" | "plan";
 const MODES: Mode[] = ["default", "acceptEdits", "plan"];
+/** Codex can't stop to ask, so it has no "ask" mode: it edits inside the folder, or plans read-only. */
+const CODEX_MODES: Mode[] = ["acceptEdits", "plan"];
 type Prefs = { cwd: string; model: string; mode: Mode };
 const KEY = "nebula.code";
 const loadPrefs = (): Prefs => { try { return { cwd: "", model: "default", mode: "default", ...JSON.parse(localStorage.getItem(KEY) ?? "{}") }; } catch { return { cwd: "", model: "default", mode: "default" }; } };
@@ -44,11 +46,11 @@ function Tool({ e, cwd, open, onToggle }: { e: Extract<Entry, { k: "tool" }>; cw
   const i = e.input as Record<string, unknown>;
   const name = e.name.startsWith("mcp__") ? e.name.split("__").pop()! : e.name;
   const file = rel(i.file_path ?? i.notebook_path, cwd);
-  const arg = e.name === "Bash" ? String(i.command ?? "") : ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit"].includes(e.name) ? file
+  const arg = e.name === "Bash" ? String(i.command ?? "") : ["Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Patch"].includes(e.name) ? file
     : e.name === "Glob" ? String(i.pattern ?? "") : e.name === "Grep" ? `"${i.pattern ?? ""}"${i.path ? ` in ${rel(i.path, cwd)}` : ""}`
     : e.name === "WebFetch" ? String(i.url ?? "") : e.name === "WebSearch" ? String(i.query ?? "") : ["Task", "Agent"].includes(e.name) ? String(i.description ?? "")
     : e.name === "TodoWrite" ? "" : JSON.stringify(i).slice(0, 80);
-  const label = e.name === "Edit" || e.name === "MultiEdit" ? "Update" : name;
+  const label = e.name === "Edit" || e.name === "MultiEdit" ? "Update" : e.name === "Patch" ? C.patch[String(i.kind)] ?? "Update" : name;
   const out = lines(e.result ?? "");
   let body: React.ReactNode;
   if (e.result === undefined) body = <p className="dim">{C.running}</p>;
@@ -58,12 +60,13 @@ function Tool({ e, cwd, open, onToggle }: { e: Extract<Entry, { k: "tool" }>; cw
     body = todos.map((t, j) => <p key={j} className={`todo ${t.status}`}>{t.status === "completed" ? "☒" : "☐"} {t.content}</p>);
   } else if (e.name === "Edit") body = <Diff edits={[i]} />;
   else if (e.name === "MultiEdit") body = <Diff edits={(Array.isArray(i.edits) ? i.edits : []) as { old_string?: unknown; new_string?: unknown }[]} />;
+  else if (e.name === "Patch") body = <p className="dim">{C.patched[String(i.kind)] ?? C.patched.update}</p>;
   else if (e.name === "Read") body = <p className="dim">{C.read(out.length)}</p>;
   else if (e.name === "Write") body = <><p className="dim">{C.wrote(lines(String(i.content ?? "")).length)}</p>{open && lines(String(i.content ?? "")).map((l, j) => <p key={j}>{l}</p>)}</>;
   else if (e.name === "Glob") body = <p className="dim">{C.found(out.filter(Boolean).length, "file")}</p>;
   else if (e.name === "Grep") body = <p className="dim">{C.found(out.filter(Boolean).length, "line")}</p>;
   else body = out.slice(0, open ? undefined : 5).map((l, j) => <p key={j}>{l}</p>);
-  const foldable = e.result !== undefined && !e.error && !["Read", "Glob", "Grep", "TodoWrite", "Edit", "MultiEdit"].includes(e.name) && (e.name === "Write" || out.length > 5);
+  const foldable = e.result !== undefined && !e.error && !["Read", "Glob", "Grep", "TodoWrite", "Edit", "MultiEdit", "Patch"].includes(e.name) && (e.name === "Write" || out.length > 5);
   const errMore = e.error && out.length > 4;
   return (
     <div className={`cx-tool ${e.result === undefined ? "live" : e.error ? "bad" : ""}`}>
@@ -126,7 +129,18 @@ export function Code({ onError }: { onError: (t: string) => void }) {
   const answer = (d: string) => { if (pending) invoke("code_answer", { id: pending.id, decision: d }).catch((e) => onError(String(e))); if (d === "deny") input.current?.focus(); };
   const note = (t: string, error = false) => say({ k: "note", text: t, error });
   const pick = () => invoke<string | null>("pick_folder").then((f) => { if (f) { setP((x) => ({ ...x, cwd: f })); invoke("code_clear").catch(() => {}); } }).catch((e) => onError(String(e)));
-  const cycle = () => setP((x) => ({ ...x, mode: MODES[(MODES.indexOf(x.mode) + 1) % MODES.length] }));
+  const codex = p.model === "codex";
+  const mode: Mode = codex && p.mode === "default" ? "acceptEdits" : p.mode;
+  const cycle = () => setP((x) => { const m = x.model === "codex" ? CODEX_MODES : MODES; return { ...x, mode: m[(m.indexOf(x.mode) + 1) % m.length] }; });
+  const setModel = (v: string) => {
+    if (!C.models[v]) return;
+    if ((v === "codex") !== codex && c.entries.length) note(C.switched(C.models[v]));
+    setP((x) => ({ ...x, model: v }));
+  };
+  const terminal = () => {
+    if (!p.cwd) { note(C.noFolder, true); pick(); return; }
+    invoke("code_terminal", { cwd: p.cwd, model: p.model, mode }).then(() => { setBusy(false); note(C.inTerminal); }).catch((e) => note(String(e), true));
+  };
   const stop = () => { if (!c.busy && !c.shell) return; invoke("code_stop").catch(() => {}); setBusy(false); note(C.interrupted); };
 
   function slash(t: string) {
@@ -135,7 +149,8 @@ export function Code({ onError }: { onError: (t: string) => void }) {
       case "/clear": case "/new": invoke("code_clear").catch(() => {}); clearCode(); note(C.cleared); return;
       case "/help": note(C.help); return;
       case "/folder": case "/cd": case "/open": pick(); return;
-      case "/model": if (C.models[arg]) setP((x) => ({ ...x, model: arg })); else note(C.help); return;
+      case "/model": if (C.models[arg]) setModel(arg); else note(C.help); return;
+      case "/terminal": case "/term": terminal(); return;
       case "/mode": { const m = ({ ask: "default", edits: "acceptEdits", plan: "plan" } as Record<string, Mode>)[arg]; if (m) setP((x) => ({ ...x, mode: m })); else cycle(); return; }
       case "/plan": setP((x) => ({ ...x, mode: "plan" })); return;
       default: note(C.unknown(cmd), true);
@@ -156,7 +171,7 @@ export function Code({ onError }: { onError: (t: string) => void }) {
     }
     say({ k: "user", text: t });
     setBusy(true);
-    invoke("code_send", { text: t, cwd: p.cwd, model: p.model, mode: p.mode }).catch((e) => { setBusy(false); note(String(e), true); });
+    invoke("code_send", { text: t, cwd: p.cwd, model: p.model, mode }).catch((e) => { setBusy(false); note(String(e), true); });
   }
 
   function onKey(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -192,13 +207,14 @@ export function Code({ onError }: { onError: (t: string) => void }) {
         <span className="cx-title">{C.title}</span>
         <button type="button" className="cx-folder" onClick={pick} title={p.cwd ? C.change : C.pick}><FolderOpen size={14} aria-hidden /><span>{p.cwd || C.pick}</span></button>
         <span className="grow" />
-        <Menu label={C.model} value={p.model} up={false} items={Object.keys(C.models).map((value) => ({ value, label: C.models[value] }))} onPick={(v) => setP((x) => ({ ...x, model: v }))} />
+        <Menu label={C.model} value={p.model} up={false} items={Object.keys(C.models).map((value) => ({ value, label: C.models[value] }))} onPick={setModel} />
+        <button type="button" className="icon-btn" aria-label={C.terminal} title={C.terminal} onClick={terminal}><TerminalSquare size={15} aria-hidden /></button>
         <button type="button" className="icon-btn" aria-label={C.clear} title={C.clear} onClick={() => slash("/clear")}><RotateCcw size={15} aria-hidden /></button>
       </header>
 
       <div className="cx-scroll" ref={scroller} onScroll={(e) => { const s = e.currentTarget; stick.current = s.scrollHeight - s.scrollTop - s.clientHeight < 40; }} aria-live="polite">
         <div className="cx-welcome">
-          <p className="cx-hello"><span aria-hidden>✻</span> {C.welcome}</p>
+          <p className="cx-hello"><span aria-hidden>✻</span> {C.welcome}{codex && <em> · {C.models.codex}</em>}</p>
           <p className="dim">cwd: {p.cwd || "—"}{c.model && ` · ${c.model}`}</p>
           <ul>{C.tips.map((t) => <li key={t}>{t}</li>)}</ul>
         </div>
@@ -229,7 +245,7 @@ export function Code({ onError }: { onError: (t: string) => void }) {
           placeholder={shellMode ? C.shellPlaceholder : C.placeholder} aria-label={C.placeholder} spellCheck={false} />
       </div>
       <p className="cx-foot">
-        <span className={`cx-mode ${p.mode}`}>{shellMode ? C.shellMode : <>{C.modes[p.mode]} <em>{C.cycle}</em></>}</span>
+        <span className={`cx-mode ${mode}`}>{shellMode ? C.shellMode : <>{(codex ? C.codexModes : C.modes)[mode]} <em>{C.cycle}</em></>}</span>
         <span className="dim">{C.keys}</span>
       </p>
     </main>
